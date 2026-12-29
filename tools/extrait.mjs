@@ -1,0 +1,2 @@
+// sort les images incluses dans ez-tree (données seulement)
+import fs from 'fs'; const s = fs.readFileSync(process.argv[2], 'utf8'); let i = 0; for (const m of s.matchAll(/"data:image\/(jpeg|png|webp);base64,([^"]+)"/g)) { const v = s.slice(Math.max(0, m.index - 40), m.index).match(/(\w+)\s*=\s*$/)?.[1] || ''; fs.writeFileSync(`${process.argv[3]}/ez_${i++}_${v}.${m[1]}`, Buffer.from(m[2], 'base64')); } console.log(i);

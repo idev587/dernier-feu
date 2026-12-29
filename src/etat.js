@@ -1,0 +1,3 @@
+// L'état partagé du jeu
+export const J = { P: null, S: null, M: [], A: [], t: 0, pause: false, enJeu: false, phase: 'jour', h: 0, nuitN: 1, opts: { son: .8, musique: .5, sens: 1, fov: 74, qualite: 'auto' } };
+export const nouvelle = () => ({ v: 1, jour: 1, h: .08, phase: 'jour', niv: 1, xp: 0, pts: 0, stats: { vie: 0, end: 0, force: 0, tir: 0, recolte: 0, vitesse: 0 }, sac: {}, barre: ['main', null, null, null, null, null, null, null], sel: 0, plus: {}, mag: {}, tenue: 0, hp: 100, faim: 100, x: 12, z: 226, ry: 0, base: [], coupes: {}, coffres: {}, lit: null, lieux: ['camp'], tuto: 0, tues: 0, nuits: 0, record: 0, sacs: [], temps: 0 });

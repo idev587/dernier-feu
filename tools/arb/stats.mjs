@@ -1,0 +1,4 @@
+import { Tree } from '/home/claude/src3d/npm/x_dgreenheck-ez-tree-1.1.0.tgz/package/src/lib/tree.js';
+import { TreePreset } from '/home/claude/src3d/npm/x_dgreenheck-ez-tree-1.1.0.tgz/package/src/lib/presets/index.js';
+import * as THREE from 'three';
+for (const k in TreePreset) { if (k === 'Trellis') continue; const t = new Tree(); t.loadPreset(k); const b = t.branches, l = t.leaves, B = new THREE.Box3().setFromArray(b.verts), S = B.getSize(new THREE.Vector3()), Bl = new THREE.Box3().setFromArray(l.verts).getSize(new THREE.Vector3()); console.log(k.padEnd(14), 'écorce', b.indices.length / 3, 'feuilles', l.indices.length / 3, 'taille', S.toArray().map(v => v.toFixed(1)).join(' '), '| feuillage', Bl.toArray().map(v => v.toFixed(1)).join(' '), 'niv', t.options.branch.levels, 'n', t.options.leaves.count, 'sz', t.options.leaves.size, JSON.stringify(t.options.branch.children)); }
