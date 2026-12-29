@@ -1,0 +1,47 @@
+# Dernier Feu — notes pour Claude
+
+Jeu de survie solo à la première personne, sur PC Windows, fait avec Ilyass **étape par étape**.
+Il décrit une étape, Claude la code et la teste, Ilyass joue, il valide, on passe à la suivante.
+On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
+
+## Où on en est
+- **V1** : vue à la première personne, vraies mains, terrain plat. Marcher, courir (Shift), sauter, Échap = pause. Pas de barre de vie ni d'interface.
+- Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps, bruits de pas.
+
+## Le jeu visé (idée validée, on y va petit à petit)
+Une île infectée : ramasser, fabriquer, bâtir sa base, tenir la nuit contre des hordes, boss, créatures à dompter.
+Ses jeux préférés : Black Ops Zombies, Minecraft, Ark, Grand Fantasia. Look **réaliste**. Il n'aime pas l'effet cubique ni le style BD.
+L'ancienne version web (tout codé d'un coup, abandonnée) est sur la branche `ancien-jeu` : bon réservoir de règles, d'équilibrage et d'idées.
+
+## Façon de parler à Ilyass
+Français, court : 1-2 phrases puis petites sections en gras avec quelques puces. Honnête. Ne pas lui donner du travail que Claude peut faire.
+Code aéré et commenté en français (il est étudiant en génie logiciel).
+
+## Rangement
+| Dossier | Contenu |
+|---|---|
+| `jeu/` | le projet Godot 4.6.3 (GDScript) |
+| `jeu/monde/` | sol, ciel, lumière |
+| `jeu/personnage/` | `personnage.gd` déplacements · `vue.gd` caméra · `bras.gd` bras et doigts calculés (attitudes mélangées + coude en triangle) · `touches.gd` |
+| `jeu/interface/` | pause |
+| `jeu/essai/` | `photo.gd` : partie d'essai automatique avec photos |
+| `jeu/outils/` | fabrication des bras et de la peau (`bras.py`, `peau.py`, `tissu.py`), `prepare.sh`, `publie.py` (à lancer depuis le dépôt) |
+| `lanceur/` | la petite fenêtre qui met le jeu à jour puis le lance |
+| `installation/` | `Installer.bat` + `installer.ps1`, utilisés une seule fois |
+
+## Travailler
+1. `bash jeu/outils/prepare.sh` (environ 1 min 30 la première fois) : installe Godot 4.6.3 dans un dossier isolé et les commandes `gdl`, `gd`, `joue`.
+2. Coder, puis tester : `joue "s0.5 pa kW kShift s1.5 pb i" 1200x675` → photos `jeu/.essais/a.jpg`, `b.jpg`.
+   `s` attendre · `p` photo · `k`/`l` appuyer/relâcher une touche · `v lacet,tangage` · `m dx,dy` souris · `h` hauteur max · `i` infos.
+   Le rendu est logiciel (environ 4 s par photo) : la fluidité réelle ne se mesure que sur le PC d'Ilyass (RTX 4060 portable, 32 Go).
+3. Publier : augmenter `config/version` dans `jeu/project.godot`, puis `python3 jeu/outils/publie.py "Ce qu'il y a de nouveau" --envoie`.
+
+## Mise à jour chez Ilyass
+- Le lanceur lit la branche **`jeu`** de ce dépôt (public) : `version.json` + `jeu.pck`. Il télécharge si l'empreinte a changé, sinon il lance le jeu. Rien à faire de son côté.
+- `publie.py --envoie` remplace la branche `jeu` par un seul commit (pas d'historique, pour que le dépôt reste léger). Limite de GitHub : 100 Mo par fichier ; au-delà, découper en plusieurs `.pck` (le lanceur accepte plusieurs fichiers, `jeu.pck` est celui qui démarre).
+- Installé dans `%LOCALAPPDATA%\DernierFeu`. Garder Godot 4.6.3 tant que l'installateur n'est pas changé : le moteur du PC et celui des tests doivent être pareils.
+
+## Pièges connus
+- Les bras sont sur le calque 2 et ont leur propre lumière (`SoleilDesBras`) : leurs ombres ne tombent pas sur le sol.
+- Images compressées (BC7) et filtrage anisotrope : très lents sans carte graphique, `photo.gd` les remplace pendant les essais.
+- La main droite est le miroir de la gauche (`bras.py`).

@@ -1,0 +1,30 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://personnage/personnage.gd" id="1"]
+[ext_resource type="Script" path="res://personnage/vue.gd" id="2"]
+[ext_resource type="Script" path="res://personnage/bras.gd" id="3"]
+
+[sub_resource type="CapsuleShape3D" id="corps"]
+radius = 0.3
+height = 1.78
+
+[node name="Personnage" type="CharacterBody3D"]
+script = ExtResource("1")
+
+[node name="Forme" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.89, 0)
+shape = SubResource("corps")
+
+[node name="Vue" type="Node3D" parent="."]
+top_level = true
+physics_interpolation_mode = 2
+script = ExtResource("2")
+
+[node name="Camera" type="Camera3D" parent="Vue"]
+current = true
+fov = 70.0
+near = 0.03
+far = 2000.0
+
+[node name="Bras" type="Node3D" parent="Vue/Camera"]
+script = ExtResource("3")

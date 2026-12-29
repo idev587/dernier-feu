@@ -1,0 +1,46 @@
+#!/bin/bash
+# Prépare l'environnement de travail de Claude (Linux sans carte graphique) :
+# Godot 4.6.3 dans un dossier isolé + un rendu logiciel, et trois commandes : gdl, gd, joue.
+# À lancer une fois par session :  bash jeu/outils/prepare.sh
+set -e
+DEPOT=$(cd "$(dirname "$0")/../.." && pwd)
+ISO=/opt/stonk
+
+if [ ! -x $ISO/usr/bin/godot ]; then
+  which mmdebstrap >/dev/null || (apt-get update -qq; apt-get install -y -qq mmdebstrap >/dev/null)
+  mmdebstrap --variant=apt --components=main,universe \
+    --include=godot,godot-template-release,mesa-vulkan-drivers,xvfb,xauth,libgl1-mesa-dri,ca-certificates \
+    stonking $ISO "deb http://archive.ubuntu.com/ubuntu stonking main universe"
+fi
+
+mkdir -p /home/claude/sortie /home/claude/jeu /home/claude/jeu-lanceur $ISO/jeu $ISO/lanceur $ISO/sortie
+monte() { mountpoint -q "$2" || mount --bind "$1" "$2"; }
+for d in proc dev sys; do monte /$d $ISO/$d; done
+monte "$DEPOT/jeu" /home/claude/jeu
+monte "$DEPOT/lanceur" /home/claude/jeu-lanceur
+monte "$DEPOT/jeu" $ISO/jeu
+monte "$DEPOT/lanceur" $ISO/lanceur
+monte /home/claude/sortie $ISO/sortie
+mkdir -p "$DEPOT/jeu/.essais"
+
+cat > /usr/local/bin/gdl <<'F'
+#!/bin/sh
+# Godot sans fenêtre : gdl /jeu --import   |   gdl /lanceur --export-pack PC /sortie/lanceur.pck
+D=$1; shift
+exec chroot /opt/stonk /usr/bin/env HOME=/root XDG_RUNTIME_DIR=/tmp godot --headless --path $D "$@"
+F
+cat > /usr/local/bin/gd <<'F'
+#!/bin/sh
+# Godot avec images (rendu logiciel, lent)
+exec chroot /opt/stonk /usr/bin/env HOME=/root SANS="$SANS" XDG_RUNTIME_DIR=/tmp LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path /jeu --rendering-driver vulkan --audio-driver Dummy "$@"
+F
+cat > /usr/local/bin/joue <<'F'
+#!/bin/sh
+# joue "scénario" [LxH] : joue une partie d'essai et prend des photos dans jeu/.essais/ (voir essai/photo.gd)
+timeout ${T:-115} gd --resolution ${2:-960x540} --windowed --fixed-fps 60 -s res://essai/photo.gd -- "$1" > /tmp/joue.log 2>&1
+grep -v "^$\|Godot Eng\|Vulkan 1\|Jolt Physics job\|CreateJob" /tmp/joue.log | cut -c1-220 | head -40; pkill godot; pkill Xvfb; true
+F
+chmod +x /usr/local/bin/gdl /usr/local/bin/gd /usr/local/bin/joue
+gdl /jeu --import >/dev/null 2>&1 || true
+gdl /lanceur --import >/dev/null 2>&1 || true
+echo "prêt : Godot $(gdl /jeu --version 2>/dev/null | tail -1)"

@@ -1,0 +1,25 @@
+config_version=5
+
+[application]
+
+config/name="Dernier Feu"
+run/main_scene="res://lanceur.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+config/icon="res://icone.png"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.05, 0.055, 0.065, 1)
+
+[display]
+
+window/size/viewport_width=560
+window/size/viewport_height=250
+window/size/resizable=false
+window/size/borderless=true
+
+[gui]
+
+theme/custom_font="res://rubik.woff2"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

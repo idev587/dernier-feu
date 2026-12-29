@@ -1,0 +1,43 @@
+; Réglages du jeu. Le code est dans monde/, personnage/ et interface/.
+config_version=5
+
+[application]
+
+config/name="Dernier Feu"
+config/version="1"
+run/main_scene="res://monde/monde.tscn"
+config/features=PackedStringArray("4.6", "Forward Plus")
+config/icon="res://interface/icone.png"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.03, 0.035, 0.04, 1)
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+
+theme/custom_font="res://interface/rubik.woff2"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=120
+common/physics_interpolation=true
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+rendering_device/driver.windows="vulkan"
+textures/default_filters/anisotropic_filtering_level=4
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+environment/ssao/quality=3
+environment/ssil/quality=2
+environment/subsurface_scattering/subsurface_scattering_quality=2
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=2
