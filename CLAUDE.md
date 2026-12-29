@@ -6,6 +6,7 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
 
 ## Où on en est
 - **V1** : vue à la première personne, vraies mains, terrain plat. Marcher, courir (Shift), sauter, Échap = pause. Pas de barre de vie ni d'interface.
+- **V2** : placement des mains refait (poings relâchés, dos visible, avant-bras partant des coins, main droite en avant). Système de « tenues » prêt pour les outils et les armes.
 - Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps, bruits de pas.
 
 ## Le jeu visé (idée validée, on y va petit à petit)
@@ -22,7 +23,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 |---|---|
 | `jeu/` | le projet Godot 4.6.3 (GDScript) |
 | `jeu/monde/` | sol, ciel, lumière |
-| `jeu/personnage/` | `personnage.gd` déplacements · `vue.gd` caméra · `bras.gd` bras et doigts calculés (attitudes mélangées + coude en triangle) · `touches.gd` |
+| `jeu/personnage/` | `personnage.gd` déplacements · `vue.gd` caméra · `tenues.gd` toutes les poses des mains · `bras.gd` mélange les poses, calcule coudes et doigts · `touches.gd` |
 | `jeu/interface/` | pause |
 | `jeu/essai/` | `photo.gd` : partie d'essai automatique avec photos |
 | `jeu/outils/` | fabrication des bras et de la peau (`bras.py`, `peau.py`, `tissu.py`), `prepare.sh`, `publie.py` (à lancer depuis le dépôt) |
@@ -42,7 +43,14 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 - Son vrai bureau est `OneDrive\Bureau` (et non `Desktop`, qu'il ne voit pas).
 - Installé dans `%LOCALAPPDATA%\DernierFeu`. Garder Godot 4.6.3 tant que l'installateur n'est pas changé : le moteur du PC et celui des tests doivent être pareils.
 
+## Ajouter un outil ou une arme
+1. Dans `tenues.gd`, écrire une nouvelle tenue (`Tenues.tient(poignet, manche, pointe)` place une main sur un manche).
+2. Accrocher le modèle à `cotes[1].prise/Point` (main droite) : Y = haut du manche, -Z = vers l'avant, X = droite.
+3. `bras.change_tenue(tenue)` fait la transition. Mettre le modèle sur le calque 2 avec `use_fov_override` à 55 comme les bras.
+Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.8 pb"`. Placement qui marche : outil en bas à droite, tête vers le centre, milieu de l'écran libre.
+
 ## Pièges connus
+- Les bras ont leur propre angle de vue (55°), sinon les mains sont étirées par la caméra.
 - Les bras sont sur le calque 2 et ont leur propre lumière (`SoleilDesBras`) : leurs ombres ne tombent pas sur le sol.
 - Images compressées (BC7) et filtrage anisotrope : très lents sans carte graphique, `photo.gd` les remplace pendant les essais.
 - La main droite est le miroir de la gauche (`bras.py`).

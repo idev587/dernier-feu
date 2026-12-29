@@ -57,6 +57,14 @@ func joue() -> void:
 				printerr(r, ' ', Time.get_ticks_msec())
 				root.get_texture().get_image().save_jpg("/jeu/.essais/%s.jpg" % r, 0.92)
 				RenderingServer.render_loop_enabled = false
+			"T":                                    # pose d'essai : Tmain;poignet;pointe;dos;plis[;ecart]  (main = d ou g)
+				var l := r.split(";")
+				var v := func(i): var f: PackedFloat64Array = l[i].split_floats(","); return Vector3(f[0], f[1], f[2])
+				var att := Tenues.Attitude.new(v.call(1), v.call(2), v.call(3), Array(l[4].split_floats(",")), float(l[5]) if l.size() > 5 else 0.0)
+				var br: Bras = vue.get_node("Camera/Bras")
+				(br.tenue.droite if l[0] == "d" else br.tenue.gauche).repos = att
+			"O":                                    # outil factice dans la main : Ohache, Ofusil, Orien
+				essaie_un_outil(vue.get_node("Camera/Bras"), r)
 			"k", "l":                               # k = appuie sur une vraie touche, l = la relâche
 				var t := InputEventKey.new()
 				t.physical_keycode = OS.find_keycode_from_string(r)
@@ -80,3 +88,36 @@ func brute(n: String) -> ImageTexture:
 	var im := Image.load_from_file('/jeu/%s.png' % n)
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
+
+
+# Des formes simples pour vérifier que les mains tiennent bien un outil. Ça n'existe pas dans le jeu.
+func essaie_un_outil(b: Bras, quoi: String) -> void:
+	var point: Node3D = b.cotes[1].prise.get_node("Point")
+	for x in point.get_children(): x.free()
+	if quoi == "rien":
+		b.change_tenue(Tenues.mains_vides())
+		return
+	var t := Tenues.mains_vides()
+	if quoi == "hache":
+		t.droite.repos = Tenues.tient(Vector3(.205, -.205, -.410), Vector3(-.30, .84, -.46), Vector3(-.40, -.30, -.86))
+		barre(point, .015, .50, Vector3(0, .13, 0), Color(.45, .30, .18))
+		boite(point, Vector3(.03, .10, .16), Vector3(0, .35, -.05), Color(.35, .36, .38))
+	else:
+		t.droite.repos = Tenues.tient(Vector3(.165, -.205, -.300), Vector3(-.02, .97, .22), Vector3(-.10, .06, -1.0))
+		t.gauche.repos = Tenues.tient(Vector3(-.055, -.225, -.560), Vector3(-.12, .10, -1.0), Vector3(-.60, .80, .0), .80)
+		boite(point, Vector3(.034, .055, .30), Vector3(0, .075, -.10), Color(.16, .17, .18))
+		boite(point, Vector3(.036, .09, .24), Vector3(0, .040, .17), Color(.36, .24, .15))
+		boite(point, Vector3(.038, .042, .26), Vector3(0, .060, -.37), Color(.36, .24, .15))
+		boite(point, Vector3(.018, .018, .50), Vector3(0, .090, -.48), Color(.12, .12, .13))
+		boite(point, Vector3(.028, .10, .034), Vector3(0, .0, .0), Color(.36, .24, .15))
+	b.change_tenue(t)
+
+func boite(parent: Node3D, taille: Vector3, place: Vector3, c: Color) -> void:
+	var m := BoxMesh.new(); m.size = taille; pose(parent, m, place, c)
+
+func barre(parent: Node3D, r: float, l: float, place: Vector3, c: Color) -> void:
+	var m := CylinderMesh.new(); m.top_radius = r; m.bottom_radius = r; m.height = l; pose(parent, m, place, c)
+
+func pose(parent: Node3D, m: Mesh, place: Vector3, c: Color) -> void:
+	var i := MeshInstance3D.new(); i.mesh = m; i.position = place; i.layers = 2; i.extra_cull_margin = 2
+	var a := StandardMaterial3D.new(); a.albedo_color = c; a.roughness = .6; a.use_fov_override = true; a.fov_override = 55; i.material_override = a; parent.add_child(i)

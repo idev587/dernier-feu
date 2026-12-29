@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Dernier Feu"
-config/version="1"
+config/version="2"
 run/main_scene="res://monde/monde.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://interface/icone.png"

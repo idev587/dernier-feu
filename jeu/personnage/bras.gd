@@ -2,35 +2,16 @@ class_name Bras
 extends Node3D
 ## Les deux bras qu'on voit à l'écran.
 ##
-## Chaque attitude (repos, course, saut…) dit où va le poignet, vers où pointe la main
-## et combien les doigts sont pliés. On mélange les attitudes, puis on calcule l'épaule,
-## le coude et chaque doigt pour que le bras suive.
-
-
-class Attitude:
-	var poignet: Vector3        # position devant les yeux, en mètres (bras droit)
-	var pointe: Vector3         # vers où pointent les doigts
-	var dos: Vector3            # vers où regarde le dos de la main
-	var plis: PackedFloat32Array   # index, majeur, annulaire, auriculaire, pouce
-	var ecart: float            # doigts serrés (0) ou écartés
-
-	func _init(p: Vector3, d: Vector3, z: Vector3, l: Array, e: float) -> void:
-		poignet = p
-		pointe = d
-		dos = z
-		plis = PackedFloat32Array(l)
-		ecart = e
-
-	func melange(autre: Attitude, k: float) -> Attitude:
-		var l := []
-		for i in 5:
-			l.append(lerpf(plis[i], autre.plis[i], k))
-		return Attitude.new(poignet.lerp(autre.poignet, k), pointe.lerp(autre.pointe, k),
-				dos.lerp(autre.dos, k), l, lerpf(ecart, autre.ecart, k))
+## Les poses viennent de tenues.gd. Ici, on mélange les poses (repos, marche, course, saut),
+## puis on calcule l'épaule, le coude et chaque doigt pour que le bras suive.
 
 
 class Cote:
 	var signe: float            # -1 à gauche, 1 à droite
+	var prise: BoneAttachment3D # le creux de la main : on y accrochera les outils
+	var avant: Tenues.Attitude  # pose d'où on vient quand on change de tenue
+	var change := 1.0           # 0 = on vient de changer de tenue, 1 = c'est fini
+	var actuelle: Tenues.Attitude
 	var os := {}                # numéro de chaque os
 	var repos := {}             # rotation de départ de chaque doigt
 	var l1: float               # longueur du bras
@@ -45,11 +26,9 @@ class Cote:
 const POUCE := 0.42
 const EPAULE := Vector3(0.185, -0.235, 0.055)
 
-var repos := Attitude.new(Vector3(0.196, -0.262, -0.335), Vector3(-0.01, 0.42, -0.90), Vector3(0.10, 0.88, 0.44), [0.14, 0.22, 0.29, 0.38, 0.16], 0.03)
-var course_devant := Attitude.new(Vector3(0.128, -0.170, -0.355), Vector3(-0.34, 0.66, -0.70), Vector3(0.50, 0.72, 0.42), [1.52, 1.54, 1.54, 1.54, 0.40], 0.0)
-var course_derriere := Attitude.new(Vector3(0.262, -0.330, -0.120), Vector3(-0.22, 0.10, -1.0), Vector3(0.66, 0.66, 0.20), [1.52, 1.54, 1.54, 1.54, 0.40], 0.0)
-var montee := Attitude.new(Vector3(0.232, -0.205, -0.345), Vector3(0.05, 0.62, -0.78), Vector3(0.24, 0.76, 0.60), [0.10, 0.13, 0.17, 0.24, 0.05], 0.11)
-var chute := Attitude.new(Vector3(0.262, -0.222, -0.335), Vector3(0.16, 0.36, -0.93), Vector3(0.10, 0.90, 0.38), [0.06, 0.09, 0.13, 0.18, 0.0], 0.15)
+const CHAMP_DES_BRAS := 55.0         # les bras ont leur propre angle de vue : pas de mains étirées
+
+var tenue := Tenues.mains_vides()
 
 var temps := 0.0
 var en_l_air := 0.0
@@ -73,7 +52,10 @@ func _ready() -> void:
 func habille(modele: Node) -> void:
 	for m: MeshInstance3D in modele.find_children("*", "MeshInstance3D", true, false):
 		var nom := "tissu" if m.name.begins_with("manche") else "peau"
-		m.material_override = load("res://personnage/%s.tres" % nom)
+		var matiere: StandardMaterial3D = load("res://personnage/%s.tres" % nom)
+		matiere.use_fov_override = true
+		matiere.fov_override = CHAMP_DES_BRAS
+		m.material_override = matiere
 		m.extra_cull_margin = 2.0
 		m.layers = 2                    # éclairé par « SoleilDesBras »
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -98,10 +80,39 @@ func prepare(lettre: String, signe: float) -> Cote:
 	var charniere := (k.origin - e.origin).cross(p.origin - k.origin).normalized()
 	c.torsion = k.basis.y.cross(charniere).signed_angle_to(k.basis.z, k.basis.y)
 
-	c.place = repos.poignet * Vector3(signe, 1, 1)
-	c.pointe = repos.pointe * Vector3(signe, 1, 1)
-	c.dos = repos.dos * Vector3(signe, 1, 1)
+	var depart := main_de(c).repos
+	c.place = depart.poignet * Vector3(signe, 1, 1)
+	c.pointe = depart.pointe * Vector3(signe, 1, 1)
+	c.dos = depart.dos * Vector3(signe, 1, 1)
+	c.prise = cree_la_prise("main_" + lettre, signe)
 	return c
+
+
+func main_de(c: Cote) -> Tenues.Main:
+	return tenue.droite if c.signe > 0.0 else tenue.gauche
+
+
+## Un point dans le creux de la main, orienté comme un outil posé devant soi :
+## Y vers le haut du manche (côté pouce), -Z vers l'avant (là où pointent les doigts).
+func cree_la_prise(os: String, signe: float) -> BoneAttachment3D:
+	var creux := BoneAttachment3D.new()
+	creux.bone_name = os
+	squelette.add_child(creux)
+	var haut := Vector3(-signe, 0.10, 0.0).normalized()
+	var arriere := Vector3(-0.10 * signe, -1.0, 0.0).normalized()
+	var point := Node3D.new()
+	point.name = "Point"
+	point.transform = Transform3D(Basis(haut.cross(arriere), haut, arriere), Vector3(0, 0.082, -0.030))
+	creux.add_child(point)
+	return creux
+
+
+## Passe en douceur à une autre tenue (prendre une hache, ranger un fusil…).
+func change_tenue(nouvelle: Tenues.Tenue) -> void:
+	for c in cotes:
+		c.avant = c.actuelle
+		c.change = 0.0
+	tenue = nouvelle
 
 
 func _process(delta: float) -> void:
@@ -114,35 +125,45 @@ func _process(delta: float) -> void:
 	regard = regard.lerp((vue.souris * 0.00042).limit_length(0.05), 1.0 - exp(-11.0 * delta))
 
 	for c in cotes:
-		place_le_bras(c, attitude(c), delta)
+		place_le_bras(c, attitude(c, delta), delta)
 
 
-func attitude(c: Cote) -> Attitude:
+func attitude(c: Cote, delta: float) -> Tenues.Attitude:
+	var m := main_de(c)
+
 	# Le bras droit part devant quand la jambe gauche avance, et l'inverse.
 	var balance := sin(vue.phase) * c.signe
 	var marche := vue.pas * (1.0 - vue.course)
-	var souffle := sin(temps * 1.45 + c.signe * 0.25)
+	var souffle := sin(temps * 1.45 + c.signe * 0.35)
 
-	var a := repos.melange(repos, 0.0)
-	a.poignet += Vector3(0.002 * balance, -0.010 * marche, -0.026 * balance) * marche
-	a.poignet.y += 0.010 * absf(balance) * marche + 0.0032 * souffle * (1.0 - vue.course)
-	a.pointe += Vector3(0.0, 0.10 * balance * marche + 0.012 * souffle, 0.0)
+	var a := m.repos.melange(m.repos, 0.0)
+	a.poignet += Vector3(0.004 * balance, 0.0, -0.030 * balance) * marche
+	a.poignet.y += (0.011 * absf(balance) - 0.012) * marche + 0.0034 * souffle * (1.0 - vue.course)
+	a.pointe += Vector3(0.0, 0.09 * balance * marche + 0.012 * souffle, 0.0)
+
+	# Les doigts bougent un peu tout seuls, et de temps en temps la main se délie.
+	var geste := maxf(0.0, sin(temps * 0.55 + c.signe * 1.3) - 0.72) / 0.28 * (1.0 - vue.pas)
 	for i in 5:
-		a.plis[i] += 0.035 * sin(temps * 0.9 + i * 1.1 + c.signe * 2.0) + 0.06 * marche
+		var vague := smoothstep(0.0, 1.0, geste * 1.5 - (3 - mini(i, 3)) * 0.12)
+		a.plis[i] += 0.030 * sin(temps * 0.9 + i * 1.1 + c.signe * 2.0) + 0.06 * marche - vague * (0.12 if i == 4 else 0.42)
 
 	if vue.course > 0.001:
 		var t := 0.5 + 0.5 * balance
-		var foulee := course_derriere.melange(course_devant, t)
+		var foulee := m.derriere.melange(m.devant, t)
 		foulee.poignet += Vector3(0.012, -0.030, -0.030) * sin(t * PI)       # le poignet décrit un arc
 		a = a.melange(foulee, vue.course)
 
 	if en_l_air > 0.001:
-		a = a.melange(chute.melange(montee, monte), en_l_air)
+		a = a.melange(m.chute.melange(m.montee, monte), en_l_air)
 
+	if c.change < 1.0 and c.avant != null:
+		c.change = minf(c.change + delta / 0.30, 1.0)
+		a = c.avant.melange(a, smoothstep(0.0, 1.0, c.change))
+	c.actuelle = a
 	return a
 
 
-func place_le_bras(c: Cote, a: Attitude, delta: float) -> void:
+func place_le_bras(c: Cote, a: Tenues.Attitude, delta: float) -> void:
 	var miroir := Vector3(c.signe, 1, 1)
 	var vise := a.poignet * miroir
 	vise += Vector3(-regard.x, regard.y, 0.0) * 0.55
@@ -187,11 +208,11 @@ func place_le_bras(c: Cote, a: Attitude, delta: float) -> void:
 	plie_les_doigts(c, a)
 
 
-func plie_les_doigts(c: Cote, a: Attitude) -> void:
+func plie_les_doigts(c: Cote, a: Tenues.Attitude) -> void:
 	for doigt in range(1, 6):
 		var pli := a.plis[4] if doigt == 1 else a.plis[doigt - 2]
 		var parts := [0.55, 0.75, 0.6] if doigt == 1 else [0.80, 1.0, 0.62]
-		var cote := 0.0 if doigt == 1 else a.ecart * (3.4 - doigt) * 0.75 * -c.signe
+		var cote := 0.0 if doigt == 1 else a.ecart * (3.4 - doigt) * 0.75 * c.signe
 		for q in range(1, 4):
 			var nom := "d%d%d" % [doigt, q]
 			var r := Quaternion(Vector3.RIGHT, -pli * parts[q - 1])
