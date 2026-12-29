@@ -2,6 +2,8 @@
 
 global uniform vec3 oeil;
 
+instance uniform vec3 pousse = vec3(0.0);     // un coup ou une chute fait plier l'arbre (repère de l'arbre, en mètres au sommet)
+
 const vec2 SENS_DU_VENT = vec2(0.86, 0.51);
 
 // Les rafales traversent le paysage : entre 0,1 (calme) et 1 (fort).
@@ -29,5 +31,6 @@ vec3 vent_dans_l_arbre(vec3 p, mat4 place, float graine, float temps) {
 
 	// du monde vers le modèle
 	mat3 m = mat3(place);
-	return (d * m) / max(dot(m[0], m[0]), 0.0001);
+	vec3 plie = pousse * (haut * haut * 0.014 + loin_du_tronc * 0.45);
+	return (d * m) / max(dot(m[0], m[0]), 0.0001) + plie;
 }

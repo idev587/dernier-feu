@@ -12,7 +12,10 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
   Ses consignes : arbres importants, niveau de modélisation de The Forest mais **pas aussi grands** (4 à 9 m), **pas de sapins** (« fait trop hiver »), des arbres normaux à feuilles, un bel univers **joyeux**, tout mélanger.
   Arbres : 1 chêne, 2 érable, 3 bouleaux, 4 saule pleureur, 5 cerisier en fleurs, 6 pommier, 7 vieil arbre noueux, 8 érable doré.
   Rochers : 1 gros rocher moussu, 2 bloc anguleux, 3 dalles empilées, 4 pierre dressée, 5 galets, 6 rocher fleuri, 7 arche, 8 piton. Une autre graine dans `roches.py` donne une autre variante.
-- **Prochaine étape annoncée par Ilyass** : pouvoir **taper sur les arbres pour les casser**, avec une belle animation, travaillée ensemble. Déjà prêt pour ça : chaque arbre est un `StaticBody3D` à part, dans le groupe `arbres`, avec la donnée `espece` ; l'écorce et le vent sont calculés dans le repère de l'arbre, donc rien ne « glisse » quand il tombera.
+  Verdict d'Ilyass : « Le jeu est magnifique, c'est parfait ». Il a demandé d'enlever la clairière mais de **garder les arbres, rochers et décorations en réserve** pour les biomes, plus tard. `clairiere.gd` reste donc là, sans être utilisé.
+- **V6** : **abattre un arbre à mains nues**, « comme Ark », pareil pour toutes les espèces. Clic gauche (ou maintenu) : les poings alternent, chaque coup creuse le tronc, fait voler des éclats et donne 2 planches ; au 10e, l'arbre craque, bascule, s'écrase (+6 planches), perd ses feuilles et s'effrite ; la souche éclatée reste. Les planches s'accumulent dans l'inventaire (données seulement, pas encore de fenêtre) et un petit avis montre le total. Terrain : `essai_arbres.gd`, un pré et 20 arbres, rien d'autre.
+  Réglages : `Arbre.COUPS`, `PLANCHES_PAR_COUP`, `PLANCHES_DE_LA_CHUTE` ; `Frappe.CADENCE`. À confirmer par Ilyass : les sons (Claude ne peut pas les écouter) et la fluidité.
+- **Annoncé par Ilyass pour plus tard** : construire avec les planches, créer des biomes. Idée laissée de côté pour l'instant : la hache et les planches coupées dans le tronc couché.
 - Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps, bruits de pas.
 
 ## Le jeu visé (idée validée, on y va petit à petit)
@@ -29,10 +32,12 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 |---|---|
 | `jeu/` | le projet Godot 4.6.3 (GDScript) |
 | `jeu/monde/` | `monde.gd` lumière, ciel, sol · `decor.gd` donne un arbre ou un rocher (`Decor.pose(parent, "chene", place, tourne, taille)`) · `clairiere.gd` terrain d'essai · `herbe.gd` · matières (`ecorce`, `feuillage`, `rocher`, `herbe`, `sol`) · `vent.gdshaderinc` et `pre.gdshaderinc` partagés · `matieres/` réglages fabriqués par `assemble.gd` |
+| `jeu/monde/` (abattre) | `arbre.gd` coups, creux, forme exacte du tronc · `chute.gd` craque → bascule → vraie physique → couché → s'effrite · `entaille.gdshaderinc` creux et dents de la cassure (partagé par l'écorce et `cassure.gdshader`) · `effets.gd` + `effets/` éclats, feuilles, poussière · `planche_volante.gd` · `sons.gd` |
+| `jeu/sons/` | fabriqués par `atelier/outils/sons.py` à partir de sons libres (CC0) |
 | `jeu/decor/` | les modèles et images finis (gros fichiers) : ne pas les modifier à la main |
-| `jeu/personnage/` | `personnage.gd` déplacements · `vue.gd` caméra · `tenues.gd` toutes les poses des mains · `bras.gd` mélange les poses, calcule coudes et doigts · `touches.gd` |
+| `jeu/personnage/` | `personnage.gd` déplacements · `vue.gd` caméra · `tenues.gd` toutes les poses des mains · `frappe.gd` les coups de poing (minutage, visée tolérante, petit pas vers le tronc) · `inventaire.gd` · `bras.gd` mélange les poses, calcule coudes et doigts · `touches.gd` |
 | `jeu/interface/` | pause · `chargement.gd` premier écran : ouvre `arbres.pck` et `rochers.pck`, puis lance le monde |
-| `jeu/essai/` | `photo.gd` : partie d'essai automatique avec photos |
+| `jeu/essai/` | `photo.gd` : partie d'essai automatique avec photos · `chutes.tscn` : fait tomber toutes les espèces sans images et mesure comment elles se couchent (`gdl /jeu --fixed-fps 60 res://essai/chutes.tscn`) · `icone.gd` : image d'inventaire à partir du vrai modèle |
 | `jeu/outils/` | fabrication des bras et de la peau (`bras.py`, `peau.py`, `tissu.py`), `prepare.sh`, `publie.py` (à lancer depuis le dépôt) |
 | `atelier/` | fabrication des arbres (hors du jeu) : `outils/rameaux.py` feuilles et fleurs → `ecorces.py` écorces → `foret.py` arbres (`arbre.py` = boîte à outils) ; tout se régénère dans `atelier/arbres/` (non versionné) ; `scene/` = matières et photos (`arb`) |
 | | rochers : `outils/pierre.c` + `roches.py` (sculpture fine, modèle léger de 12 000 à 24 000 triangles, relief et ombres reportés en images) ; `vegetation.py` = fougères, fleurs, herbes ; `photos_roches.sh` et `planche_roches.py` = images. Compter 15 min pour tout refaire, `--vite` pour un aperçu |
@@ -44,7 +49,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 1. `bash jeu/outils/prepare.sh` (environ 1 min 30 la première fois) : installe Godot 4.6.3 dans un dossier isolé et les commandes `gdl`, `gd`, `joue`.
 2. Coder, puis tester : `joue "s0.5 pa kW kShift s1.5 pb i" 1200x675` → photos `jeu/.essais/a.jpg`, `b.jpg`.
    Avant : `rm jeu/essai/.gdignore` ; après (avant de publier) : `touch jeu/essai/.gdignore`. `A espèce,distance[,angle]` va devant un modèle, `D espèce` donne la distance, `P x,z` déplace, `i` donne aussi les triangles.
-   `s` attendre · `p` photo · `k`/`l` appuyer/relâcher une touche · `v lacet,tangage` · `m dx,dy` souris · `h` hauteur max · `i` infos.
+   `s` attendre · `p` photo · `k`/`l` appuyer/relâcher une touche · `v lacet,tangage` · `m dx,dy` souris · `h` hauteur max · `i` infos · `c`/`C` appuyer/relâcher le clic gauche · `Fchene,9` donne 9 coups à distance (il tombe vers la droite) · `I` inventaire et arbres entamés.
    Le rendu est logiciel (environ 12 s par photo avec le décor) : la fluidité réelle ne se mesure que sur le PC d'Ilyass (RTX 4060 portable, 32 Go).
 3. Publier : augmenter `config/version` dans `jeu/project.godot`, puis `python3 jeu/outils/publie.py "Ce qu'il y a de nouveau" --envoie`.
 
@@ -61,6 +66,11 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.8 pb"`. Placement qui marche : outil en bas à droite, tête vers le centre, milieu de l'écran libre.
 
 ## Pièges connus
+- Un carré noir qui bave à l'écran = une valeur invalide dans un shader (division par zéro, `normalize` d'un vecteur nul, `pow` d'un nombre négatif). Vérifier surtout les creux profonds et la fin de vie des particules.
+- Un `RigidBody3D` ne supporte pas l'échelle : planter les arbres à taille 1. Le joueur est sur le calque 2 pour que l'arbre qui tombe ne le projette pas.
+- Les bouleaux poussent par trois : `Decor.pose(..., "bouleau", ...)` plante trois arbres séparés.
+- Les effets et les sons sont préparés au chargement (`Effets.prepare`, `Sons.prepare`) : y ajouter tout nouvel effet, sinon le premier usage saccade.
+- Essayer le jeu emballé ici est très lent (images compressées) : couper `render_loop_enabled` et ne dessiner que les photos.
 - Fichiers GLB : les faces vues de l'extérieur doivent tourner dans le sens inverse des aiguilles d'une montre, sinon on voit l'intérieur (troncs sombres et troués).
 - Arbres : trois versions (près, 19 m, 47 m). Les rameaux s'échangent un par un dans `feuillage.gdshader` grâce à la position des yeux (`oeil`, variable globale mise à jour par `monde.gd`) : ne pas utiliser `CAMERA_POSITION_WORLD`, qui est fausse dans les ombres.
 - Vue d'arrivée : environ 5,5 millions de triangles, dont la moitié pour l'herbe. Fluidité à confirmer par Ilyass.

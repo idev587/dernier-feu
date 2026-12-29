@@ -11,6 +11,7 @@ static func prepare() -> void:
 	ajoute("sauter", [KEY_SPACE])
 	ajoute("pause", [KEY_ESCAPE])
 	ajoute("plein_ecran", [KEY_F11])
+	ajoute_souris("frapper", MOUSE_BUTTON_LEFT)
 
 
 static func ajoute(nom: String, liste: Array) -> void:
@@ -21,3 +22,12 @@ static func ajoute(nom: String, liste: Array) -> void:
 		var e := InputEventKey.new()
 		e.physical_keycode = touche
 		InputMap.action_add_event(nom, e)
+
+
+static func ajoute_souris(nom: String, bouton: MouseButton) -> void:
+	if InputMap.has_action(nom):
+		return
+	InputMap.add_action(nom)
+	var e := InputEventMouseButton.new()
+	e.button_index = bouton
+	InputMap.action_add_event(nom, e)

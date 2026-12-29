@@ -10,7 +10,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	ouvre_les_gros_fichiers()
 
-	var especes := Decor.tous()
+	var especes := Decor.fichiers(Decor.ARBRES)        # les rochers attendent en réserve, pour plus tard
 	for e: String in especes:
 		ResourceLoader.load_threaded_request(Decor.chemin(e))
 	for i in especes.size():

@@ -14,6 +14,7 @@ uniform float souple = 0.0;            // saule : les longs fils se balancent
 uniform float attache = 1.0;           // 0 = petite plante posée par terre, pas un arbre
 uniform vec4 distances = vec4(-2.0, -1.0, 1000.0, 1001.0);   // apparaît entre x et y, disparaît entre z et w
 instance uniform float graine = 0.0;
+instance uniform float reste = 1.0;    // un arbre abattu perd ses rameaux un par un : 1 = tous, 0 = aucun
 varying vec3 nv;
 varying vec3 tv;
 varying vec3 bv;
@@ -28,6 +29,7 @@ void vertex() {
 
 	vec3 p = VERTEX;
 	p += vent_dans_l_arbre(VERTEX, MODEL_MATRIX, graine, TIME) * attache;
+	p += pousse * bout * 0.35;
 	p += NORMAL * sin(TIME * (3.5 + 3.0 * var) + var * 50.0 + bout * 2.0) * 0.020 * bout * (0.3 + force);
 	float balance = sin(TIME * 1.25 + var * 6.0 + VERTEX.y * 1.1) * 0.6 + force;
 	p += vec3(balance, 0.0, sin(TIME * 0.9 + var * 9.0) * 0.6) * souple * bout * bout;
@@ -35,7 +37,7 @@ void vertex() {
 	// Passage d'une version à l'autre : les rameaux s'échangent un par un, on ne voit pas de saut.
 	float d = distance(oeil, (MODEL_MATRIX * vec4(0.0, 4.0 * attache, 0.0, 1.0)).xyz);
 	float la = smoothstep(distances.x, distances.y, d) * (1.0 - smoothstep(distances.z, distances.w, d));
-	if (la <= var * 0.98 + 0.01) p = vec3(0.0);
+	if (min(la, reste * 1.02) <= var * 0.98 + 0.01) p = vec3(0.0);
 	VERTEX = p;
 }
 

@@ -58,6 +58,22 @@ static func mains_vides() -> Tenue:
 	return t
 
 
+# ---------------------------------------------------------------- coup de poing
+## Le bras recule, le poing se ferme.
+static func poing_arme() -> Attitude:
+	return Attitude.new(Vector3(0.262, -0.168, -0.270), Vector3(-0.16, 0.34, -0.93), Vector3(0.34, 0.86, 0.36), [1.52, 1.56, 1.58, 1.58, 0.52], -0.20)
+
+
+## Le bras est tendu, le poing touche ce qui est à cette distance des yeux.
+static func poing_tendu(distance: float, cote := 0.0) -> Attitude:
+	return Attitude.new(Vector3(0.060 + cote * 0.65, -0.098, -distance + 0.165), Vector3(-0.20, 0.32, -1.0), Vector3(0.45, 0.85, 0.30), [1.56, 1.60, 1.62, 1.62, 0.56], -0.20)
+
+
+## La main qui ne frappe pas remonte un peu, poing fermé.
+static func garde() -> Attitude:
+	return Attitude.new(Vector3(0.232, -0.172, -0.392), Vector3(-0.38, 0.72, -0.58), Vector3(0.24, 0.66, 0.70), [1.42, 1.46, 1.48, 1.50, 0.44], -0.18)
+
+
 ## Une main sous le bord de l'écran, prête à remonter (pour les outils à une main).
 static func cachee() -> Attitude:
 	return Attitude.new(Vector3(0.270, -0.460, -0.260), Vector3(-0.20, 0.30, -0.93), Vector3(0.40, 0.80, 0.40), [1.0, 1.1, 1.2, 1.25, 0.36], -0.15)

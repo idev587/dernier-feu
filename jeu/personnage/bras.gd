@@ -21,6 +21,8 @@ class Cote:
 	var elan := Vector3.ZERO
 	var pointe: Vector3
 	var dos: Vector3
+	var arme := 0.0             # coup de poing : bras armé
+	var tendu := 0.0            # coup de poing : bras tendu
 
 
 const POUCE := 0.42
@@ -160,6 +162,25 @@ func attitude(c: Cote, delta: float) -> Tenues.Attitude:
 		c.change = minf(c.change + delta / 0.30, 1.0)
 		a = c.avant.melange(a, smoothstep(0.0, 1.0, c.change))
 	c.actuelle = a
+	return frappe_avec(c, a)
+
+
+## Mélange le coup de poing à la pose du moment.
+func frappe_avec(c: Cote, a: Tenues.Attitude) -> Tenues.Attitude:
+	var g := vue.frappe.geste(c.signe)
+	c.arme = g.x
+	c.tendu = g.y
+
+	var garde := vue.frappe.garde() * (1.0 - g.x - g.y)
+	a = a.melange(Tenues.garde(), garde * 0.75)
+	if g.x > 0.0:
+		a = a.melange(Tenues.poing_arme(), g.x)
+	if g.y > 0.0:
+		a = a.melange(Tenues.poing_tendu(vue.frappe.distance, vue.frappe.cote * c.signe), g.y)
+
+	# Quelque chose juste devant nous ? On ramène les mains pour ne pas les enfoncer dedans.
+	var serre := clampf(0.72 - vue.frappe.devant, 0.0, 0.40) * (1.0 - g.y)
+	a.poignet += Vector3(0.10, -0.28, 0.80) * serre
 	return a
 
 
@@ -174,11 +195,17 @@ func place_le_bras(c: Cote, a: Tenues.Attitude, delta: float) -> void:
 	c.elan += ((vise - c.place) * 420.0 - c.elan * 34.0) * pas_
 	c.place += c.elan * pas_
 	var suit := 1.0 - exp(-15.0 * delta)
+
+	# Un coup de poing part d'un trait : le ressort s'efface.
+	var vif := clampf(c.tendu * 2.5 + c.arme * 0.5, 0.0, 1.0)
+	c.place = c.place.lerp(vise, vif)
+	c.elan *= 1.0 - vif
+	suit = maxf(suit, vif)
 	c.pointe = c.pointe.lerp(a.pointe.normalized() * miroir + Vector3(-regard.x, regard.y, 0) * 2.2, suit)
 	c.dos = c.dos.lerp(a.dos.normalized() * miroir + Vector3(regard.x * 2.0, 0, 0), suit)
 
 	# Épaule, coude, poignet : un triangle dont on connaît les trois côtés.
-	var epaule := EPAULE * miroir
+	var epaule := (EPAULE + Vector3(0.05, 0.03, -0.14 - maxf(vue.frappe.distance - Frappe.BONNE_DISTANCE, 0.0)) * c.tendu + Vector3(0.02, 0.0, 0.05) * c.arme) * miroir
 	var vers := c.place - epaule
 	var d := clampf(vers.length(), 0.12, (c.l1 + c.l2) * 0.995)
 	var axe := vers.normalized()

@@ -13,7 +13,9 @@ const ROCHERS := "res://decor/rochers/"
 const REGLAGES_ARBRES := {
 	"chene": {"e": "chene", "r": "crevasses", "m": 0.52, "h": 2.2, "t2": Color(1.0, 0.98, 0.84)},
 	"erable": {"e": "erable", "r": "crevasses", "m": 0.34, "h": 0.9, "t2": Color(1.0, 0.97, 0.82)},
-	"bouleau": {"e": "bouleau", "r": "lisse", "m": 0.30, "h": 0.5, "t2": Color(1.0, 0.96, 0.78)},
+	"bouleau_1": {"e": "bouleau", "r": "lisse", "m": 0.30, "h": 0.5, "t2": Color(1.0, 0.96, 0.78)},
+	"bouleau_2": {"e": "bouleau", "r": "lisse", "m": 0.30, "h": 0.5, "t2": Color(1.0, 0.96, 0.78)},
+	"bouleau_3": {"e": "bouleau", "r": "lisse", "m": 0.30, "h": 0.5, "t2": Color(1.0, 0.96, 0.78)},
 	"saule": {"e": "saule", "r": "ecailles", "m": 0.42, "h": 1.4, "t2": Color(1.0, 0.97, 0.80), "so": 0.11},
 	"cerisier": {"e": "cerisier", "r": "lisse", "m": 0.28, "h": 0.6, "t2": Color(1.0, 0.90, 0.95), "tr": 0.55},
 	"pommier": {"e": "pommier", "r": "ecailles", "m": 0.32, "h": 0.6, "t2": Color(1.0, 0.98, 0.84)},
@@ -53,9 +55,10 @@ func arbre(nom: String, r: Dictionary) -> void:
 	var racine := StaticBody3D.new()
 	racine.name = nom.capitalize()
 	racine.add_to_group("arbres", true)
-	racine.set_meta("espece", nom)
+	var espece := nom.get_slice("_", 0)        # bouleau_2 → bouleau
+	racine.set_meta("espece", espece)
 
-	var bois := ecorce(nom, r)
+	var bois := ecorce(espece, r)
 	var fruits := pomme()
 	for v in 3:
 		var debut: float = [0.0, FONDU_1[0], FONDU_2[0]][v]
@@ -64,7 +67,7 @@ func arbre(nom: String, r: Dictionary) -> void:
 		ajoute(racine, modele, "bois_%d" % v, {"bois": bois}, milieu[v], milieu[v + 1] if v == 0 else 0.0)
 		ajoute(racine, modele, "fruits_%d" % v, {"fruits": fruits}, milieu[v], milieu[v + 1])
 		var f := ajoute(racine, modele, "feuilles_%d" % v, {
-			"feuilles": feuillage(nom, nom, v, r, ARBRES),
+			"feuilles": feuillage(espece, espece, v, r, ARBRES),
 			"mort": feuillage("mort", "mort", v, {"t2": Color(0.75, 0.72, 0.68), "t": Color(0.95, 0.92, 0.86), "tr": 0.0, "seuil": 0.25}, ARBRES),
 		}, maxf(debut - 3.0, 0.0), fin + 3.0 if fin > 0.0 else 0.0)
 		f.lod_bias = 100.0                 # les cartes de feuilles ne se simplifient pas toutes seules
@@ -75,7 +78,7 @@ func arbre(nom: String, r: Dictionary) -> void:
 		var a := Vector3(axe[i][0], axe[i][1], axe[i][2])
 		var b := Vector3(axe[i + 1][0], axe[i + 1][1], axe[i + 1][2])
 		if b.y <= a.y or a.y > 3.2 or a.distance_to(b) > 1.2:
-			continue                       # tronc suivant (les bouleaux en ont trois)
+			continue
 		var c := CapsuleShape3D.new()
 		c.radius = (axe[i][3] + axe[i + 1][3]) / 2.0
 		c.height = a.distance_to(b) + c.radius * 2.0
@@ -84,8 +87,43 @@ func arbre(nom: String, r: Dictionary) -> void:
 		forme.shape = c
 		forme.transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) / 2.0)
 		racine.add_child(forme)
+	racine.set_meta("axe", axe)
+	racine.set_meta("contour", contour(modele, axe))
+	racine.set_script(load("res://monde/arbre.gd"))
 	range_la_scene(racine, ARBRES + nom + ".scn")
 	modele.free()
+
+
+## Le vrai tour du tronc, tous les 10 cm de haut et dans 32 directions : sert à placer les creux et la cassure.
+func contour(modele: Node, axe: Array) -> PackedFloat32Array:
+	var points: PackedVector3Array = (modele.get_node("bois_0") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var rayons := PackedFloat32Array()
+	for etage in 22:
+		var y := 0.2 + etage * 0.1
+		var centre := milieu_du_tronc(axe, y)
+		var somme := PackedFloat32Array()
+		var combien := PackedFloat32Array()
+		somme.resize(32)
+		combien.resize(32)
+		for p in points:
+			if absf(p.y - y) < 0.07:
+				var d := Vector2(p.x - centre.x, p.z - centre.z)
+				if d.length() < centre.w * 1.55 and d.length() > centre.w * 0.45:
+					var k := posmod(roundi(d.angle() / TAU * 32.0), 32)
+					somme[k] += d.length()
+					combien[k] += 1.0
+		for k in 32:
+			rayons.append(somme[k] / combien[k] if combien[k] > 0.0 else centre.w)
+	return rayons
+
+
+func milieu_du_tronc(axe: Array, y: float) -> Vector4:
+	for i in axe.size() - 1:
+		if axe[i + 1][1] >= y and axe[i][1] <= y:
+			var f: float = (y - axe[i][1]) / maxf(axe[i + 1][1] - axe[i][1], 0.001)
+			return Vector4(lerpf(axe[i][0], axe[i + 1][0], f), y, lerpf(axe[i][2], axe[i + 1][2], f), lerpf(axe[i][3], axe[i + 1][3], f))
+	var b: Array = axe[axe.size() - 1]
+	return Vector4(b[0], y, b[2], b[3])
 
 
 func ecorce(nom: String, r: Dictionary) -> ShaderMaterial:

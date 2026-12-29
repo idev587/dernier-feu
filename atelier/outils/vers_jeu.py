@@ -7,7 +7,7 @@ import numpy as np
 from arbre import ICI, glb
 JEU = '/home/claude/depot/jeu/'; S = JEU + 'sources/'
 for d in ('sources', 'decor/arbres', 'decor/rochers'): os.makedirs(JEU + d, exist_ok=True)
-FEUILLES = 'chene erable bouleau saule cerisier pommier vieux dore'.split(); ROCHERS = 'moussu bloc dalles dressee galets fleuri arche piton'.split()
+FEUILLES = 'chene erable bouleau saule cerisier pommier vieux dore'.split(); MODELES = 'chene erable bouleau_1 bouleau_2 bouleau_3 saule cerisier pommier vieux dore'.split(); ROCHERS = 'moussu bloc dalles dressee galets fleuri arche piton'.split()
 
 
 def image(src, dst, taille=None, relief=False):
@@ -35,7 +35,7 @@ if __name__ == '__main__':
     image(A + 'mort_couleur.png', 'arbres/mort_couleur', 1024); image(A + 'mort_relief.png', 'arbres/mort_relief', 512, True)
     for n in 'chene erable bouleau saule cerisier pommier'.split(): image(A + f'ecorce_{n}_couleur.png', f'arbres/ecorce_{n}')
     for n, d in (('chene', 'crevasses'), ('bouleau', 'lisse'), ('saule', 'ecailles')): image(A + f'ecorce_{n}_relief.png', f'arbres/ecorce_{d}_relief', None, True); image(A + f'ecorce_{n}_orm.png', f'arbres/ecorce_{d}_orm')
-    for n in FEUILLES:
+    for n in MODELES:
         for e in ('.glb', '.json'): shutil.copy(ICI + 'pour_le_jeu/' + n + e, S + 'arbre_' + n + e)
     for n in ('pierre_a', 'pierre_b'): image(R + n + '_couleur.png', f'rochers/{n}_couleur'); image(R + n + '_relief.png', f'rochers/{n}_relief', None, True)
     for n in ('fougere', 'fleurs', 'herbes'): image(R + n + '_couleur.png', f'rochers/{n}_couleur'); image(R + n + '_relief.png', f'rochers/{n}_relief', 512, True)

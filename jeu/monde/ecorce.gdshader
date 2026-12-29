@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://monde/vent.gdshaderinc"
+#include "res://monde/entaille.gdshaderinc"
 // Écorce : photo + relief, mousse qui pousse au pied, sur le dessus et du côté à l'ombre.
 uniform sampler2D couleur : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -11,8 +12,10 @@ uniform float haut_mousse = 2.5;
 uniform vec3 teinte_mousse : source_color = vec3(0.40, 0.50, 0.22);
 uniform vec3 bois_nu : source_color = vec3(0.62, 0.47, 0.32);
 instance uniform float graine = 0.0;   // chaque arbre a ses propres taches
+instance uniform float reste = 1.0;    // l'arbre tombé s'effrite : le bout des branches d'abord, le tronc à la fin
 varying vec3 pos;
 varying vec3 nor;
+varying vec3 brut;                     // position d'origine dans le repère de l'arbre
 
 float al(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float br(vec3 p) {
@@ -24,10 +27,17 @@ void vertex() {
 	// Tout est calculé dans le repère de l'arbre : l'écorce suivra le tronc quand il tombera.
 	pos = VERTEX + vec3(graine * 37.0, 0.0, graine * 53.0);
 	nor = NORMAL;
-	VERTEX += vent_dans_l_arbre(VERTEX, MODEL_MATRIX, graine, TIME);
+	brut = VERTEX;
+	VERTEX -= normalize(vec3(NORMAL.x, NORMAL.y * 0.3, NORMAL.z) + 0.0001) * entaille(brut);
+	VERTEX += vent_dans_l_arbre(brut, MODEL_MATRIX, graine, TIME);
 }
 
 void fragment() {
+	if (coupe.y != 0.0 && (brut.y - dents(brut.xz)) * coupe.y < 0.0) discard;
+	if (reste < 1.0) {
+		float loin = smoothstep(0.10, 2.4, length(brut.xz) + max(brut.y - 2.0, 0.0) * 0.45);
+		if (br(brut * vec3(26.0, 11.0, 26.0)) * 0.42 + (1.0 - loin) * 0.58 < 1.0 - reste) discard;
+	}
 	vec3 c = texture(couleur, UV).rgb;
 	vec3 n = texture(relief, UV).rgb;
 	vec3 o = texture(orm, UV).rgb;
@@ -55,4 +65,34 @@ void fragment() {
 	SPECULAR = mix(0.32, 0.18, m);
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.30;
+
+	// Là où on a frappé : l'écorce est arrachée, le bois apparaît et se creuse.
+	float h = entaille(brut);
+	float haut = coupe.y != 0.0 ? 1.0 - smoothstep(0.004, 0.030, (brut.y - dents(brut.xz)) * coupe.y + (bruit3(brut * 70.0) - 0.5) * 0.03) : 0.0;
+	if (h > 0.0 || haut > 0.0) {
+		float nu = max(smoothstep(0.0035, 0.0075, h), haut);
+		float lisere = smoothstep(0.0008, 0.0035, h) * (1.0 - smoothstep(0.006, 0.014, h));   // sous-écorce rousse au bord
+		vec3 bois = bois_frais(brut, h / 0.17);
+		bois = mix(bois, vec3(0.27, 0.115, 0.055), lisere * 0.75);
+		ALBEDO = mix(ALBEDO, bois, nu);
+
+		// Le relief du creux, calculé au pixel près : la lumière montre la profondeur.
+		float haut_relief = -h * 0.85 + (fibres(brut) * 0.0075 + bruit3((brut + 4.0) * vec3(38.0, 7.0, 38.0)) * 0.014) * smoothstep(0.003, 0.014, h);
+		vec3 dx = dFdx(VERTEX);
+		vec3 dy = dFdy(VERTEX);
+		vec3 r1 = cross(dy, NORMAL);
+		vec3 r2 = cross(NORMAL, dx);
+		float det = dot(dx, r1);
+		vec3 pente = sign(det) * (dFdx(haut_relief) * r1 + dFdy(haut_relief) * r2);
+		vec3 creusee = abs(det) * NORMAL - pente;
+		float taille = length(creusee);
+		if (taille > 1e-12) {                       // sinon : triangle vu par la tranche, rien à calculer
+			vec3 melange = mix(NORMAL, creusee / taille, nu);
+			if (dot(melange, melange) > 1e-4) NORMAL = normalize(melange);
+		}
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), nu);
+		ROUGHNESS = mix(ROUGHNESS, 0.78, nu);
+		AO = mix(AO, (1.0 - smoothstep(0.02, 0.15, h) * 0.42) * mix(0.55, 1.0, smoothstep(0.1, 0.6, fibres(brut))), nu);
+		AO_LIGHT_AFFECT = mix(0.30, 0.55, nu);
+	}
 }

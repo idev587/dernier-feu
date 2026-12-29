@@ -21,14 +21,13 @@ def bouleaux(g=4):                                            # 3. trois bouleau
         for h in np.linspace(H * .42, H * .95, 18 - i * 2):
             t = (h / H - .42) / .55; e = (1.15 * np.sin(np.pi * min(1, .28 + t * .72)) + .12) * H / 8.8; an = r.random() * 6.28; C.append(a.q(h) + np.array([np.cos(an) * e * .75, 0, np.sin(an) * e * .75])); Q.append([.58, .54, .58])
         feuillu(a, b, (np.array(C), np.array(Q)), pas=.16, dens=70, tue=.30, bout=.0026, rameau=.42, pend=.75, r_tronc=float(a.ray(b)), vers_haut=.75, par_noeud=1.9, ao_min=.5); a.moignons(.9, H * .28, 4, .25, .006, .3)
+        a.ecrit_jeu(f'bouleau_{i + 1}')                          # dans le jeu : trois arbres, qu'on abat un par un
         for m in a.m.values():
             for k in m: k[0][:] += [x, 0, z]
-        for k in a.axe: k[0] += x; k[2] += z
         if tout is None: tout = a
         else:
             for ou in a.m: tout.m[ou] += a.m[ou]
-            tout.axe += a.axe
-    tout.ecrit('bouleau'); tout.ecrit_jeu('bouleau')
+    tout.ecrit('bouleau')
 
 
 def saule(g=6):                                               # 4. saule pleureur

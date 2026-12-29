@@ -19,6 +19,8 @@ var en_course := false
 var au_sol := true
 var orientation := 0.0        # vers où le joueur regarde (donné par la vue)
 
+var glisse := Vector3.ZERO    # petit déplacement à faire tout seul (se rapprocher d'un arbre pour frapper)
+
 var _repit := 0.0
 var _saut_demande := 0.0
 var _vitesse_chute := 0.0
@@ -52,7 +54,12 @@ func _physics_process(delta: float) -> void:
 
 	gere_le_saut(delta)
 	_vitesse_chute = velocity.y
+
+	var pas := glisse * (1.0 - exp(-13.0 * delta))
+	glisse = Vector3.ZERO if glisse.length() < 0.01 or touches.y > 0.1 else glisse - pas
+	velocity += pas / delta
 	move_and_slide()
+	velocity -= pas / delta
 
 	var touche := is_on_floor()
 	if touche and not au_sol and _vitesse_chute < -1.0:

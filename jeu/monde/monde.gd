@@ -1,5 +1,5 @@
 extends Node3D
-## Le monde : un pré plat, un soleil, un ciel, et la clairière d'essai avec les arbres et les rochers.
+## Le monde : un pré plat, un soleil, un ciel, et des arbres à abattre.
 
 const COULEUR_BRUME := Color(0.60, 0.69, 0.78)
 const ARRIVEE := deg_to_rad(170.0)      # vers où on regarde au début
@@ -20,11 +20,11 @@ func _ready() -> void:
 	herbe.name = "Herbe"
 	add_child(herbe)
 
-	# La clairière est tournée pour arriver avec le soleil dans le dos.
-	var clairiere := Clairiere.new()
-	clairiere.name = "Clairiere"
-	clairiere.rotation.y = ARRIVEE
-	add_child(clairiere)
+	# Le terrain est tourné pour arriver avec le soleil dans le dos.
+	var terrain := EssaiArbres.new()
+	terrain.name = "Terrain"
+	terrain.rotation.y = ARRIVEE
+	add_child(terrain)
 
 	# La caméra est à sa place dès la toute première image.
 	var vue: Vue = personnage.get_node("Vue")
@@ -32,6 +32,20 @@ func _ready() -> void:
 	vue._process(0.0)
 
 	_process(0.0)                          # l'herbe aussi est en place tout de suite
+
+	# Ce qu'on gagne en frappant va dans l'inventaire, et un petit avis s'affiche.
+	var inventaire := Inventaire.new()
+	inventaire.name = "Inventaire"
+	personnage.add_child(inventaire)
+	var avis := Avis.new()
+	avis.name = "Avis"
+	add_child(avis)
+	vue.frappe.gagne.connect(inventaire.ajoute)
+	inventaire.change.connect(avis.montre)
+
+	# Tout est prêt d'avance : pas de saccade au premier coup de poing.
+	Sons.prepare()
+	Effets.prepare(self, vue.camera.global_position - vue.camera.global_basis.z * 12.0 + Vector3.DOWN * 4.0)
 
 	add_child(Pause.new())
 

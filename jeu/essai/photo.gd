@@ -23,7 +23,7 @@ func joue() -> void:
 		if m.roughness_texture:
 			m.roughness_texture = brute('personnage/peau_orm')
 			m.ao_texture = m.roughness_texture
-	images_brutes(monde.get_node('Clairiere'))
+	images_brutes(monde.get_node('Terrain'))
 	var e: Environment = monde.get_node('Ciel').environment
 	for x in OS.get_environment('SANS').split(','):
 		match x:
@@ -52,8 +52,8 @@ func joue() -> void:
 				vue.tangage = deg_to_rad(v[1])
 			"A":                                    # aller devant un modèle : Achene,3[,angle] (à 3 m, face à lui)
 				var l := r.split(",")
-				for o in monde.get_node("Clairiere").get_children():
-					if o.get_meta("espece", "") == l[0]:
+				for o in monde.get_node("Terrain").get_children():
+					if String(o.name).to_lower().begins_with(l[0]) and (not o is Arbre or o.coups_restants > 0):
 						var d := Vector3(p.global_position.x - o.global_position.x, 0, p.global_position.z - o.global_position.z).normalized()
 						if l.size() > 2: d = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(float(l[2])))
 						p.global_position = o.global_position + d * float(l[1]) + Vector3.UP * .05
@@ -63,8 +63,27 @@ func joue() -> void:
 						vue.tangage = 0
 						printerr("devant ", l[0], " ", o.global_position.snappedf(.1))
 						break
+			"c", "C":                                # souris : c = appuie, C = relâche le bouton gauche
+				var cl := InputEventMouseButton.new()
+				cl.button_index = MOUSE_BUTTON_LEFT
+				cl.pressed = a[0] == "c"
+				Input.parse_input_event(cl)
+			"F":                                    # frappe un arbre à distance : Fchene,9 — il tombera vers la droite de l'image
+				var l := r.split(",")
+				for o in monde.get_node("Terrain").get_children():
+					if o is Arbre and String(o.name).to_lower().begins_with(l[0]) and o.coups_restants > 0:
+						var droite: Vector3 = vue.camera.global_basis.x
+						var vise: Vector3 = o.global_position + Vector3.UP * 1.5 - droite * 0.6 + vue.camera.global_basis.z * 0.25
+						for k in int(l[1]):
+							o.recoit_un_coup(vise + Vector3.UP * randf_range(-0.05, 0.05), droite)
+						break
+			"I":                                    # inventaire et état des arbres
+				var restent := []
+				for o in monde.get_node("Terrain").get_children():
+					if o is Arbre and o.coups_restants < Arbre.COUPS: restent.append([o.name, o.coups_restants, o.creux])
+				printerr("inventaire ", p.get_node("Inventaire").contenu, " arbres ", restent)
 			"D":                                    # distance au modèle : Dchene
-				for o in monde.get_node("Clairiere").get_children():
+				for o in monde.get_node("Terrain").get_children():
 					if o.get_meta("espece", "") == r:
 						printerr("distance à ", r, " ", snappedf(Vector2(p.global_position.x - o.global_position.x, p.global_position.z - o.global_position.z).length(), .01), " hauteur ", snappedf(p.global_position.y, .01), " au sol ", p.au_sol)
 						break
