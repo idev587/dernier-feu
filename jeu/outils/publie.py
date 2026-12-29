@@ -1,26 +1,69 @@
-"""Prépare une nouvelle version : jeu.pck + version.json dans /home/claude/sortie.
+"""Prépare une nouvelle version : jeu.pck, arbres.pck, rochers.pck et version.json dans /home/claude/sortie.
    python3 publie.py "Ce qu'il y a de nouveau"             prépare
    python3 publie.py "Ce qu'il y a de nouveau" --envoie    prépare et met en ligne (branche « jeu »)
-   Le numéro de version vient de jeu/project.godot."""
-import hashlib, json, os, re, subprocess, sys
-S = '/home/claude/sortie/'
-os.makedirs(S, exist_ok=True)
-v = re.search(r'config/version="([^"]+)"', open('/home/claude/jeu/project.godot').read()).group(1)
-for a in (['--import'], ['--export-pack', 'PC', '/sortie/jeu.pck']):
-    r = subprocess.run(['gdl', '/jeu'] + a, capture_output=True, text=True, timeout=300)
-    e = [l for l in (r.stdout + r.stderr).split('\n') if 'ERROR' in l]
-    if e: print('\n'.join(e[:8]))
-b = open(S + 'jeu.pck', 'rb').read()
-json.dump({'version': v, 'nouveautes': sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] != '--envoie' else '', 'fichiers': {'jeu.pck': {'taille': len(b), 'sha256': hashlib.sha256(b).hexdigest()}}},
-          open(S + 'version.json', 'w'), ensure_ascii=False, indent='\t')
-print('version', v, len(b) // 1024, 'Ko')
+   Le numéro de version vient de jeu/project.godot.
 
-if '--envoie' in sys.argv:
+   jeu.pck est petit et change à chaque version. Les gros fichiers (arbres, rochers) ne sont refaits que si
+   leur contenu a changé : Ilyass ne les retélécharge pas pour rien."""
+import glob, hashlib, json, os, re, subprocess, sys
+S, JEU = '/home/claude/sortie/', '/home/claude/jeu/'
+GROS = {'arbres.pck': 'Arbres', 'rochers.pck': 'Rochers'}
+LIMITE = 100 * 2 ** 20                       # GitHub refuse les fichiers plus gros
+envoie = '--envoie' in sys.argv
+nouveautes = next((a for a in sys.argv[1:] if a != '--envoie'), '')
+os.makedirs(S, exist_ok=True)
+version = re.search(r'config/version="([^"]+)"', open(JEU + 'project.godot').read()).group(1)
+depot = os.environ.get('DEPOT') or subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip()
+
+
+def git(*a, **k):
+    return subprocess.run(['git', '-C', depot] + list(a), check=True, capture_output=True, text=True, **k).stdout.strip()
+
+
+def godot(*a):
+    r = subprocess.run(['gdl', '/jeu'] + list(a), capture_output=True, text=True, timeout=900)
+    erreurs = [l for l in (r.stdout + r.stderr).split('\n') if 'ERROR' in l]
+    if erreurs: print('\n'.join(erreurs[:8]))
+
+
+def sha(chemin):
+    return hashlib.sha256(open(chemin, 'rb').read()).hexdigest()
+
+
+def contenu(nom):
+    """Empreinte de ce qui entre dans un gros fichier."""
+    h = hashlib.sha256()
+    for f in sorted(glob.glob(JEU + 'decor/' + nom.split('.')[0] + '/*')):
+        if not f.endswith('.uid'): h.update(os.path.basename(f).encode()); h.update(sha(f).encode())
+    return h.hexdigest()
+
+
+# ce qui est déjà en ligne
+git('fetch', '-q', 'origin', 'jeu')
+en_ligne = json.loads(git('show', 'FETCH_HEAD:version.json'))['fichiers']
+objets = {l.split('\t')[1]: l.split()[2] for l in git('ls-tree', 'FETCH_HEAD').split('\n')}
+
+godot('--import')
+fichiers, a_envoyer = {}, {}
+godot('--export-pack', 'PC', '/sortie/jeu.pck')
+fichiers['jeu.pck'] = {'taille': os.path.getsize(S + 'jeu.pck'), 'sha256': sha(S + 'jeu.pck')}
+for nom, preset in GROS.items():
+    c = contenu(nom)
+    if en_ligne.get(nom, {}).get('contenu') == c:
+        fichiers[nom] = en_ligne[nom]; a_envoyer[nom] = objets[nom]; print(nom, 'inchangé'); continue
+    godot('--export-pack', preset, '/sortie/' + nom)
+    fichiers[nom] = {'taille': os.path.getsize(S + nom), 'sha256': sha(S + nom), 'contenu': c}
+for nom, f in fichiers.items():
+    print(f"{nom:12} {f['taille'] / 2 ** 20:6.1f} Mo")
+    if f['taille'] >= LIMITE: sys.exit(nom + ' est trop gros pour GitHub : le découper')
+json.dump({'version': version, 'nouveautes': nouveautes, 'fichiers': fichiers}, open(S + 'version.json', 'w'), ensure_ascii=False, indent='\t')
+print('version', version)
+
+if envoie:
     # la branche « jeu » ne garde que la dernière version : un seul commit, remplacé à chaque fois
-    depot = os.environ.get('DEPOT') or subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip()
-    g = lambda *a, **k: subprocess.run(['git', '-C', depot] + list(a), check=True, capture_output=True, text=True, **k).stdout.strip()
-    lignes = [f"100644 blob {g('hash-object', '-w', S + n)}\t{n}" for n in ('jeu.pck', 'version.json')]
-    arbre = g('mktree', input='\n'.join(lignes) + '\n')
-    c = g('commit-tree', arbre, '-m', f'Version {v}')
-    g('push', '-f', 'origin', c + ':refs/heads/jeu')
+    for nom in list(fichiers) + ['version.json']:
+        if nom not in a_envoyer: a_envoyer[nom] = git('hash-object', '-w', S + nom)
+    arbre = git('mktree', input=''.join(f'100644 blob {o}\t{n}\n' for n, o in sorted(a_envoyer.items())))
+    c = git('commit-tree', arbre, '-m', f'Version {version}')
+    git('push', '-f', 'origin', c + ':refs/heads/jeu')
     print('en ligne :', c[:10])

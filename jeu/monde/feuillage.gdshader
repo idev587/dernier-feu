@@ -1,0 +1,67 @@
+shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage;
+#include "res://monde/vent.gdshaderinc"
+// Feuillage : rameaux découpés, lumière qui traverse, intérieur de l'arbre plus sombre.
+uniform sampler2D couleur : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D relief : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 teinte : source_color = vec3(1.0);
+uniform vec3 teinte2 : source_color = vec3(1.0);
+uniform float eclat = 1.0;
+uniform float traverse = 0.45;
+uniform float seuil = 0.40;
+uniform float lustre = 0.30;
+uniform float souple = 0.0;            // saule : les longs fils se balancent
+uniform float attache = 1.0;           // 0 = petite plante posée par terre, pas un arbre
+uniform vec4 distances = vec4(-2.0, -1.0, 1000.0, 1001.0);   // apparaît entre x et y, disparaît entre z et w
+instance uniform float graine = 0.0;
+varying vec3 nv;
+varying vec3 tv;
+varying vec3 bv;
+void vertex() {
+	float var = COLOR.g;
+	float bout = COLOR.b;                  // 0 à l'attache du rameau, 1 à sa pointe
+	float force = rafale(MODEL_MATRIX[3].xz, TIME);
+
+	nv = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	tv = normalize((MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz);
+	bv = normalize((MODELVIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz);
+
+	vec3 p = VERTEX;
+	p += vent_dans_l_arbre(VERTEX, MODEL_MATRIX, graine, TIME) * attache;
+	p += NORMAL * sin(TIME * (3.5 + 3.0 * var) + var * 50.0 + bout * 2.0) * 0.020 * bout * (0.3 + force);
+	float balance = sin(TIME * 1.25 + var * 6.0 + VERTEX.y * 1.1) * 0.6 + force;
+	p += vec3(balance, 0.0, sin(TIME * 0.9 + var * 9.0) * 0.6) * souple * bout * bout;
+
+	// Passage d'une version à l'autre : les rameaux s'échangent un par un, on ne voit pas de saut.
+	float d = distance(oeil, (MODEL_MATRIX * vec4(0.0, 4.0 * attache, 0.0, 1.0)).xyz);
+	float la = smoothstep(distances.x, distances.y, d) * (1.0 - smoothstep(distances.z, distances.w, d));
+	if (la <= var * 0.98 + 0.01) p = vec3(0.0);
+	VERTEX = p;
+}
+
+void fragment() {
+	vec4 c = texture(couleur, UV);
+	float lod = textureQueryLod(couleur, UV).x;
+	c.a *= 1.0 + max(lod, 0.0) * 0.10;
+	// une carte vue par la tranche disparaît doucement au lieu de faire un trait
+	vec3 geo = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	float face = abs(dot(geo, normalize(VERTEX)));
+	c.a *= smoothstep(0.04, 0.22, face);
+	ALPHA = clamp(c.a, 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = seuil;
+	ALPHA_ANTIALIASING_EDGE = 0.30;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(couleur, 0));
+	vec3 n = vec3(texture(relief, UV).rg * 2.0 - 1.0, 0.0);
+	n.z = sqrt(max(1.0 - dot(n.xy, n.xy), 0.0));
+	NORMAL = normalize(nv * (0.35 + n.z) + tv * n.x * 0.85 - bv * n.y * 0.85);
+	float var = fract(COLOR.g + graine * 0.37);
+	vec3 t = mix(teinte, teinte2, var);
+	vec3 alb = c.rgb * t * mix(0.88, 1.12, fract(var * 7.31)) * eclat;
+	float ao = COLOR.r;
+	ALBEDO = alb * mix(0.50, 1.0, ao);
+	BACKLIGHT = alb * vec3(1.15, 1.25, 0.55) * traverse * ao;
+	ROUGHNESS = 0.62;
+	SPECULAR = lustre * ao;
+	AO = ao;
+	AO_LIGHT_AFFECT = 0.55;
+}

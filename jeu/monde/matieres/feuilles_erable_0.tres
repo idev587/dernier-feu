@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/feuillage.gdshader" id="1_7evp1"]
+[ext_resource type="Texture2D" path="res://decor/arbres/erable_couleur.webp" id="2_6ewo3"]
+[ext_resource type="Texture2D" path="res://decor/arbres/erable_relief.png" id="3_a334a"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_7evp1")
+shader_parameter/couleur = ExtResource("2_6ewo3")
+shader_parameter/relief = ExtResource("3_a334a")
+shader_parameter/teinte = Color(1, 1, 1, 1)
+shader_parameter/teinte2 = Color(1, 0.97, 0.82, 1)
+shader_parameter/eclat = null
+shader_parameter/traverse = 0.62
+shader_parameter/seuil = 0.4
+shader_parameter/lustre = null
+shader_parameter/souple = 0.0
+shader_parameter/attache = 1.0
+shader_parameter/distances = Vector4(-2, -1, 16, 22)

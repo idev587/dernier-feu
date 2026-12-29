@@ -6,12 +6,12 @@ from arbre import Arbre, feuillu, nuages, boule, un, ss, HAUT
 
 def chene(g=5):                                               # 1. grand chêne rond
     a = Arbre(g, 'chene', .95); a.tronc(8.4, .34, .30, .010, .035, racines=9, saillie=.034, lon_rac=1.35, haut_rac=.46, gros_rac=.36); r = a.r
-    feuillu(a, 1.9, nuages(r, [0, 5.2, 0], np.array([3.5, 2.7, 3.4]), 24, 1.12, bas=-.42), pas=.21, dens=44, tue=.38, rameau=.62, par_noeud=2.1, r_tronc=.27, vers_haut=.05); a.ecrit('chene')
+    feuillu(a, 1.9, nuages(r, [0, 5.2, 0], np.array([3.5, 2.7, 3.4]), 24, 1.12, bas=-.42), pas=.21, dens=44, tue=.38, rameau=.62, par_noeud=2.1, r_tronc=.27, vers_haut=.05); a.ecrit('chene'); a.ecrit_jeu('chene')
 
 
 def erable(g=11):                                             # 2. érable : tronc droit, couronne ovale et dense
     a = Arbre(g, 'erable', .9); a.tronc(9, .235, .45, .008, .02, racines=8, saillie=.018, lon_rac=.95, haut_rac=.32, gros_rac=.36); r = a.r
-    feuillu(a, 2.4, nuages(r, [0, 5.9, 0], np.array([2.35, 3.0, 2.35]), 26, .92, bas=-.80), pas=.19, dens=46, tue=.36, rameau=.56, par_noeud=1.9, r_tronc=.195, vers_haut=.25); a.ecrit('erable')
+    feuillu(a, 2.4, nuages(r, [0, 5.9, 0], np.array([2.35, 3.0, 2.35]), 26, .92, bas=-.80), pas=.19, dens=46, tue=.36, rameau=.56, par_noeud=1.9, r_tronc=.195, vers_haut=.25); a.ecrit('erable'); a.ecrit_jeu('erable')
 
 
 def bouleaux(g=4):                                            # 3. trois bouleaux ensemble
@@ -23,10 +23,12 @@ def bouleaux(g=4):                                            # 3. trois bouleau
         feuillu(a, b, (np.array(C), np.array(Q)), pas=.16, dens=70, tue=.30, bout=.0026, rameau=.42, pend=.75, r_tronc=float(a.ray(b)), vers_haut=.75, par_noeud=1.9, ao_min=.5); a.moignons(.9, H * .28, 4, .25, .006, .3)
         for m in a.m.values():
             for k in m: k[0][:] += [x, 0, z]
+        for k in a.axe: k[0] += x; k[2] += z
         if tout is None: tout = a
         else:
             for ou in a.m: tout.m[ou] += a.m[ou]
-    tout.ecrit('bouleau')
+            tout.axe += a.axe
+    tout.ecrit('bouleau'); tout.ecrit_jeu('bouleau')
 
 
 def saule(g=6):                                               # 4. saule pleureur
@@ -41,17 +43,17 @@ def saule(g=6):                                               # 4. saule pleureu
     for i in np.where(prof <= 1)[0]:                      # le dessus : des fils couchés qui retombent tout de suite
         for _ in range(2):
             o = X[i] + r.normal(0, .06, 3); de = un(np.array([o[0], 0, o[2]]) + r.normal(0, .9, 3) * [1, 0, 1]); L = r.uniform(.7, 1.5); t = np.linspace(0, 1, 7); P = o - de * .12 + de * (.42 * (1 - np.exp(-t * 3.2)))[:, None] + HAUT * (.07 * np.sin(np.minimum(t * 6, np.pi)) - t ** 1.5 * L)[:, None]; voile(a, P, un(de + r.normal(0, .9, 3) * [1, 0, 1]), .60, cen, r.uniform(.92, 1.04), r.random())
-    a.ecrit('saule')
+    a.ecrit('saule'); a.ecrit_jeu('saule')
 
 
 def voile(a, P, vers, larg, cen, ao, var):
     """Une bande de fils de saule qui pend le long de P."""
-    r = a.r; m = len(P); S = un(np.cross(HAUT, vers)); c = r.integers(4); cu, cv = (c % 2) * .5, (c // 2) * .5; x = np.array([-.5, .5]); t = np.linspace(0, 1, m); Q = P[:, None] + S * (x[None, :, None] * larg); de = Q - cen; de[..., 1] *= .25; N = un(un(de) * .9 + HAUT * .45); U = np.stack([np.broadcast_to(cu + (x + .5) * .5, (m, 2)), np.broadcast_to((cv + (1 - t) * .5)[:, None], (m, 2))], 2); T = un(S - N * (N @ S)[..., None]); C = np.stack([np.full((m, 2), ao) * (.72 + .28 * np.minimum(1, t * 2.2 + .2))[:, None], np.full((m, 2), var), np.broadcast_to(t[:, None], (m, 2)), np.ones((m, 2))], 2); i = np.arange(m * 2).reshape(m, 2); F = np.concatenate([np.stack([i[:-1, 0], i[:-1, 1], i[1:, 1]], 1), np.stack([i[:-1, 0], i[1:, 1], i[1:, 0]], 1)]); a._pose('feuilles', Q.reshape(-1, 3), N.reshape(-1, 3), np.concatenate([T, np.ones((m, 2, 1))], 2).reshape(-1, 4), U.reshape(-1, 2), C.reshape(-1, 4), F)
+    r = a.r; m = len(P); S = un(np.cross(HAUT, vers)); c = r.integers(4); cu, cv = (c % 2) * .5, (c // 2) * .5; x = np.array([-.5, .5]); t = np.linspace(0, 1, m); Q = P[:, None] + S * (x[None, :, None] * larg); de = Q - cen; de[..., 1] *= .25; N = un(un(de) * .9 + HAUT * .45); U = np.stack([np.broadcast_to(cu + (x + .5) * .5, (m, 2)), np.broadcast_to((cv + (1 - t) * .5)[:, None], (m, 2))], 2); T = un(S - N * (N @ S)[..., None]); C = np.stack([np.full((m, 2), ao) * (.72 + .28 * np.minimum(1, t * 2.2 + .2))[:, None], np.full((m, 2), var), np.broadcast_to(t[:, None], (m, 2)), np.ones((m, 2))], 2); i = np.arange(m * 2).reshape(m, 2); F = np.concatenate([np.stack([i[:-1, 0], i[:-1, 1], i[1:, 1]], 1), np.stack([i[:-1, 0], i[1:, 1], i[1:, 0]], 1)]); a._pose('feuilles', Q.reshape(-1, 3), N.reshape(-1, 3), np.concatenate([T, np.ones((m, 2, 1))], 2).reshape(-1, 4), U.reshape(-1, 2), C.reshape(-1, 4), F, 2)
 
 
 def cerisier(g=8):                                            # 5. cerisier en fleurs
     a = Arbre(g, 'cerisier', .7); a.tronc(5.6, .185, .35, .030, .10, racines=7, saillie=.010, lon_rac=.75, haut_rac=.24, gros_rac=.36); r = a.r
-    feuillu(a, 1.25, nuages(r, [.1, 3.75, 0], np.array([2.65, 1.65, 2.5]), 19, .78, bas=-.25, plat=.62), pas=.16, dens=54, tue=.31, bout=.0030, rameau=.50, r_tronc=.155, vers_haut=.10, tord=.24, ao_min=.60, pend=.0, par_noeud=2.5); a.ecrit('cerisier')
+    feuillu(a, 1.25, nuages(r, [.1, 3.75, 0], np.array([2.65, 1.65, 2.5]), 19, .78, bas=-.25, plat=.62), pas=.16, dens=54, tue=.31, bout=.0030, rameau=.50, r_tronc=.155, vers_haut=.10, tord=.24, ao_min=.60, pend=.0, par_noeud=2.5); a.ecrit('cerisier'); a.ecrit_jeu('cerisier')
 
 
 def pommier(g=9):                                             # 6. pommier avec ses fruits
@@ -63,17 +65,17 @@ def pommier(g=9):                                             # 6. pommier avec 
             pris.append(p); boule(a, p, r.uniform(.033, .042), teinte=r.random()); a.tube(np.array([X[i], (X[i] + p) / 2 + HAUT * .03, p + HAUT * .03]), np.array([.003, .003, .003]), 4, rep=1)
             if r.random() < .35: q = p + r.normal(0, .06, 3); boule(a, q, r.uniform(.032, .040), teinte=r.random())
         if len(pris) > 74: break
-    a.ecrit('pommier')
+    a.ecrit('pommier'); a.ecrit_jeu('pommier')
 
 
 def vieux(g=13):                                              # 7. vieil arbre noueux : gros tronc tordu, grosses racines, couronne en parasol
     a = Arbre(g, 'chene', .95); H = 7.2; a.tronc(H, .44, .25, .040, .13, racines=10, saillie=.045, lon_rac=1.9, haut_rac=.62, gros_rac=.38); r = a.r; c = a.q(4.9)
-    feuillu(a, 1.75, nuages(r, c + [0, .1, 0], np.array([3.9, 1.55, 3.7]), 20, 1.05, bas=-.10, plat=.55, dedans=.15), pas=.18, dens=52, tue=.34, gros=2.1, rameau=.52, par_noeud=2.2, r_tronc=.37, vers_haut=.0, tord=.34, garde=.65); a.ecrit('vieux')
+    feuillu(a, 1.75, nuages(r, c + [0, .1, 0], np.array([3.9, 1.55, 3.7]), 20, 1.05, bas=-.10, plat=.55, dedans=.15), pas=.18, dens=52, tue=.34, gros=2.1, rameau=.52, par_noeud=2.2, r_tronc=.37, vers_haut=.0, tord=.34, garde=.65); a.ecrit('vieux'); a.ecrit_jeu('vieux')
 
 
 def dore(g=17):                                               # 8. érable doré
     a = Arbre(g, 'erable', .85); a.tronc(7.4, .215, .40, .016, .05, racines=8, saillie=.017, lon_rac=.95, haut_rac=.32, gros_rac=.36); r = a.r
-    feuillu(a, 1.7, nuages(r, [0, 4.6, 0], np.array([2.6, 2.45, 2.5]), 22, .92, bas=-.55), pas=.19, dens=40, tue=.37, rameau=.54, r_tronc=.18, vers_haut=.12, ao_min=.52, par_noeud=1.9); a.ecrit('dore')
+    feuillu(a, 1.7, nuages(r, [0, 4.6, 0], np.array([2.6, 2.45, 2.5]), 22, .92, bas=-.55), pas=.19, dens=40, tue=.37, rameau=.54, r_tronc=.18, vers_haut=.12, ao_min=.52, par_noeud=1.9); a.ecrit('dore'); a.ecrit_jeu('dore')
 
 
 F = dict(chene=chene, erable=erable, bouleau=bouleaux, saule=saule, cerisier=cerisier, pommier=pommier, vieux=vieux, dore=dore)

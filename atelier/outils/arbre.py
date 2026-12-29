@@ -1,5 +1,5 @@
 """Boîte à outils pour fabriquer un arbre : troncs, racines, branches, rameaux, puis fichier GLB."""
-import glob, json, struct
+import glob, json, os, struct
 import cv2
 import numpy as np
 from scipy.spatial import cKDTree
@@ -32,8 +32,9 @@ class Arbre:
     def __init__(s, graine, ecorce, tuile=1.1):
         s.r = np.random.default_rng(graine); s.ecorce, s.tuile = ecorce, tuile; s.m = {'bois': [], 'feuilles': [], 'mort': [], 'fruits': []}
 
-    def _pose(s, ou, P, N, T, U, C, F):
-        s.m[ou].append((P, N, T, U, C, F))
+    def _pose(s, ou, P, N, T, U, C, F, g=9.):
+        """g : grosseur du bois en mètres, ou nombre de colonnes d'une carte de feuillage (sert aux versions allégées)."""
+        s.m[ou].append((P, N, T, U, C, F, g))
 
     # ---------------------------------------------------------------- bois
     def tube(s, L, R, k=8, lobes=None, saillie=0., ao=None, v0=0., rep=None, bout=False, cassure=0.):
@@ -57,12 +58,12 @@ class Arbre:
         f = F[len(F) // 3]; Q = P.reshape(-1, 3); 
         if np.cross(Q[f[1]] - Q[f[0]], Q[f[2]] - Q[f[0]]) @ N.reshape(-1, 3)[f[0]] < 0:
             F = F[:, ::-1]
-        s._pose('bois', Q, N.reshape(-1, 3), np.concatenate([T, w[..., None]], 2).reshape(-1, 4), np.stack([u, v], 2).reshape(-1, 2), C.reshape(-1, 4), F)
+        s._pose('bois', Q, N.reshape(-1, 3), np.concatenate([T, w[..., None]], 2).reshape(-1, 4), np.stack([u, v], 2).reshape(-1, 2), C.reshape(-1, 4), F, float(R.max()))
         if bout:                                             # bois cassé au bout
             c = L[-1] + t[-1] * R[-1] * s.r.uniform(.2, 1.4); E = P[-1]; pt = np.concatenate([E, [c]]); nn = un(np.concatenate([un(E - L[-1]) * .5 + t[-1], [t[-1]]])); m = len(E); F2 = np.stack([np.arange(m - 1), np.full(m - 1, m), np.arange(1, m)], 1); f = F2[0]
             if np.cross(pt[f[1]] - pt[f[0]], pt[f[2]] - pt[f[0]]) @ t[-1] < 0:
                 F2 = F2[:, ::-1]
-            tg = np.concatenate([un(np.cross(nn, t[-1] + .01)), np.ones((m + 1, 1))], 1); s._pose('bois', pt, nn, tg, (pt[:, [0, 2]] - L[-1][[0, 2]]) * 2, np.tile([.8, 1., 0, 1], (m + 1, 1)), F2)
+            tg = np.concatenate([un(np.cross(nn, t[-1] + .01)), np.ones((m + 1, 1))], 1); s._pose('bois', pt, nn, tg, (pt[:, [0, 2]] - L[-1][[0, 2]]) * 2, np.tile([.8, 1., 0, 1], (m + 1, 1)), F2, float(R.max()))
         return P
 
     # ---------------------------------------------------------------- rameaux : cartes courbes
@@ -81,7 +82,7 @@ class Arbre:
         U = np.stack([np.broadcast_to(cu + (x * mir + .5) * .5, (nl + 1, 3)), np.broadcast_to((cv + (1 - t) * .5)[:, None], (nl + 1, 3))], 2); T = un(S * mir - N * (N @ S)[..., None] * mir); dv = np.gradient(P, axis=0); w = np.sign((np.cross(N, T) * dv).sum(2)); w[w == 0] = 1
         C = np.stack([np.full((nl + 1, 3), ao) * (.80 + .20 * t[:, None]), np.full((nl + 1, 3), var), np.broadcast_to(t[:, None], (nl + 1, 3)), np.ones((nl + 1, 3))], 2); i = np.arange((nl + 1) * 3).reshape(-1, 3)
         F = np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], 2).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], 2).reshape(-1, 3)])
-        s._pose(ou, P.reshape(-1, 3), N.reshape(-1, 3), np.concatenate([T, w[..., None]], 2).reshape(-1, 4), U.reshape(-1, 2), C.reshape(-1, 4), F)
+        s._pose(ou, P.reshape(-1, 3), N.reshape(-1, 3), np.concatenate([T, w[..., None]], 2).reshape(-1, 4), U.reshape(-1, 2), C.reshape(-1, 4), F, 3)
 
     # ---------------------------------------------------------------- tronc et racines
     def tronc(s, H, R, conicite=.8, sinus=.010, penche=0., racines=6, k=48, saillie=.03, lon_rac=.9, haut_rac=.30, gros_rac=.36, grain=None):
@@ -103,6 +104,7 @@ class Arbre:
 
         def dessine(haut=None, rh=None, y1=None):
             s._sculpte(R, bosse, brins, haut_rac, saillie, y1, lon_rac, pas); s._monte(R, bosse, haut, rh, y1, saillie, k)
+            s.axe = [[*q(h), float(ray(h)) * (1 + .35 * np.exp(-h / .15))] for h in np.linspace(0, y1, max(2, int(y1 / .35) + 1))] + [[*c, float(e)] for c, e in list(zip(haut, rh))[4::4] if c[1] < 4 and e > .05]
         s.dessine = dessine; return q, ray
 
     def _rep(s, R):
@@ -166,24 +168,53 @@ class Arbre:
 
     # ---------------------------------------------------------------- écriture
     def ecrit(s, nom):
-        bin_, vues, acc, prims, mats = bytearray(), [], [], [], []
+        """Un seul modèle complet, pour les photos."""
+        glb(ICI + f'arbres/{nom}.glb', {nom: s.m})
 
-        def aj(a, typ, comp, borne=False):
-            while len(bin_) % 4: bin_.append(0)
-            vues.append({'buffer': 0, 'byteOffset': len(bin_), 'byteLength': a.nbytes}); bin_.extend(a.tobytes()); c = {'bufferView': len(vues) - 1, 'componentType': comp, 'count': len(a), 'type': typ}
-            if borne: c['min'], c['max'] = a.min(0).tolist(), a.max(0).tolist()
-            acc.append(c); return len(acc) - 1
-        tri = {}
-        for ou, M in s.m.items():
-            if not M: continue
-            d = np.cumsum([0] + [len(m[0]) for m in M]); P, N, T, U, C = [np.concatenate([m[i] for m in M]).astype(np.float32) for i in range(5)]; F = np.concatenate([m[5] + d[i] for i, m in enumerate(M)]).astype(np.uint32); tri[ou] = len(F)
-            prims.append({'attributes': {'POSITION': aj(P, 'VEC3', 5126, True), 'NORMAL': aj(N, 'VEC3', 5126), 'TANGENT': aj(T, 'VEC4', 5126), 'TEXCOORD_0': aj(U, 'VEC2', 5126), 'COLOR_0': aj(C, 'VEC4', 5126)}, 'indices': aj(F.reshape(-1), 'SCALAR', 5125), 'material': len(mats)}); mats.append({'name': ou})
-        g = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'name': nom, 'mesh': 0}], 'meshes': [{'name': nom, 'primitives': prims}], 'materials': mats, 'accessors': acc, 'bufferViews': vues}
+    def ecrit_jeu(s, nom):
+        """Trois versions pour le jeu : de près, à moyenne distance, au loin. Moins de rameaux, mais plus grands."""
+        r = np.random.default_rng(1); n = {}
+        for v, (garde, grandit, bois) in enumerate([(1., 1., 0.), (.62, 1.25, .014), (.30, 1.75, 0.)]):
+            if v < 2: n[f'bois_{v}'] = {'bois': [k for k in s.m['bois'] if k[6] >= bois]}   # au loin, le moteur simplifie tout seul
+            m = n[f'feuilles_{v}'] = {}
+            for ou in ('feuilles', 'mort'):
+                m[ou] = [k if v == 0 else carte(k, grandit, v == 2) for k in s.m.get(ou, []) if v == 0 or (r.random() < garde and (ou != 'mort' or v == 1))]
+            if s.m.get('fruits'): n[f'fruits_{v}'] = {'fruits': s.m['fruits'] if v < 2 else [k for k in s.m['fruits'] if r.random() < .6]}
+        glb(ICI + f'pour_le_jeu/{nom}.glb', n); json.dump({'axe': [[round(float(x), 3) for x in a] for a in s.axe]}, open(ICI + f'pour_le_jeu/{nom}.json', 'w'))
+
+
+def carte(k, e, simple):
+    """Agrandit une carte de feuillage autour de son attache ; simple : seulement ses quatre coins."""
+    P, N, T, U, C, F, col = k; n = len(P) // col; Q = P.reshape(n, col, 3)
+    Q = Q[0].mean(0) + (Q - Q[0].mean(0)) * e if col == 3 else Q.mean(1, keepdims=True) + (Q - Q.mean(1, keepdims=True)) * e
+    li = np.arange(n) if not simple else np.array([0, n - 1]) if col == 3 else np.array([0, n // 2, n - 1]); co = np.array([0, col - 1]) if simple or col == 2 else np.arange(col); g = lambda x: x.reshape(n, col, -1)[li][:, co].reshape(len(li) * len(co), -1); i = np.arange(len(li) * len(co)).reshape(len(li), len(co))
+    return Q[li][:, co].reshape(-1, 3), g(N), g(T), g(U), g(C), np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], 2).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], 2).reshape(-1, 3)]), col
+
+
+def glb(chemin, noeuds):
+    """Écrit un fichier GLB. noeuds : {nom: {matière: [morceaux (P, N, T, U, C, F)]}}"""
+    bin_, vues, acc, mats, mail, nds = bytearray(), [], [], [], [], []
+
+    def aj(a, typ, comp, borne=False):
         while len(bin_) % 4: bin_.append(0)
-        g['buffers'] = [{'byteLength': len(bin_)}]; j = json.dumps(g, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
-        with open(ICI + f'arbres/{nom}.glb', 'wb') as f:
-            f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(bin_)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(bin_), b'BIN\0') + bytes(bin_))
-        print(nom, 'triangles', tri, 'total', sum(tri.values()))
+        vues.append({'buffer': 0, 'byteOffset': len(bin_), 'byteLength': a.nbytes}); bin_.extend(a.tobytes()); c = {'bufferView': len(vues) - 1, 'componentType': comp, 'count': len(a), 'type': typ}
+        if borne: c['min'], c['max'] = a.min(0).tolist(), a.max(0).tolist()
+        acc.append(c); return len(acc) - 1
+    bilan = []
+    for nom, m in noeuds.items():
+        prims, tri = [], {}
+        for ou, M in m.items():
+            if not M: continue
+            d = np.cumsum([0] + [len(k[0]) for k in M]); P, N, T, U, C = [np.concatenate([k[i] for k in M]).astype(np.float32) for i in range(5)]; F = np.concatenate([k[5] + d[i] for i, k in enumerate(M)]).astype(np.uint32); tri[ou] = len(F)
+            if ou not in mats: mats.append(ou)
+            prims.append({'attributes': {'POSITION': aj(P, 'VEC3', 5126, True), 'NORMAL': aj(N, 'VEC3', 5126), 'TANGENT': aj(T, 'VEC4', 5126), 'TEXCOORD_0': aj(U, 'VEC2', 5126), 'COLOR_0': aj(C, 'VEC4', 5126)}, 'indices': aj(F.reshape(-1), 'SCALAR', 5125), 'material': mats.index(ou)})
+        mail.append({'name': nom, 'primitives': prims}); nds.append({'name': nom, 'mesh': len(mail) - 1}); bilan.append(tri)
+    g = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(nds)))}], 'nodes': nds, 'meshes': mail, 'materials': [{'name': x} for x in mats], 'accessors': acc, 'bufferViews': vues}
+    while len(bin_) % 4: bin_.append(0)
+    g['buffers'] = [{'byteLength': len(bin_)}]; j = json.dumps(g, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    with open(chemin, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(bin_)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(bin_), b'BIN\0') + bytes(bin_))
+    print(os.path.basename(chemin), bilan, flush=True)
 
 
 # ==================================================================== les formes d'arbres

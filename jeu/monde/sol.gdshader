@@ -1,5 +1,6 @@
 shader_type spatial;
-// Le sol : de la mousse et de la terre photographiées, mélangées pour que ça ne se répète pas à l'œil.
+#include "res://monde/pre.gdshaderinc"
+// Le sol : un pré, avec un peu de terre par endroits. Photos mélangées pour que ça ne se répète pas à l'œil.
 
 uniform sampler2D mousse_couleur : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mousse_relief : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -7,25 +8,6 @@ uniform sampler2D terre_couleur : source_color, filter_linear_mipmap_anisotropic
 uniform sampler2D terre_relief : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 monde;
-
-float alea(vec2 p) {
-	p = fract(p * vec2(123.34, 345.45));
-	p += dot(p, p + 34.345);
-	return fract(p.x * p.y);
-}
-
-float bruit(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = mix(alea(i), alea(i + vec2(1.0, 0.0)), f.x);
-	float b = mix(alea(i + vec2(0.0, 1.0)), alea(i + vec2(1.0, 1.0)), f.x);
-	return mix(a, b, f.y);
-}
-
-float taches(vec2 p) {
-	return bruit(p) * 0.55 + bruit(p * 2.3 + 7.1) * 0.28 + bruit(p * 5.1 + 3.7) * 0.17;
-}
 
 // Lit une texture deux fois (tournée et décalée) et mélange : les répétitions disparaissent.
 void lis(sampler2D couleur, sampler2D relief, vec2 p, float m, out vec4 c, out vec3 n, out float r) {
@@ -54,8 +36,6 @@ void fragment() {
 	vec2 p = monde.xz;
 	float loin = length(monde - CAMERA_POSITION_WORLD);
 
-	float grand = taches(p * 0.045);
-	float moyen = taches(p * 0.31 + 40.0);
 	float choix = bruit(p * 0.55 + 90.0);
 
 	vec4 c1;
@@ -67,22 +47,20 @@ void fragment() {
 	float r2;
 	lis(terre_couleur, terre_relief, p / 1.9, choix, c2, n2, r2);
 
-	// La mousse est un peu trop verte sur la photo : on la calme.
-	vec3 vert = c1.rgb;
-	float gris = dot(vert, vec3(0.30, 0.59, 0.11));
-	vert = mix(vec3(gris), vert, 0.72) * vec3(0.74, 0.73, 0.70);
-	vert *= mix(vec3(1.10, 1.02, 0.86), vec3(0.86, 0.95, 0.92), taches(p * 0.12 + 11.0));
-	vec3 brun = c2.rgb * vec3(1.00, 0.97, 0.86);
+	// La photo donne le détail ; la couleur est celle de l'herbe, plus claire au loin (on voit les pointes).
+	float detail = dot(c1.rgb, vec3(0.30, 0.59, 0.11)) / 0.13;
+	vec3 vert = couleur_du_pre(p) * mix(0.62, 0.92, smoothstep(5.0, 38.0, loin)) * mix(1.0, detail, 0.55);
+	vec3 brun = c2.rgb * vec3(0.92, 0.84, 0.70);
 
-	float terre = smoothstep(0.44, 0.74, grand * 0.52 + moyen * 0.40 + taches(p * 1.9 + 5.0) * 0.20 - 0.04);
-	float m = smoothstep(0.25, 0.75, terre + (c2.a - c1.a) * 0.55);
+	float terre = terre_nue(p);
+	float m = smoothstep(0.30, 0.70, terre + (c2.a - c1.a) * 0.35 * step(0.02, terre));
 
-	ALBEDO = mix(vert, brun, m) * (0.66 + 0.30 * grand);
+	ALBEDO = mix(vert, brun, m);
 	vec3 n = normalize(mix(n1, n2, m));
 	n.xy *= mix(1.0, 0.45, smoothstep(4.0, 30.0, loin));
 	NORMAL_MAP = vec3(n.xy * vec2(1.0, 1.0) * 0.5 + 0.5, 1.0);
 	ROUGHNESS = clamp(mix(r1, r2, m) * 0.35 + 0.62, 0.0, 1.0);
-	SPECULAR = 0.35;
+	SPECULAR = 0.20;
 	AO = mix(1.0, clamp(0.55 + mix(c1.a, c2.a, m) * 0.6, 0.0, 1.0), 0.8);
 	AO_LIGHT_AFFECT = 0.25;
 }

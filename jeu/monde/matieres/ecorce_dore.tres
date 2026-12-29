@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/ecorce.gdshader" id="1_oo2bh"]
+[ext_resource type="Texture2D" path="res://decor/arbres/ecorce_erable.webp" id="2_hklo3"]
+[ext_resource type="Texture2D" path="res://monde/mousse_couleur.png" id="3_iod6i"]
+[ext_resource type="Texture2D" path="res://decor/arbres/ecorce_crevasses_orm.webp" id="4_n5adn"]
+[ext_resource type="Texture2D" path="res://decor/arbres/ecorce_crevasses_relief.png" id="5_4fil1"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_oo2bh")
+shader_parameter/couleur = ExtResource("2_hklo3")
+shader_parameter/relief = ExtResource("5_4fil1")
+shader_parameter/orm = ExtResource("4_n5adn")
+shader_parameter/mousse = ExtResource("3_iod6i")
+shader_parameter/force_mousse = 0.34
+shader_parameter/haut_mousse = 0.9
+shader_parameter/teinte_mousse = null
+shader_parameter/bois_nu = null

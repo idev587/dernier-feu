@@ -23,6 +23,7 @@ func joue() -> void:
 		if m.roughness_texture:
 			m.roughness_texture = brute('personnage/peau_orm')
 			m.ao_texture = m.roughness_texture
+	images_brutes(monde.get_node('Clairiere'))
 	var e: Environment = monde.get_node('Ciel').environment
 	for x in OS.get_environment('SANS').split(','):
 		match x:
@@ -31,6 +32,7 @@ func joue() -> void:
 			'ssil': e.ssil_enabled = false
 			'glow': e.glow_enabled = false
 			'ombre': monde.get_node('Soleil').shadow_enabled = false
+			'herbe': monde.get_node('Herbe').visible = false
 			'sol': monde.get_node('Sol').visible = false
 			'bras': monde.get_node('Personnage/Vue/Camera/Bras').visible = false
 	printerr('chargé ', Time.get_ticks_msec())
@@ -48,6 +50,28 @@ func joue() -> void:
 				var v := r.split_floats(",")
 				vue.lacet = deg_to_rad(v[0])
 				vue.tangage = deg_to_rad(v[1])
+			"A":                                    # aller devant un modèle : Achene,3[,angle] (à 3 m, face à lui)
+				var l := r.split(",")
+				for o in monde.get_node("Clairiere").get_children():
+					if o.get_meta("espece", "") == l[0]:
+						var d := Vector3(p.global_position.x - o.global_position.x, 0, p.global_position.z - o.global_position.z).normalized()
+						if l.size() > 2: d = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(float(l[2])))
+						p.global_position = o.global_position + d * float(l[1]) + Vector3.UP * .05
+						p.velocity = Vector3.ZERO
+						p.reset_physics_interpolation()
+						vue.lacet = atan2(d.x, d.z)
+						vue.tangage = 0
+						printerr("devant ", l[0], " ", o.global_position.snappedf(.1))
+						break
+			"D":                                    # distance au modèle : Dchene
+				for o in monde.get_node("Clairiere").get_children():
+					if o.get_meta("espece", "") == r:
+						printerr("distance à ", r, " ", snappedf(Vector2(p.global_position.x - o.global_position.x, p.global_position.z - o.global_position.z).length(), .01), " hauteur ", snappedf(p.global_position.y, .01), " au sol ", p.au_sol)
+						break
+			"P":                                    # se placer : Px,z
+				var v := r.split_floats(",")
+				p.global_position = Vector3(v[0], 0.05, v[1])
+				p.reset_physics_interpolation()
 			"r":
 				var v := r.split_floats(",")
 				vue.souris += Vector2(v[0], v[1])
@@ -81,8 +105,27 @@ func joue() -> void:
 					await process_frame
 					h = maxf(h, p.global_position.y)
 				printerr("hauteur ", snappedf(h, 0.01))
-			"i": printerr("pos ", p.global_position.snappedf(0.01), " v ", snappedf(p.vitesse_au_sol(), 0.01), " sol ", p.au_sol, " pause ", paused, " regard ", snappedf(rad_to_deg(vue.lacet), 0.1), ",", snappedf(rad_to_deg(vue.tangage), 0.1), " souris ", Input.mouse_mode, " fps ", Engine.get_frames_per_second())
+			"i": printerr("pos ", p.global_position.snappedf(0.01), " v ", snappedf(p.vitesse_au_sol(), 0.01), " sol ", p.au_sol, " pause ", paused, " regard ", snappedf(rad_to_deg(vue.lacet), 0.1), ",", snappedf(rad_to_deg(vue.tangage), 0.1), " souris ", Input.mouse_mode, " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	quit()
+
+func images_brutes(n: Node) -> void:
+	if n is MeshInstance3D:
+		for i in n.mesh.get_surface_count():
+			var m = n.mesh.surface_get_material(i)
+			if m is ShaderMaterial and not m.has_meta('brut'):
+				m.set_meta('brut', true)
+				for u in m.shader.get_shader_uniform_list():
+					var t = m.get_shader_parameter(u.name)
+					if t is Texture2D: m.set_shader_parameter(u.name, brute2(t.resource_path))
+	for c in n.get_children(): images_brutes(c)
+
+var lues := {}
+func brute2(c: String) -> Texture2D:
+	if not lues.has(c):
+		var im := Image.load_from_file('/jeu/' + c.trim_prefix('res://'))
+		im.generate_mipmaps()
+		lues[c] = ImageTexture.create_from_image(im)
+	return lues[c]
 
 func brute(n: String) -> ImageTexture:
 	var im := Image.load_from_file('/jeu/%s.png' % n)

@@ -1,10 +1,12 @@
 extends Node3D
-## Le monde de la version 1 : un terrain plat, un soleil et un ciel. Rien d'autre.
+## Le monde : un pré plat, un soleil, un ciel, et la clairière d'essai avec les arbres et les rochers.
 
 const COULEUR_BRUME := Color(0.60, 0.69, 0.78)
+const ARRIVEE := deg_to_rad(170.0)      # vers où on regarde au début
 
 
 var sol: MeshInstance3D
+var herbe: Herbe
 
 @onready var personnage: Personnage = $Personnage
 
@@ -13,6 +15,24 @@ func _ready() -> void:
 	fait_le_soleil()
 	fait_le_ciel()
 	fait_le_sol()
+
+	herbe = Herbe.new()
+	herbe.name = "Herbe"
+	add_child(herbe)
+
+	# La clairière est tournée pour arriver avec le soleil dans le dos.
+	var clairiere := Clairiere.new()
+	clairiere.name = "Clairiere"
+	clairiere.rotation.y = ARRIVEE
+	add_child(clairiere)
+
+	# La caméra est à sa place dès la toute première image.
+	var vue: Vue = personnage.get_node("Vue")
+	vue.lacet = ARRIVEE
+	vue._process(0.0)
+
+	_process(0.0)                          # l'herbe aussi est en place tout de suite
+
 	add_child(Pause.new())
 
 
@@ -21,6 +41,10 @@ func _process(_delta: float) -> void:
 	var p := personnage.global_position
 	sol.global_position = Vector3(snappedf(p.x, 50.0), 0, snappedf(p.z, 50.0))
 
+	var yeux := personnage.get_viewport().get_camera_3d().global_position
+	RenderingServer.global_shader_parameter_set("oeil", yeux)
+	herbe.suis(yeux)
+
 
 func fait_le_soleil() -> void:
 	# Deux lumières au même endroit : une pour le monde, une pour les bras.
@@ -28,8 +52,14 @@ func fait_le_soleil() -> void:
 	var soleil := une_lumiere("Soleil")
 	soleil.light_cull_mask = 1
 	soleil.shadow_caster_mask = 1
-	soleil.directional_shadow_max_distance = 60.0
+	soleil.light_energy = 2.75
+	soleil.directional_shadow_max_distance = 85.0
 	soleil.directional_shadow_blend_splits = true
+
+	# Lumière renvoyée par l'herbe, et clarté du ciel du côté opposé au soleil :
+	# douces, sans ombre, pour que les troncs et les rochers à l'ombre ne soient pas noirs. Les mains n'y ont pas droit.
+	remplissage("RenvoiDeLHerbe", Vector3(62, -52, 0), Color(0.95, 1.0, 0.72), 0.42)
+	remplissage("ClarteDuCiel", Vector3(-30, -52, 0), Color(0.84, 0.92, 1.0), 0.62)
 
 	var pour_les_bras := une_lumiere("SoleilDesBras")
 	pour_les_bras.light_cull_mask = 2
@@ -38,6 +68,18 @@ func fait_le_soleil() -> void:
 	pour_les_bras.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	pour_les_bras.directional_shadow_max_distance = 1.2
 	pour_les_bras.directional_shadow_fade_start = 1.0
+
+
+func remplissage(nom: String, angles: Vector3, couleur: Color, force: float) -> void:
+	var l := DirectionalLight3D.new()
+	l.name = nom
+	l.rotation_degrees = angles
+	l.light_color = couleur
+	l.light_energy = force
+	l.light_specular = 0.0
+	l.light_cull_mask = 1
+	l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(l)
 
 
 func une_lumiere(nom: String) -> DirectionalLight3D:

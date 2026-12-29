@@ -1,0 +1,30 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/rocher.gdshader" id="1_cpa8q"]
+[ext_resource type="Texture2D" path="res://decor/rochers/arche_masques.webp" id="2_irglc"]
+[ext_resource type="Texture2D" path="res://monde/mousse_couleur.png" id="3_v0oyu"]
+[ext_resource type="Texture2D" path="res://monde/mousse_relief.png" id="4_gvfih"]
+[ext_resource type="Texture2D" path="res://decor/rochers/pierre_a_couleur.webp" id="5_p1l8o"]
+[ext_resource type="Texture2D" path="res://decor/rochers/pierre_a_relief.png" id="6_opt3s"]
+[ext_resource type="Texture2D" path="res://decor/rochers/pierre_b_couleur.webp" id="7_fqobw"]
+[ext_resource type="Texture2D" path="res://decor/rochers/pierre_b_relief.png" id="8_tma2t"]
+[ext_resource type="Texture2D" path="res://decor/rochers/arche_relief.png" id="9_ns3fk"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_cpa8q")
+shader_parameter/relief = ExtResource("9_ns3fk")
+shader_parameter/masques = ExtResource("2_irglc")
+shader_parameter/pierre_a = ExtResource("5_p1l8o")
+shader_parameter/pierre_a_n = ExtResource("6_opt3s")
+shader_parameter/pierre_b = ExtResource("7_fqobw")
+shader_parameter/pierre_b_n = ExtResource("8_tma2t")
+shader_parameter/mousse = ExtResource("3_v0oyu")
+shader_parameter/mousse_n = ExtResource("4_gvfih")
+shader_parameter/teinte = Color(0.84, 0.7, 0.52, 1)
+shader_parameter/teinte2 = Color(0.74, 0.6, 0.46, 1)
+shader_parameter/teinte_mousse = null
+shader_parameter/strates = 0.55
+shader_parameter/echelle = 1.2
+shader_parameter/lichen = 0.25
+shader_parameter/varie = 0.0

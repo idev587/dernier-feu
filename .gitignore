@@ -4,3 +4,5 @@ __pycache__/
 *.tmp
 atelier/arbres/
 atelier/rochers/
+atelier/pour_le_jeu/
+jeu/sources/
