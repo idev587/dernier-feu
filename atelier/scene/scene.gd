@@ -11,6 +11,16 @@ const ARB := {
 	"vieux": {"e": "chene", "f": "vieux", "m": .66, "h": 3.4, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .82)},
 	"dore": {"e": "erable", "f": "dore", "m": .34, "h": .9, "t": Color(1, 1, 1), "t2": Color(1.0, .88, .80), "tr": .6},
 }
+const ROC := {
+	"moussu": {"t": Color(.60, .60, .58), "t2": Color(.70, .66, .58), "l": .45},
+	"bloc": {"t": Color(.54, .56, .58), "t2": Color(.64, .62, .58), "l": .30},
+	"dalles": {"t": Color(.80, .68, .50), "t2": Color(.70, .56, .42), "s": .80, "l": .20},
+	"dressee": {"t": Color(.50, .54, .58), "t2": Color(.60, .60, .58), "s": .25, "l": .85},
+	"galets": {"v": 1.0, "l": .10, "ec": .55},
+	"fleuri": {"t": Color(.66, .62, .56), "t2": Color(.74, .66, .54), "l": .4},
+	"arche": {"t": Color(.84, .70, .52), "t2": Color(.74, .60, .46), "s": .55, "l": .25, "ec": 1.2},
+	"piton": {"t": Color(.62, .62, .62), "t2": Color(.72, .67, .60), "s": .45, "l": .40, "ec": 1.2},
+}
 var racine := Node3D.new()
 var texs := {}
 var modeles := {}
@@ -23,11 +33,11 @@ func tex(n: String, normale := false) -> Texture2D:
 		texs[n] = ImageTexture.create_from_image(im)
 	return texs[n]
 
-func matiere_feuilles(nom: String, d: Dictionary) -> ShaderMaterial:
+func matiere_feuilles(nom: String, d: Dictionary, ou := A) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://feuillage.gdshader")
-	m.set_shader_parameter("couleur", tex(A + nom + "_couleur.png"))
-	m.set_shader_parameter("relief", tex(A + nom + "_relief.png"))
+	m.set_shader_parameter("couleur", tex(ou + nom + "_couleur.png"))
+	m.set_shader_parameter("relief", tex(ou + nom + "_relief.png"))
 	m.set_shader_parameter("teinte", d.t)
 	m.set_shader_parameter("teinte2", d.t2)
 	m.set_shader_parameter("traverse", d.get("tr", .62))
@@ -38,6 +48,7 @@ func matiere_feuilles(nom: String, d: Dictionary) -> ShaderMaterial:
 
 func modele(nom: String) -> Mesh:
 	if modeles.has(nom): return modeles[nom]
+	if ROC.has(nom.split("-")[0]): return roche(nom)
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
 	doc.append_from_file(A + nom + ".glb", st)
@@ -68,6 +79,40 @@ func modele(nom: String) -> Mesh:
 			continue
 		else:
 			m = matiere_feuilles("mort" if n == "mort" else d.f, d if n != "mort" else {"t": Color(.95, .92, .86), "t2": Color(.75, .72, .68)})
+		me.surface_set_material(i, m)
+	modeles[nom] = me
+	return me
+
+func roche(nom: String) -> Mesh:
+	var P := "/atelier/rochers/"
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	doc.append_from_file(P + nom + ".glb", st)
+	var sc := doc.generate_scene(st)
+	var me := (sc.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh as ArrayMesh
+	var d: Dictionary = ROC[nom.split("-")[0]]
+	for i in me.get_surface_count():
+		var n := me.surface_get_material(i).resource_name
+		if n != "pierre":
+			var f := matiere_feuilles(n, {"t": Color.WHITE, "t2": Color(1.0, .97, .85), "tr": .30}, P)
+			me.surface_set_material(i, f)
+			continue
+		var m := ShaderMaterial.new()
+		m.shader = load("res://rocher.gdshader")
+		m.set_shader_parameter("relief", tex(P + nom + "_relief.png", true))
+		m.set_shader_parameter("masques", tex(P + nom + "_masques.png"))
+		for k in ["pierre_a", "pierre_b"]:
+			m.set_shader_parameter(k, tex(P + k + "_couleur.png"))
+			m.set_shader_parameter(k + "_n", tex(P + k + "_relief.png", true))
+		m.set_shader_parameter("mousse", tex("/jeu/monde/mousse_couleur.png"))
+		m.set_shader_parameter("mousse_n", tex("/jeu/monde/mousse_relief.png", true))
+		if d.has("t"):
+			m.set_shader_parameter("teinte", d.t)
+			m.set_shader_parameter("teinte2", d.t2)
+		m.set_shader_parameter("strates", d.get("s", 0.0))
+		m.set_shader_parameter("lichen", d.get("l", .5))
+		m.set_shader_parameter("varie", d.get("v", 0.0))
+		m.set_shader_parameter("echelle", d.get("ec", .85))
 		me.surface_set_material(i, m)
 	modeles[nom] = me
 	return me

@@ -8,9 +8,10 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
 - **V1** : vue à la première personne, vraies mains, terrain plat. Marcher, courir (Shift), sauter, Échap = pause. Pas de barre de vie ni d'interface.
 - **V2** : placement des mains refait (poings relâchés, dos visible, avant-bras partant des coins, main droite en avant). Système de « tenues » prêt pour les outils et les armes.
 - **V3-V4** : Ilyass a comparé une main, deux mains et mains baissées, et a choisi **deux mains** (poings relâchés, écartés, manches visibles). Il trouve les mains « juste parfaites » : ne plus y toucher sans qu'il le demande.
-- **Arbres (en cours, pas encore dans le jeu)** : huit modèles dans `atelier/`, montrés en image numérotée ; Ilyass choisit, ensuite on met les choisis dans le jeu.
+- **Arbres (en cours, pas encore dans le jeu)** : huit modèles dans `atelier/`. Ilyass les a validés (« parfait ») et veut **les huit**, mélangés dans le jeu.
   Ses consignes : arbres importants, niveau de modélisation de The Forest mais **pas aussi grands** (4 à 9 m), **pas de sapins** (« fait trop hiver »), des arbres normaux à feuilles, un bel univers **joyeux**.
   Numéros : 1 chêne, 2 érable, 3 bouleaux, 4 saule pleureur, 5 cerisier en fleurs, 6 pommier, 7 vieil arbre noueux, 8 érable doré.
+- **Rochers (en cours, pas encore dans le jeu)** : huit modèles dans `atelier/`, planche numérotée envoyée : 1 gros rocher moussu, 2 bloc anguleux, 3 dalles empilées, 4 pierre dressée, 5 galets, 6 rocher fleuri, 7 arche, 8 piton. Une autre graine dans `roches.py` donne une autre variante du même type.
 - Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps, bruits de pas.
 
 ## Le jeu visé (idée validée, on y va petit à petit)
@@ -32,6 +33,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 | `jeu/essai/` | `photo.gd` : partie d'essai automatique avec photos |
 | `jeu/outils/` | fabrication des bras et de la peau (`bras.py`, `peau.py`, `tissu.py`), `prepare.sh`, `publie.py` (à lancer depuis le dépôt) |
 | `atelier/` | fabrication des arbres (hors du jeu) : `outils/rameaux.py` feuilles et fleurs → `ecorces.py` écorces → `foret.py` arbres (`arbre.py` = boîte à outils) ; tout se régénère dans `atelier/arbres/` (non versionné) ; `scene/` = matières et photos (`arb`) |
+| | rochers : `outils/pierre.c` + `roches.py` (sculpture fine, modèle léger de 12 000 à 24 000 triangles, relief et ombres reportés en images) ; `vegetation.py` = fougères, fleurs, herbes ; `photos_roches.sh` et `planche_roches.py` = images. Compter 15 min pour tout refaire, `--vite` pour un aperçu |
 | `lanceur/` | la petite fenêtre qui met le jeu à jour puis le lance |
 | `installation/` | `Installer.bat` + `installer.ps1`, utilisés une seule fois |
 
