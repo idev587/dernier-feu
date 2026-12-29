@@ -183,7 +183,7 @@ def manche(fin=.925, na=112):
             coude = np.exp(-((s - L1) / .055) ** 2); tas = lisse(bas - .13, bas - .055, s)
             f1 = 1 - np.abs(2 * bruit(np.full(na + 1, s * 34) + 1.6 * np.sin(a + 1), th, 1) - 1); f2 = 1 - np.abs(2 * bruit(np.full(na + 1, s * 62) - 2.2 * np.cos(a), th, 2) - 1)
             f3 = bruit(np.full(na + 1, s * 13), th, 3) - .5
-            pli = (f1 ** 2.2 * .0075 * (.35 + .9 * coude + .85 * tas) + f2 ** 2.5 * .0032 * (.4 + .6 * coude + .9 * tas) + f3 * .007)
+            pli = (f1 ** 1.7 * .0070 * (.35 + .9 * coude + .30 * tas) + f2 ** 1.8 * .0026 * (.4 + .6 * coude + .35 * tas) + f3 * .006 * (1 - .5 * tas) - .0012 * tas)
             r = r + .0085 + .0035 * (1 - t) + pli; C[i] = .62 + .38 * np.clip(pli / .006, 0, 1)
         else:
             pli = (bruit(np.full(na + 1, s * 20), th, 5) - .5) * .0030 * (1 if i < n - 6 else .4); r = r + dr[i] + pli

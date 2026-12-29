@@ -43,19 +43,40 @@ class Tenue:
 	var gauche: Main
 
 
-## Mains vides : poings relâchés, dos des mains visible, avant-bras qui partent des coins de l'écran.
-## Le milieu de l'écran reste toujours libre.
+## Mains vides : au repos et en marchant, on ne voit que la main droite.
+## La gauche attend sous l'écran ; elle arrive pour courir, sauter, et plus tard pour tenir un fusil ou une lampe.
 static func mains_vides() -> Tenue:
 	var t := Tenue.new()
+	t.droite = libre()
+	t.droite.repos = Attitude.new(Vector3(0.268, -0.196, -0.445), Vector3(-0.44, 0.66, -0.61), Vector3(0.18, 0.70, 0.69), [1.06, 1.17, 1.24, 1.30, 0.39], -0.18)
+	t.gauche = libre()
+	t.gauche.repos = cachee()
+	return t
 
-	# La main droite est la main forte : un peu plus haute et plus avancée.
+
+## Les deux mains toujours visibles. La gauche est un peu en retrait et plus ouverte.
+static func deux_mains() -> Tenue:
+	var t := Tenue.new()
 	t.droite = libre()
 	t.droite.repos = Attitude.new(Vector3(0.184, -0.186, -0.425), Vector3(-0.33, 0.69, -0.64), Vector3(0.31, 0.61, 0.73), [0.98, 1.10, 1.18, 1.25, 0.36], -0.15)
-
-	# La gauche reste un peu en retrait et plus ouverte : deux mains pareilles, ça fait mannequin.
 	t.gauche = libre()
 	t.gauche.repos = Attitude.new(Vector3(0.206, -0.202, -0.400), Vector3(-0.30, 0.65, -0.70), Vector3(0.30, 0.64, 0.71), [0.86, 1.02, 1.13, 1.22, 0.33], -0.15)
 	return t
+
+
+## Rien à l'écran au repos : les mains n'apparaissent que pour courir et sauter.
+static func mains_baissees() -> Tenue:
+	var t := Tenue.new()
+	t.droite = libre()
+	t.droite.repos = cachee()
+	t.gauche = libre()
+	t.gauche.repos = cachee()
+	return t
+
+
+## Une main sous le bord de l'écran, prête à remonter.
+static func cachee() -> Attitude:
+	return Attitude.new(Vector3(0.270, -0.460, -0.260), Vector3(-0.20, 0.30, -0.93), Vector3(0.40, 0.80, 0.40), [1.0, 1.1, 1.2, 1.25, 0.36], -0.15)
 
 
 ## Une main qui ne tient rien : ses gestes pour courir et sauter.

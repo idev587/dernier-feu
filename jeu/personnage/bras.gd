@@ -145,7 +145,7 @@ func attitude(c: Cote, delta: float) -> Tenues.Attitude:
 	var geste := maxf(0.0, sin(temps * 0.55 + c.signe * 1.3) - 0.72) / 0.28 * (1.0 - vue.pas)
 	for i in 5:
 		var vague := smoothstep(0.0, 1.0, geste * 1.5 - (3 - mini(i, 3)) * 0.12)
-		a.plis[i] += 0.030 * sin(temps * 0.9 + i * 1.1 + c.signe * 2.0) + 0.06 * marche - vague * (0.12 if i == 4 else 0.42)
+		a.plis[i] += 0.030 * sin(temps * 0.9 + i * 1.1 + c.signe * 2.0) + 0.06 * marche - vague * (0.08 if i == 4 else 0.26)
 
 	if vue.course > 0.001:
 		var t := 0.5 + 0.5 * balance
