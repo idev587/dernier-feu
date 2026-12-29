@@ -21,7 +21,8 @@ monte "$DEPOT/lanceur" /home/claude/jeu-lanceur
 monte "$DEPOT/jeu" $ISO/jeu
 monte "$DEPOT/lanceur" $ISO/lanceur
 monte /home/claude/sortie $ISO/sortie
-mkdir -p "$DEPOT/jeu/.essais"
+mkdir -p "$DEPOT/jeu/.essais" $ISO/atelier
+monte "$DEPOT/atelier" $ISO/atelier
 
 cat > /usr/local/bin/gdl <<'F'
 #!/bin/sh
@@ -40,6 +41,14 @@ cat > /usr/local/bin/joue <<'F'
 timeout ${T:-115} gd --resolution ${2:-960x540} --windowed --fixed-fps 60 -s res://essai/photo.gd -- "$1" > /tmp/joue.log 2>&1
 grep -v "^$\|Godot Eng\|Vulkan 1\|Jolt Physics job\|CreateJob" /tmp/joue.log | cut -c1-220 | head -40; pkill godot; pkill Xvfb; true
 F
+cat > /usr/local/bin/arb <<'F'
+#!/bin/sh
+# arb LxH /sortie/nom.png chene,x,z,rotation,echelle ... cam,x,y,z,cx,cy,cz,fov : photo d'arbres (voir atelier/scene/scene.gd)
+R=$1; shift
+timeout ${T:-250} chroot /opt/stonk /usr/bin/env HOME=/root ECH=${ECH:-1} XDG_RUNTIME_DIR=/tmp LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 2560x1600x24" godot --path /atelier/scene --rendering-driver vulkan --audio-driver Dummy --resolution $R --windowed -s res://scene.gd -- "$@" > /tmp/arb.log 2>&1
+grep -v "^$\|RID\|PagedA\|eaked\|~Dep\|never freed\|ShaderRD\|Godot Eng\|Vulkan 1\|CreateJob" /tmp/arb.log | cut -c1-200 | head -20
+F
+chmod +x /usr/local/bin/arb
 chmod +x /usr/local/bin/gdl /usr/local/bin/gd /usr/local/bin/joue
 gdl /jeu --import >/dev/null 2>&1 || true
 gdl /lanceur --import >/dev/null 2>&1 || true

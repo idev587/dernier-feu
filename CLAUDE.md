@@ -8,6 +8,9 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
 - **V1** : vue à la première personne, vraies mains, terrain plat. Marcher, courir (Shift), sauter, Échap = pause. Pas de barre de vie ni d'interface.
 - **V2** : placement des mains refait (poings relâchés, dos visible, avant-bras partant des coins, main droite en avant). Système de « tenues » prêt pour les outils et les armes.
 - **V3-V4** : Ilyass a comparé une main, deux mains et mains baissées, et a choisi **deux mains** (poings relâchés, écartés, manches visibles). Il trouve les mains « juste parfaites » : ne plus y toucher sans qu'il le demande.
+- **Arbres (en cours, pas encore dans le jeu)** : huit modèles dans `atelier/`, montrés en image numérotée ; Ilyass choisit, ensuite on met les choisis dans le jeu.
+  Ses consignes : arbres importants, niveau de modélisation de The Forest mais **pas aussi grands** (4 à 9 m), **pas de sapins** (« fait trop hiver »), des arbres normaux à feuilles, un bel univers **joyeux**.
+  Numéros : 1 chêne, 2 érable, 3 bouleaux, 4 saule pleureur, 5 cerisier en fleurs, 6 pommier, 7 vieil arbre noueux, 8 érable doré.
 - Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps, bruits de pas.
 
 ## Le jeu visé (idée validée, on y va petit à petit)
@@ -28,6 +31,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 | `jeu/interface/` | pause |
 | `jeu/essai/` | `photo.gd` : partie d'essai automatique avec photos |
 | `jeu/outils/` | fabrication des bras et de la peau (`bras.py`, `peau.py`, `tissu.py`), `prepare.sh`, `publie.py` (à lancer depuis le dépôt) |
+| `atelier/` | fabrication des arbres (hors du jeu) : `outils/rameaux.py` feuilles et fleurs → `ecorces.py` écorces → `foret.py` arbres (`arbre.py` = boîte à outils) ; tout se régénère dans `atelier/arbres/` (non versionné) ; `scene/` = matières et photos (`arb`) |
 | `lanceur/` | la petite fenêtre qui met le jeu à jour puis le lance |
 | `installation/` | `Installer.bat` + `installer.ps1`, utilisés une seule fois |
 
@@ -51,6 +55,8 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.8 pb"`. Placement qui marche : outil en bas à droite, tête vers le centre, milieu de l'écran libre.
 
 ## Pièges connus
+- Fichiers GLB : les faces vues de l'extérieur doivent tourner dans le sens inverse des aiguilles d'une montre, sinon on voit l'intérieur (troncs sombres et troués).
+- Arbres : 50 000 à 120 000 triangles chacun de près ; prévoir des versions allégées au loin et du vent avant de les mettre dans le jeu.
 - Les bras ont leur propre angle de vue (55°), sinon les mains sont étirées par la caméra.
 - Les bras sont sur le calque 2 et ont leur propre lumière (`SoleilDesBras`) : leurs ombres ne tombent pas sur le sol.
 - Images compressées (BC7) et filtrage anisotrope : très lents sans carte graphique, `photo.gd` les remplace pendant les essais.
