@@ -165,6 +165,7 @@ static func eclat(longueur: float) -> Mesh:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://monde/effets/bois.gdshader")
 		m.set_shader_parameter("clair", 1.15)
+		m.set_shader_parameter("evite_les_yeux", true)
 		var forme := s.commit()
 		forme.surface_set_material(0, m)
 		_matieres[cle] = forme

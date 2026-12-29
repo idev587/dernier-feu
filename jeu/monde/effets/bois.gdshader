@@ -4,6 +4,8 @@ varying vec3 p;
 varying vec3 nor;
 varying float graine;
 uniform float clair = 1.0;
+uniform bool evite_les_yeux = false;     // un éclat collé à la caméra boucherait la vue : il rétrécit en approchant
+global uniform vec3 oeil;
 
 float al(vec3 q) { q = fract(q * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.x + q.y) * q.z); }
 float br(vec3 q) {
@@ -15,6 +17,7 @@ float br(vec3 q) {
 void vertex() {
 	p = VERTEX;
 	nor = NORMAL;
+	if (evite_les_yeux) VERTEX *= smoothstep(0.32, 0.75, distance(MODEL_MATRIX[3].xyz, oeil));
 	graine = fract(COLOR.r * 7.7 + float(INSTANCE_ID) * 0.37 + MODEL_MATRIX[3].x * 0.0);
 }
 
