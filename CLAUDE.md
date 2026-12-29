@@ -7,7 +7,7 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
 ## Où on en est
 - **V1** : vue à la première personne, vraies mains, terrain plat. Marcher, courir (Shift), sauter, Échap = pause. Pas de barre de vie ni d'interface.
 - **V2** : placement des mains refait (poings relâchés, dos visible, avant-bras partant des coins, main droite en avant). Système de « tenues » prêt pour les outils et les armes.
-- **V3** : au repos, main droite seule (la gauche arrive pour courir et sauter). Touche **H provisoire** : main droite seule / deux mains / mains baissées, pour qu'Ilyass choisisse en jouant. Dès qu'il a choisi : retirer `interface/essai_mains.gd`, la touche et la ligne dans `monde.gd`, garder la tenue choisie dans `Tenues.mains_vides()`.
+- **V3-V4** : Ilyass a comparé une main, deux mains et mains baissées, et a choisi **deux mains** (poings relâchés, écartés, manches visibles). Il trouve les mains « juste parfaites » : ne plus y toucher sans qu'il le demande.
 - Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps, bruits de pas.
 
 ## Le jeu visé (idée validée, on y va petit à petit)

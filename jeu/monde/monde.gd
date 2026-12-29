@@ -14,7 +14,6 @@ func _ready() -> void:
 	fait_le_ciel()
 	fait_le_sol()
 	add_child(Pause.new())
-	add_child(EssaiMains.new())
 
 
 func _process(_delta: float) -> void:

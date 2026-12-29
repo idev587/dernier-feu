@@ -11,7 +11,6 @@ static func prepare() -> void:
 	ajoute("sauter", [KEY_SPACE])
 	ajoute("pause", [KEY_ESCAPE])
 	ajoute("plein_ecran", [KEY_F11])
-	ajoute("change_mains", [KEY_H])          # provisoire : voir interface/essai_mains.gd
 
 
 static func ajoute(nom: String, liste: Array) -> void:
