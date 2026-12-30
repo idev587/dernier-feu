@@ -82,7 +82,6 @@ ARRIVEE = (96., -352.)                    # là où commence le joueur : une ber
 CASCADE = .47                               # où la rivière tombe d'une falaise, entre la source (0) et le lac (1)
 HAUT_CASCADE = 24.                          # hauteur de la chute, en mètres
 # Des aiguilles de pierre coiffées de verdure : place (premier dessin), rayon et hauteur en mètres
-AIGUILLES = [(-748, -92, 34, 48), (-698, -150, 25, 37), (-782, -172, 28, 42), (-835, -98, 21, 33), (792, -72, 32, 45), (742, 8, 22, 34), (-905, -20, 24, 40), (-120, -640, 24, 31), (330, 265, 26, 36)]
 
 # Les montagnes, comme dans ARK : des cônes géants posés chacun à sa place, qu'on reconnaît de loin et qui servent de repères.
 # centre (premier dessin), rayon du pied, hauteur, rayon du sommet (mètres), creux de la pente, nervures
@@ -90,7 +89,8 @@ VOLCAN = (190, 560, 440, 350, 40, 1.95, 1.)
 PIC_ROUGE = (-640, 170, 270, 205, 9, 1.75, .85)
 PIC_BLANC = (-355, 560, 300, 262, 20, 1.45, .9)
 PIC_VERT = (715, 215, 265, 165, 12, 1.55, .7)                 # dans la jungle de l'ouest, boisé presque jusqu'en haut
-PETITS_PICS = [(455, 585, 210, 118, 8, 1.6, .7), (-90, 640, 170, 86, 6, 1.6, .7), (-560, 480, 170, 84, 10, 1.4, .7), (330, -600, 150, 72, 14, 1.35, .6), (-720, -300, 170, 88, 12, 1.4, .6)]
+PETITS_PICS = [(455, 585, 210, 118, 8, 1.6, .7), (-90, 640, 170, 86, 6, 1.6, .7), (-560, 480, 170, 84, 10, 1.4, .7), (330, -600, 150, 72, 14, 1.35, .6), (-720, -300, 170, 88, 12, 1.4, .6),
+               (640, -385, 118, 46, 5, 1.25, .55), (430, -520, 92, 34, 4, 1.25, .5), (-775, -110, 120, 52, 5, 1.3, .6), (-650, -165, 84, 32, 4, 1.25, .5)]
 CRATERE = (44., 21.)                        # profondeur du cratère, rayon du lac de lave (mètres)
 MARAIS = (-335, -585, 200, 150, .25, 1.35)  # centre, demi-axes (premier dessin), angle, niveau de l'eau
 
@@ -104,8 +104,13 @@ def courbe(P, pas=3.):
     return np.vstack(S + [P[-2][None]])
 
 
+def cours(P):
+    """Le tracé d'une rivière : la courbe qui passe par les points, arrondie pour qu'aucun virage ne casse."""
+    c = courbe(P); q = np.arange(len(c)); bout = doux(0, 22, np.minimum(q, len(c) - 1 - q))[:, None]; return mele(c, gaussian_filter1d(c, 9, axis=0, mode='nearest'), bout)
+
+
 def lieu_de_la_cascade():
-    c = courbe(SOURCE); k = int(len(c) * CASCADE); s = c[k + 3] - c[k - 3]; return c[k], s / np.linalg.norm(s)
+    c = cours(SOURCE); k = int(len(c) * CASCADE); s = c[k + 3] - c[k - 3]; return c[k], s / np.linalg.norm(s)
 
 
 def lac_distance(x, z):
@@ -177,22 +182,25 @@ def relief():
     H += coll * 46 * np.clip(B['rocaille'] * 1.15 + B['foret'] * .75 + B['sud'] * .9 + .32, 0, 1.2) * doux(30, 260, cote) * (1 - .66 * B['plaine'])
     H += np.clip(somme(180, 31, 3) + .1, 0, None) * 16 * B['sequoia'] * doux(40, 200, cote)
     B['raide'] = np.zeros_like(H)
-    # quelques buttes de pierre dans la savane, comme des îlots
-    for x, z, ra, ha in ((640, -385, 72, 44), (450, -570, 52, 32), (720, -260, 44, 28)):
-        d = np.hypot(X - x * E, Z - z * E) / ra + somme(60, 91, 3) * .25; H += ha * (1 - doux(.62, .98, d)) * (1 + .12 * somme(30, 92, 3)); B['raide'] = np.maximum(B['raide'], 1 - doux(1.1, 1.5, d))
-    for x, z, ra, ha in AIGUILLES:
-        d = np.hypot(X - x * E, Z - z * E) / ra + somme(44, 95, 4) * .34; k = 1 - doux(.66, 1.0, d); H = H * (1 - k) + (np.maximum(H, -3.) + ha * (1 + .10 * somme(24, 96, 3))) * k; B['raide'] = np.maximum(B['raide'], 1 - doux(1.1, 1.6, d))
     # des falaises : le terrain se casse le long de longues lignes, et on trouve toujours un passage en pente douce à côté
-    ligne = somme(430, 161, 3, .42) + somme(60, 164, 3) * .055; marche = doux(-.012, .012, ligne - .10) * doux(.02, .30, somme(330, 171, 2) + .10) * doux(70, 200, cote) * (1 - B['montagne']) * (1 - .55 * B['sequoia'])
-    pres_du_depart = np.hypot(XD + 317, ZD + 62); pres_du_lac = np.hypot(XD + 214, ZD - 34); marche = marche * doux(120, 210, pres_du_depart) * doux(130, 210, pres_du_lac)
-    H += marche * mele(15, 26, doux(-.2, .3, somme(300, 175, 2))); B['raide'] = np.maximum(B['raide'], np.exp(-((ligne - .10) / .035) ** 2) * doux(.1, .4, marche + gaussian_filter(np.float32(marche), 8)))
+    ligne = somme(430, 161, 3, .42) > .10; zone_ = doux(.02, .30, somme(330, 171, 2) + .10) * doux(70, 200, cote) * (1 - B['montagne']) * (1 - .55 * B['sequoia'])
+    pres_du_depart = np.hypot(XD + 317, ZD + 62); pres_du_lac = np.hypot(XD + 214, ZD - 34); zone_ = zone_ * doux(120, 210, pres_du_depart) * doux(130, 210, pres_du_lac)
+    from scipy.ndimage import label
+    for sens in (True, False):                                 # les îlots et les trous trop petits disparaissent
+        pieces, n_ = label(ligne == sens); petits = np.bincount(pieces.ravel()) < 90000; petits[0] = False; ligne = ligne ^ petits[pieces]
+    d_ = (distance_transform_edt(ligne) - distance_transform_edt(~ligne)).astype(np.float32); trace = (np.abs(d_) < 1.6) & (doux(.05, .45, zone_) > .25); pieces, n_ = label(trace, np.ones((3, 3))); taille_ = np.bincount(pieces.ravel()); garde = taille_ > 420; garde[0] = False; dis('falaises gardées', int(garde.sum()), 'sur', n_)
+    # chaque endroit prend la force de la ligne la plus proche : la falaise monte d'un coup, puis le terrain redescend tout doucement derrière
+    idx = distance_transform_edt(np.abs(d_) >= 1.6, return_distances=False, return_indices=True); force_ = (doux(.05, .45, zone_) * garde[pieces]).astype(np.float32)[idx[0], idx[1]]; force_ = gaussian_filter(force_, 24)
+    d_ = mele(gaussian_filter(d_, 3), gaussian_filter(d_, 16), doux(18, 50, np.abs(d_))); u_ = d_ + somme(150, 163, 2) * 12 + somme(58, 164, 3) * 8 + (cretes(34, 166, 3) - .5) * 4; large = mele(4.5, 11, doux(-.35, .35, somme(120, 168, 2))); replat = mele(1, 9, doux(-.2, .4, somme(150, 169, 2)))
+    haut_ = mele(14, 27, doux(-.2, .3, somme(300, 175, 2))); gradins = .46 * doux(-replat - large, -replat, u_) + .54 * doux(0, large, u_)          # deux marches, et entre les deux un replat plus ou moins large
+    H += force_ * gradins * haut_ * (1 - doux(20, 260, d_)); B['raide'] = np.maximum(B['raide'], np.exp(-(u_ / 13) ** 2) * doux(.1, .5, force_))
 
     # les montagnes, et de longs contreforts à leurs pieds
     ar = cretes(260, 51, 7, .50, x2, z2); H += massif * doux(10, 150, cote) + doux(6, 60, massif) * (1 - doux(110, 240, massif)) * (ar - .35) * 22 * doux(15, 120, cote)
 
     # la falaise de la cascade, en travers de la rivière
-    C, sens = lieu_de_la_cascade(); s = (X - C[0]) * sens[0] + (Z - C[1]) * sens[1] + somme(46, 181, 3) * 7; lat = -(X - C[0]) * sens[1] + (Z - C[1]) * sens[0]
-    haut = HAUT_CASCADE * (1 - doux(-3.5, 2.5, s)) * np.exp(-(lat / 175) ** 2) * (1 - doux(190, 360, -s)); H += haut; B['raide'] = np.maximum(B['raide'], np.exp(-(s / 9) ** 2) * np.exp(-(lat / 175) ** 4))
+    C, sens = lieu_de_la_cascade(); s = (X - C[0]) * sens[0] + (Z - C[1]) * sens[1] + somme(46, 181, 3) * 7; lat = -(X - C[0]) * sens[1] + (Z - C[1]) * sens[0]; loin_ = doux(14, 120, np.abs(lat)); s = s + loin_ * (somme(170, 183, 3) * 62 + (cretes(60, 184, 3) - .5) * 20) - np.clip(np.abs(lat) - 20, 0, None) ** 1.35 * .055
+    haut = HAUT_CASCADE * (1 - doux(-3.5 - 5 * loin_, 2.5 + 5 * loin_, s)) * np.exp(-(lat / 175) ** 2) * (1 - doux(190, 360, -s)); H += haut; B['raide'] = np.maximum(B['raide'], np.exp(-(s / 9) ** 2) * np.exp(-(lat / 175) ** 4))
 
     # le marais : tout plat, à fleur d'eau, avec des chenaux et des buttes
     cx, cz, a, b, t, niv = MARAIS; B['marais'] = bosse(cx, cz, a, b, t, .16); large = bosse(cx, cz, a * 1.55, b * 1.7, t, .40); H = mele(H, np.minimum(H, 5.5 + np.clip(H - 5.5, 0, None) * .22), large); B['raide'] *= 1 - B['marais']; fond_ = niv - .14 + somme(58, 191, 4) * .95 - .95 * np.exp(-(somme(120, 195, 3) / .10) ** 2) + 1.7 * doux(.20, .46, somme(44, 197, 3))
@@ -201,7 +209,8 @@ def relief():
     # le bord de mer : plage en pente douce, falaises au nord et à l'est, fond marin
     falaise = np.clip(doux(-.05, .5, np.sin(an - .35)) * .9 + somme(300, 71, 2) * .7, 0, 1) ; falaise *= doux(.35, .75, falaise)
     plage = np.clip(cote / 66., 0, 1); bas = 3.3 * plage ** 1.15
-    H = np.where(cote > 0, mele(np.minimum(H, bas + np.clip(cote - 44, 0, None) * .30), H * doux(-4, 14, cote), falaise), 0)
+    recul = np.clip(46 + somme(190, 74, 3) * 60, 22, 95); monte_ = np.clip(.20 + somme(150, 75, 2) * .28, .07, .42); libre = massif * doux(26, 150, cote)
+    H = np.where(cote > 0, mele(np.minimum(H, bas + np.logaddexp(0, (cote - recul) / 7) * 7 * monte_ + np.clip(cote - recul - 50, 0, None) ** 1.3 * .35 + libre), H * doux(-4, 14, cote), falaise), 0)
     fond = np.where(cote < 0, -np.clip(-cote, 0, None) * mele(.060, .30, falaise), 0); H = H + np.maximum(fond, -34 + somme(120, 73, 3) * 2)
     return H.astype(np.float32), cote.astype(np.float32), {k: v.astype(np.float32) for k, v in B.items()}, falaise.astype(np.float32)
 
@@ -257,8 +266,19 @@ def eboule(H, talus, tours):
 
 
 # ---------------------------------------------------------------- creuser le lit
+def pres_du_trace(P, x, z):
+    """Pour chaque endroit : la distance au tracé P, et entre quels points on se trouve (k, k2 et la fraction)."""
+    from scipy.spatial import cKDTree
+    q = np.c_[x, z]; _, k = cKDTree(P).query(q); mieux = None
+    for v in (-1, 1):
+        k2 = np.clip(k + v, 0, len(P) - 1); s = P[k2] - P[k]; f = np.clip(((q - P[k]) * s).sum(1) / np.maximum((s * s).sum(1), 1e-6), 0, 1); d = np.hypot(*(P[k] + s * f[:, None] - q).T)
+        if mieux is None: mieux = [d, k2, f]
+        else: m = d < mieux[0]; mieux = [np.where(m, a, b) for a, b in zip((d, k2, f), mieux)]
+    return mieux[0].astype(np.float32), k, mieux[1], mieux[2].astype(np.float32)
+
+
 def creuse_l_eau(H, cote):
-    haut = courbe(SOURCE); bas = courbe(AVAL)
+    haut = cours(SOURCE); bas = cours(AVAL)
     lire = lambda P, H=H: map_coordinates(gaussian_filter(H, 5), [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1)
     # le niveau de l'eau descend toujours, en suivant le terrain d'assez près
     kc = int(len(haut) * CASCADE); h = lire(haut) - 1.2 - HAUT_CASCADE * (np.arange(len(haut)) < kc) * np.clip(np.arange(len(haut)) / 40, 0, 1) - HAUT_CASCADE * .5 * np.exp(-((np.arange(len(haut)) - kc) / 2.5) ** 2) * 0; h = np.minimum.accumulate(h); h = np.maximum(h, NIVEAU_LAC); h[0] = max(h[0], h[1]); dernier = doux(.80, 1., np.linspace(0, 1, len(h))); h = mele(h, NIVEAU_LAC, dernier); h = np.minimum.accumulate(gaussian_filter(h, 5, mode='nearest')); h[-1] = NIVEAU_LAC
@@ -272,20 +292,25 @@ def creuse_l_eau(H, cote):
     lit = np.ones((N, N), bool); id_ = np.zeros((N, N), np.int32); fin = 2
     for q in range(len(P)):
         i, j = int(round(P[q, 0])) + N // 2, int(round(P[q, 1])) + N // 2; lit[j, i] = False; id_[j, i] = q
-    from scipy.spatial import cKDTree
-    pres = distance_transform_edt(lit) < 100; J, I = np.nonzero(pres); d, k = cKDTree(P).query(np.c_[X[J, I], Z[J, I]], k=4); w = 1 / (d ** 2 + .3); w /= w.sum(1, keepdims=True); nv = (niv[k] * w).sum(1); lg = (larg[k] * w).sum(1); d = d[:, 0]
-    d = d + somme(26, 81, 3)[J, I] * 1.6 * doux(1, 6, d) + somme(70, 84, 2)[J, I] * 4.5 * doux(3, 10, d) * brin[k[:, 0]]
-    b = lg / 2; prof = 1.05 + .75 * brin[k[:, 0]]
+    pres = distance_transform_edt(lit) < 100; J, I = np.nonzero(pres); d, k, k2, f = pres_du_trace(P, X[J, I], Z[J, I]); nv = mele(niv[k], niv[k2], f); lg = mele(larg[k], larg[k2], f)
+    def lisse(v, s_=11):                                      # loin du lit, le niveau et la largeur varient en douceur, même à l'intérieur d'un virage
+        g_, m_ = np.zeros((N, N), np.float32), np.zeros((N, N), np.float32); g_[J, I] = v; m_[J, I] = 1; return (gaussian_filter(g_, s_) / np.maximum(gaussian_filter(m_, s_), 1e-4))[J, I]
+    q_ = doux(2, 16, d - lg / 2); nv = mele(nv, lisse(nv), q_); lg = mele(lg, lisse(lg), q_)
+    d = d + somme(26, 81, 3)[J, I] * 1.6 * doux(1, 6, d) + somme(70, 84, 2)[J, I] * 4.5 * doux(3, 10, d) * brin[k]
+    b = lg / 2; prof = 1.05 + .75 * brin[k]
     fond = nv - prof * (1 - (np.clip(d / b, 0, 1)) ** 2) - .05
     raide = nv + .22 * doux(b, b + 2.5, d) + np.clip(d - b - 2.0, 0, None) * .16 + (np.clip(d - b - 9, 0, None) / 13) ** 1.7 * 2.2
     plate = nv + .10 * doux(b, b + 2.5, d) + np.clip(d - b - 1.0, 0, None) * .062 + (np.clip(d - b - 17, 0, None) / 15) ** 1.7 * 2.4          # en aval : de larges bancs de sable
-    berge = mele(raide, plate, brin[k[:, 0]])
+    berge = mele(raide, plate, brin[k])
     cible = np.where(d < b, fond, np.minimum(berge, np.maximum(H[J, I], nv + .25)))
-    k = (1 - doux(b + 9 + 12 * brin[k[:, 0]], b + 46 + 26 * brin[k[:, 0]], d)) * doux(-4, 30, cote[J, I]); v = H[J, I]; cible = np.where(cote[J, I] < 8, np.minimum(cible, np.maximum(v, -.9)), cible); H[J, I] = np.where(d < b + 1, cible, mele(v, np.minimum(v, cible) if False else np.where(v > cible, mele(v, cible, k), np.maximum(v, cible * k + v * (1 - k))), 1))
+    av = brin[k]; k = (1 - doux(b + 9 + 12 * av, b + 46 + 26 * av, d)) * doux(-4, 30, cote[J, I]); v = H[J, I].copy(); cible = np.where(cote[J, I] < 14, np.minimum(cible, np.maximum(v, -.9)), cible); cible = np.where(cote[J, I] < 0, np.minimum(cible, v), cible)
+    neuf = np.where(d < b + 1, cible, np.where(v > cible, mele(v, cible, k), np.maximum(v, cible * k + v * (1 - k)))); E_ = np.zeros((N, N), np.float32); E_[J, I] = neuf - v; pied = (cote[J, I] > 4)
+    C, _ = lieu_de_la_cascade(); chute = 1 - doux(45, 85, np.hypot(X[J, I] - C[0], Z[J, I] - C[1])); e1, e2 = gaussian_filter(E_, 7)[J, I], gaussian_filter(E_, 20)[J, I]      # plus on s'éloigne du lit, plus le creusement est adouci
+    ecart = mele(mele(neuf - v, e1, doux(b + 3, b + 12, d)), e2, doux(b + 14, b + 40, d)) * (1 - doux(72, 98, d)); ecart = mele(ecart, neuf - v, chute); f_ = v + ecart; f_ = np.where((d > b + 1.5) & pied, np.maximum(f_, nv + .16 - .05 * np.clip(d - b - 9, 0, None) - .0030 * np.clip(d - b - 9, 0, None) ** 2), f_); H[J, I] = f_
     # le mini-lac : une cuvette, avec une rive en pente douce
     dl = lac_distance(X, Z); bord = (dl - 1) * 66
     cuve = NIVEAU_LAC - 5.2 * (1 - np.clip(dl, 0, 1) ** 2.2) - .06; rive = NIVEAU_LAC + .08 + np.clip(bord, 0, None) * .060 + (np.clip(bord - 22, 0, None) / 20) ** 1.6 * 2.
-    k = 1 - doux(24, 76, bord); H2 = np.where(dl < 1, np.minimum(cuve, NIVEAU_LAC - .06), mele(H, np.where(H > rive, rive, np.maximum(H, rive)), k))
+    k = 1 - doux(24, 76, bord); H2 = np.where(dl < 1, np.minimum(cuve, NIVEAU_LAC - .06), mele(H, np.where(H > rive, rive, np.maximum(H, NIVEAU_LAC + .08 + np.clip(bord, 0, 40) * .02)), k))
     # l'entrée et la sortie de la rivière restent ouvertes
     lit_d = np.full((N, N), 1e3, np.float32); lit_d[J, I] = d - b; ouvre = (lit_d < 1.) & (dl > 1); H2[ouvre] = np.minimum(H2[ouvre], H[ouvre])
     niveau = np.full((N, N), -100., np.float32); m = d < b + 5; niveau[J[m], I[m]] = nv[m]; niveau[dl < 1.10] = NIVEAU_LAC; niveau[(cote < 45) & (H2 < 2)] = np.maximum(niveau[(cote < 45) & (H2 < 2)], 0.)
@@ -319,17 +344,19 @@ def fait_le_marais(H, niveau, B):
 # ---------------------------------------------------------------- les sentiers : ils relient les lieux et montent en lacets sur les montagnes
 def taille_un_sentier(H, P, haut, demi, monte, descend, chemin):
     """Pose une bande plate le long du tracé P (points tous les 2 m environ), avec des talus de chaque côté."""
-    from scipy.spatial import cKDTree
-    lit = np.ones((N, N), bool); lit[np.clip(np.round(P[:, 1]).astype(int) + N // 2, 0, N - 1), np.clip(np.round(P[:, 0]).astype(int) + N // 2, 0, N - 1)] = False; J, I = np.nonzero(distance_transform_edt(lit) < 26); d, k = cKDTree(P).query(np.c_[X[J, I], Z[J, I]], k=4); w = 1 / (d ** 2 + .5); w /= w.sum(1, keepdims=True); hp = (haut[k] * w).sum(1); d = d[:, 0] + somme(18, 631, 2)[J, I] * .7
-    e = np.clip(d - demi, 0, None); v = H[J, I]; H[J, I] = np.clip(v, hp - e * descend, hp + e * monte); chemin[J, I] = np.maximum(chemin[J, I], 1 - doux(demi * .75, demi * 1.7, d)); return H
+    lit = np.ones((N, N), bool); lit[np.clip(np.round(P[:, 1]).astype(int) + N // 2, 0, N - 1), np.clip(np.round(P[:, 0]).astype(int) + N // 2, 0, N - 1)] = False; J, I = np.nonzero(distance_transform_edt(lit) < 28); d, k, k2, f = pres_du_trace(P, X[J, I], Z[J, I]); hp = mele(haut[k], haut[k2], f); d = np.maximum(d + somme(18, 631, 2)[J, I] * .7, 0)
+    e = np.clip(d - demi, 0, None); v = H[J, I]; bout = (k < 3) | (k > len(P) - 4); fondu = np.where(bout, 1 - doux(demi, demi + 5, d), 1 - doux(9, 25, d + somme(14, 635, 2)[J, I] * 4)); casse = (cretes(11, 637, 3)[J, I] - .5) * 1.5 * doux(1, 5, e)
+    H[J, I] = mele(v, np.clip(v, hp - e * descend + np.minimum(casse, 0), hp + e * monte + np.maximum(casse, 0)), fondu); chemin[J, I] = np.maximum(chemin[J, I], 1 - doux(demi * .75, demi * 1.7, d)); return H
 
 
-def lacet(H, m, depart, sens, pente=.33):
-    """Monte en tournant autour d'une montagne, toujours à la même pente."""
+def lacet(H, m, depart, sens, pente=.33, jambe=105):
+    """Monte en zigzag sur un seul versant, toujours à la même pente (jambe : nombre de pas de 2 m entre deux virages)."""
     cx, cz, R, haut, tete = m[0] * E, m[1] * E, m[2], m[3], m[4]; L = gaussian_filter(H, 12); gz, gx = np.gradient(L); q = lambda a, x, z: float(map_coordinates(a, [[z + N // 2], [x + N // 2]], order=1)[0])
     x, z = cx + np.cos(depart) * R * .86, cz + np.sin(depart) * R * .86; P = [(x, z)]; dx = dz = 0.
+    fait, an0 = 0, None
     for _ in range(1100):
-        r = np.hypot(x - cx, z - cz)
+        r = np.hypot(x - cx, z - cz); an = np.arctan2(z - cz, x - cx); an0 = an if an0 is None else an0; fait += 1
+        if fait > 18 and (fait > jambe or abs((an - an0 + np.pi) % (2 * np.pi) - np.pi) > 1.15): sens, fait, an0 = -sens, 0, an
         if r < tete + 3: break
         a, b = q(gx, x, z), q(gz, x, z); s = np.hypot(a, b) + 1e-6; f = min(1., pente / s); ux, uz = (cx - x) / r, (cz - z) / r; w = .65 * doux(.12, .5, s); gxn, gzn = (a / s * w + ux * (1 - w)), (b / s * w + uz * (1 - w)); l = np.hypot(gxn, gzn); gxn /= l; gzn /= l; c = np.sqrt(1 - f * f); vx, vz = gxn * f - gzn * c * sens, gzn * f + gxn * c * sens
         dx = dx * .8 + vx * .2 if dx or dz else vx; dz = dz * .8 + vz * .2 if dx or dz else vz; l = np.hypot(dx, dz); x += dx / l * 2; z += dz / l * 2; P.append((x, z))
@@ -341,13 +368,13 @@ def trace_les_sentiers(H, niveau, B, cote):
     from skimage.graph import route_through_array
     chemin = np.zeros((N, N), np.float32); pieds = []; traces = []
     for m, w, sens in ((VOLCAN, np.arctan2(34 - VOLCAN[1], -120 - VOLCAN[0]), 1), (PIC_ROUGE, np.arctan2(34 - PIC_ROUGE[1], -214 - PIC_ROUGE[0]), -1), (PIC_BLANC, np.arctan2(300 - PIC_BLANC[1], -330 - PIC_BLANC[0]), 1), (PIC_VERT, np.arctan2(60 - PIC_VERT[1], 420 - PIC_VERT[0]), 1)):
-        P, h = lacet(H, m, w, sens); H = taille_un_sentier(H, P, h, 2.3, 1.9, 1.5, chemin); pieds.append(tuple(P[0])); traces.append(P[::4]); dis('lacet', len(P) * 2, 'm, de', h[0].round(), 'à', h[-1].round())
-    c = 8; h = gaussian_filter(H, 5)[c // 2::c, c // 2::c]; gz, gx = np.gradient(h, c); p = np.hypot(gx, gz); eau = (niveau - H)[c // 2::c, c // 2::c]; cout = 1 + (p / .13) ** 2 + 30 * (eau > .15) * (1 - doux(1.6, 2.6, eau) * 0) + 60 * (eau > 2.4) + 200 * (cote[c // 2::c, c // 2::c] < 20) + .5 * np.clip(somme(90, 641, 2)[c // 2::c, c // 2::c], -1, 1) + .4; cout += 60 * (B['marais'][c // 2::c, c // 2::c] > .5); cout = np.clip(cout, .5, None)
+        P, h = lacet(H, m, w, sens); H = taille_un_sentier(H, P, h, 2.1, 2.7, 2.3, chemin); pieds.append(tuple(P[0])); traces.append(P[::4]); dis('lacet', len(P) * 2, 'm, de', h[0].round(), 'à', h[-1].round())
+    c = 8; h = gaussian_filter(H, 5)[c // 2::c, c // 2::c]; gz, gx = np.gradient(h, c); p = np.hypot(gx, gz); eau = (niveau - H)[c // 2::c, c // 2::c]; cout = 1 + (p / .13) ** 2 + 30 * (eau > .15) * (1 - doux(1.6, 2.6, eau) * 0) + 60 * (eau > 2.4) + 200 * (cote[c // 2::c, c // 2::c] < 20) + .5 * np.clip(somme(90, 641, 2)[c // 2::c, c // 2::c], -1, 1) + 1.5 * np.clip(somme(170, 643, 2)[c // 2::c, c // 2::c], -.6, 1) + .9; cout += 60 * (B['marais'][c // 2::c, c // 2::c] > .5); cout = np.clip(cout, .5, None)
     case = lambda x, z: (int((z + N // 2) / c), int((x + N // 2) / c)); depart = (-1 - ARRIVEE[0], ARRIVEE[1] + 14)
-    V, R_, W, F = pieds; lieux = [(depart, V), (V, W), (depart, R_), (R_, (-560 * E, -200 * E)), (depart, (-200 * E, -470 * E)), ((-200 * E, -470 * E), (-520 * E, -440 * E)), (depart, (380 * E, -300 * E)), ((380 * E, -300 * E), (620 * E, -520 * E)), ((380 * E, -300 * E), F), (F, V), ((-560 * E, -200 * E), (-520 * E, -440 * E)), ((620 * E, -520 * E), (300 * E, -560 * E))]
-    long_ = 0
+    V, R_, W, F = pieds; lieux = [(depart, V), (V, W), (depart, R_), (R_, (-560 * E, -200 * E)), (depart, (-200 * E, -470 * E)), ((-200 * E, -470 * E), (-520 * E, -440 * E)), (depart, (380 * E, -300 * E)), ((380 * E, -300 * E), (620 * E, -520 * E)), ((380 * E, -300 * E), F), (F, V), ((-560 * E, -200 * E), (-520 * E, -440 * E)), ((620 * E, -520 * E), (205 * E, -540 * E))]
+    long_ = 0; detour = [somme(74, g, 2) * 9 for g in (645, 647)]      # personne ne marche en ligne droite
     for a, b in lieux:
-        t, _ = route_through_array(cout, case(*a), case(*b), fully_connected=True, geometric=True); t = np.array(t); cout[t[:, 0], t[:, 1]] = np.minimum(cout[t[:, 0], t[:, 1]], .45); P = np.c_[(t[:, 1] + .5) * c - N // 2, (t[:, 0] + .5) * c - N // 2].astype(float); P = gaussian_filter1d(P, 2.2, axis=0, mode='nearest'); P = courbe(P, 2.)
+        t, _ = route_through_array(cout, case(*a), case(*b), fully_connected=True, geometric=True); t = np.array(t); cout[t[:, 0], t[:, 1]] = np.minimum(cout[t[:, 0], t[:, 1]], .45); P = np.c_[(t[:, 1] + .5) * c - N // 2, (t[:, 0] + .5) * c - N // 2].astype(float); P = gaussian_filter1d(P, 2.2, axis=0, mode='nearest'); q_ = np.arange(len(P)); f_ = doux(0, 6, np.minimum(q_, len(P) - 1 - q_)); P[:, 0] += f_ * map_coordinates(detour[0], [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); P[:, 1] += f_ * map_coordinates(detour[1], [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); P = courbe(P, 2.)
         q = lambda m_: map_coordinates(m_, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); hs = q(H); n_ = map_coordinates(niveau, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=0); hs = np.where(n_ > hs, np.maximum(hs, n_ - .45), hs); hs = gaussian_filter(hs, 6, mode='nearest'); H = taille_un_sentier(H, P, hs, 1.5, .55, .5, chemin); long_ += len(P) * 2; traces.append(P[::4])
     dis('sentiers', long_, 'm'); return H.astype(np.float32), chemin, [[[round(-1 - float(a), 1), round(float(b), 1)] for a, b in P] for P in traces]
 
@@ -356,12 +383,12 @@ def creuse_les_etangs(H, niveau, lit_d):
     """Chaque étang a sa cuvette, sa rive en pente douce et son niveau (celui du terrain le plus bas autour)."""
     H = H.copy(); etangs = []
     for i, (x, z, a, b, t) in enumerate(ETANGS):
-        cx, cz = coin_plat(H, lit_d, x * E, z * E, a * 1.25 + 12); R = int(a * 1.5 + 34); j0, i0 = int(cz) + N // 2 - R, int(cx) + N // 2 - R; ici = (slice(j0, j0 + 2 * R), slice(i0, i0 + 2 * R)); u = X[ici] - cx; v = Z[ici] - cz; phase = i * 1.7
+        cx, cz = coin_plat(H, lit_d, x * E, z * E, a * 1.25 + 12); R = int(a * 1.5 + 52); j0, i0 = int(cz) + N // 2 - R, int(cx) + N // 2 - R; ici = (slice(j0, j0 + 2 * R), slice(i0, i0 + 2 * R)); u = X[ici] - cx; v = Z[ici] - cz; phase = i * 1.7
         def dist(u, v):
-            p = (u * np.cos(t) + v * np.sin(t)) / a; q = (-u * np.sin(t) + v * np.cos(t)) / b; w = np.arctan2(q, p); return np.hypot(p, q) / (1 + .15 * np.sin(w * 2 + phase) + .11 * np.sin(w * 3 + phase * 2.3) + .05 * np.sin(w * 5 + phase))
-        d = dist(u, v); h = H[ici]; niv = float(np.percentile(h[(d > 1) & (d < 1.35)], 18)) - .10; bord = (d - 1) * (a + b) / 2
-        fond = niv - (1.5 + .035 * (a + b)) * (1 - np.clip(d, 0, 1) ** 2.0) - .05; rive = niv + .08 + np.clip(bord, 0, None) * .10 + (np.clip(bord - 7, 0, None) / 12) ** 1.6 * 2.
-        k = 1 - doux(9, 32, bord); H[ici] = np.where(d < 1, fond, mele(h, np.where(h > rive, rive, np.maximum(h, rive)), k)); lit_d[ici] = np.minimum(lit_d[ici], bord); niveau[ici] = np.where(d < 1.14, niv, niveau[ici])
+            p = (u * np.cos(t) + v * np.sin(t)) / a; q = (-u * np.sin(t) + v * np.cos(t)) / b; w = np.arctan2(q, p); rr = np.hypot(p, q); f = 1 - .85 * doux(1.05, 2.4, rr); return rr / (1 + f * (.13 * np.sin(w * 2 + phase) + .075 * np.sin(w * 3 + phase * 2.3) + .03 * np.sin(w * 5 + phase)))
+        d = dist(u, v); h = H[ici]; niv = float(np.percentile(h[(d > 1) & (d < 1.45)], 7)) - .10; bord = (d - 1) * (a + b) / 2
+        fond = niv - (1.5 + .035 * (a + b)) * (1 - np.clip(d, 0, 1) ** 2.0) - .05; rive = niv + .08 + np.clip(bord, 0, None) * .085 + (np.clip(bord - 9, 0, None) / 15) ** 1.6 * 2.
+        k = 1 - doux(6, 46, bord); H[ici] = np.where(d < 1, fond, mele(h, np.where(h > rive, rive, np.maximum(h, niv + .08 + np.clip(bord, 0, 30) * .02)), k)); lit_d[ici] = np.minimum(lit_d[ici], bord); niveau[ici] = np.where(d < 1.14, niv, niveau[ici])
         w = np.linspace(0, 2 * np.pi, 73)[:-1]; l = np.linspace(.5, 1.9, 300); rv = []
         for c in w: px, pz = l * a * np.cos(c), l * b * np.sin(c); qx, qz = px * np.cos(t) - pz * np.sin(t), px * np.sin(t) + pz * np.cos(t); m = int(np.argmax(dist(qx, qz) > 1.11)); rv.append([round(float(cx + qx[m]), 2), round(float(cz + qz[m]), 2)])
         etangs.append({'centre': [round(cx, 2), round(cz, 2)], 'niveau': round(niv, 3), 'rive': rv})
