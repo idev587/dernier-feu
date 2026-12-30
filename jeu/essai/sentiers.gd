@@ -32,14 +32,14 @@ func suis(numero: int, s: Array) -> void:
 	monde.terrain.pose_les_solides(p.global_position)
 	for i in 4: await process_frame
 	Input.action_press("avance")
-	Input.action_press("courir")
+	if numero >= 4: Input.action_press("courir")
 	var sauts := 0
 	var rates := 0
 	var temps := 0.0
 	for k in range(1, s.size()):
 		var but := Vector2(s[k][0], s[k][1])
 		var t := 0.0
-		while Vector2(p.global_position.x, p.global_position.z).distance_to(but) > 2.2:
+		while Vector2(p.global_position.x, p.global_position.z).distance_to(but) > (1.3 if numero < 4 else 2.2):      # dans les lacets, on suit le chemin de près
 			var d := but - Vector2(p.global_position.x, p.global_position.z)
 			vue.lacet = atan2(-d.x, -d.y)
 			t += 1.0 / 60.0

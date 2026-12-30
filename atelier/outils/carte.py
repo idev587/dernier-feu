@@ -345,23 +345,33 @@ def fait_le_marais(H, niveau, B):
 # ---------------------------------------------------------------- les sentiers : ils relient les lieux et montent en lacets sur les montagnes
 def taille_un_sentier(H, P, haut, demi, monte, descend, chemin):
     """Pose une bande plate le long du tracé P (points tous les 2 m environ), avec des talus de chaque côté."""
-    lit = np.ones((N, N), bool); lit[np.clip(np.round(P[:, 1]).astype(int) + N // 2, 0, N - 1), np.clip(np.round(P[:, 0]).astype(int) + N // 2, 0, N - 1)] = False; J, I = np.nonzero(distance_transform_edt(lit) < 28); d, k, k2, f = pres_du_trace(P, X[J, I], Z[J, I]); hp = mele(haut[k], haut[k2], f); d = np.maximum(d + somme(18, 631, 2)[J, I] * .7, 0)
+    lit = np.ones((N, N), bool); lit[np.clip(np.round(P[:, 1]).astype(int) + N // 2, 0, N - 1), np.clip(np.round(P[:, 0]).astype(int) + N // 2, 0, N - 1)] = False; J, I = np.nonzero(distance_transform_edt(lit) < 28); d, k, k2, f = pres_du_trace(P, X[J, I], Z[J, I]); hp = mele(haut[k], haut[k2], f); demi = demi[k] if np.ndim(demi) else demi; d = np.maximum(d + somme(18, 631, 2)[J, I] * .7, 0)
     e = np.clip(d - demi, 0, None); v = H[J, I]; bout = (k < 3) | (k > len(P) - 4); fondu = np.where(bout, 1 - doux(demi, demi + 5, d), 1 - doux(9, 25, d + somme(14, 635, 2)[J, I] * 4)); casse = (cretes(11, 637, 3)[J, I] - .5) * 1.5 * doux(1, 5, e)
-    H[J, I] = mele(v, np.clip(v, hp - e * descend + np.minimum(casse, 0), hp + e * monte + np.maximum(casse, 0)), fondu); chemin[J, I] = np.maximum(chemin[J, I], 1 - doux(demi * .75, demi * 1.7, d)); return H
+    # un nouveau sentier ne coupe pas ceux qui existent déjà
+    neuf = np.clip(v, hp - e * descend + np.minimum(casse, 0), hp + e * monte + np.maximum(casse, 0)); deja = 1 - doux(4, 11, distance_transform_edt(chemin < .2)[J, I]) if chemin.any() else 0.; fondu = fondu * (1 - deja * doux(.25, 1.1, np.abs(neuf - v)))
+    H[J, I] = mele(v, neuf, fondu); chemin[J, I] = np.maximum(chemin[J, I], 1 - doux(demi * .75, demi * 1.7, d)); return H
+
+
+def adoucit(h, pas=.80):
+    """La hauteur le long d'un sentier, sans jamais monter ni descendre de plus de pas mètres tous les 2 m : on coupe les bosses, on comble les creux."""
+    a, b = np.array(h, float), np.array(h, float)
+    for i in range(1, len(h)): a[i] = min(a[i], a[i - 1] + pas); b[i] = max(b[i], b[i - 1] - pas)
+    for i in range(len(h) - 2, -1, -1): a[i] = min(a[i], a[i + 1] + pas); b[i] = max(b[i], b[i + 1] - pas)
+    return gaussian_filter1d((a + b) / 2, 2, mode='nearest')
 
 
 def lacet(H, m, depart, sens, pente=.33, jambe=105):
     """Monte en zigzag sur un seul versant, toujours à la même pente (jambe : nombre de pas de 2 m entre deux virages)."""
     cx, cz, R, haut, tete = m[0] * E, m[1] * E, m[2], m[3], m[4]; L = gaussian_filter(H, 12); gz, gx = np.gradient(L); q = lambda a, x, z: float(map_coordinates(a, [[z + N // 2], [x + N // 2]], order=1)[0])
     x, z = cx + np.cos(depart) * R * .86, cz + np.sin(depart) * R * .86; P = [(x, z)]; dx = dz = 0.
-    fait, an0 = 0, None
+    fait, an0, virages = 0, None, []
     for _ in range(1100):
         r = np.hypot(x - cx, z - cz); an = np.arctan2(z - cz, x - cx); an0 = an if an0 is None else an0; fait += 1
-        if fait > 18 and (fait > jambe or abs((an - an0 + np.pi) % (2 * np.pi) - np.pi) > 1.15): sens, fait, an0 = -sens, 0, an
+        if fait > 18 and (fait > jambe or abs((an - an0 + np.pi) % (2 * np.pi) - np.pi) > 1.15): sens, fait, an0 = -sens, 0, an; virages.append(len(P) + 1)
         if r < tete + 3: break
         a, b = q(gx, x, z), q(gz, x, z); s = np.hypot(a, b) + 1e-6; f = min(1., pente / s); ux, uz = (cx - x) / r, (cz - z) / r; w = .65 * doux(.12, .5, s); gxn, gzn = (a / s * w + ux * (1 - w)), (b / s * w + uz * (1 - w)); l = np.hypot(gxn, gzn); gxn /= l; gzn /= l; c = np.sqrt(1 - f * f); vx, vz = gxn * f - gzn * c * sens, gzn * f + gxn * c * sens
         dx = dx * .8 + vx * .2 if dx or dz else vx; dz = dz * .8 + vz * .2 if dx or dz else vz; l = np.hypot(dx, dz); x += dx / l * 2; z += dz / l * 2; P.append((x, z))
-    P = np.array(P); P = P[:int(np.argmin(np.hypot(P[:, 0] - cx, P[:, 1] - cz))) + 1]; h = map_coordinates(H, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); h = np.maximum.accumulate(gaussian_filter(h, 9, mode='nearest')); return P, h
+    P = np.array(P); P = P[:int(np.argmin(np.hypot(P[:, 0] - cx, P[:, 1] - cz))) + 1]; h = map_coordinates(H, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); h = adoucit(np.maximum.accumulate(gaussian_filter(h, 9, mode='nearest'))); q = np.arange(len(P)); large = 2.1 + 2.6 * np.exp(-(np.min([np.abs(q - v) for v in virages + [-99]], 0) / 4.) ** 2); return P, h, large      # une petite terrasse dans chaque virage
 
 
 def trace_les_sentiers(H, niveau, B, cote):
@@ -369,14 +379,14 @@ def trace_les_sentiers(H, niveau, B, cote):
     from skimage.graph import route_through_array
     chemin = np.zeros((N, N), np.float32); pieds = []; traces = []
     for m, w, sens in ((VOLCAN, np.arctan2(34 - VOLCAN[1], -120 - VOLCAN[0]), 1), (PIC_ROUGE, np.arctan2(34 - PIC_ROUGE[1], -214 - PIC_ROUGE[0]), -1), (PIC_BLANC, np.arctan2(300 - PIC_BLANC[1], -330 - PIC_BLANC[0]), 1), (PIC_VERT, np.arctan2(60 - PIC_VERT[1], 420 - PIC_VERT[0]), 1)):
-        P, h = lacet(H, m, w, sens); H = taille_un_sentier(H, P, h, 2.1, 2.7, 2.3, chemin); pieds.append(tuple(P[0])); traces.append(P[::4]); dis('lacet', len(P) * 2, 'm, de', h[0].round(), 'à', h[-1].round())
+        P, h, large = lacet(H, m, w, sens); H = taille_un_sentier(H, P, h, large, 2.7, 2.3, chemin); pieds.append(tuple(P[0])); traces.append(P[::2]); dis('lacet', len(P) * 2, 'm, de', h[0].round(), 'à', h[-1].round())
     c = 8; h = gaussian_filter(H, 5)[c // 2::c, c // 2::c]; gz, gx = np.gradient(h, c); p = np.hypot(gx, gz); eau = (niveau - H)[c // 2::c, c // 2::c]; cout = 1 + (p / .13) ** 2 + 30 * (eau > .15) * (1 - doux(1.6, 2.6, eau) * 0) + 60 * (eau > 2.4) + 200 * (cote[c // 2::c, c // 2::c] < 20) + .5 * np.clip(somme(90, 641, 2)[c // 2::c, c // 2::c], -1, 1) + 1.5 * np.clip(somme(170, 643, 2)[c // 2::c, c // 2::c], -.6, 1) + .9; cout += 60 * (B['marais'][c // 2::c, c // 2::c] > .5); cout = np.clip(cout, .5, None)
     case = lambda x, z: (int((z + N // 2) / c), int((x + N // 2) / c)); depart = (-1 - ARRIVEE[0], ARRIVEE[1] + 14)
     V, R_, W, F = pieds; lieux = [(depart, V), (V, W), (depart, R_), (R_, (-560 * E, -200 * E)), (depart, (-200 * E, -470 * E)), ((-200 * E, -470 * E), (-520 * E, -440 * E)), (depart, (380 * E, -300 * E)), ((380 * E, -300 * E), (620 * E, -520 * E)), ((380 * E, -300 * E), F), (F, V), ((-560 * E, -200 * E), (-520 * E, -440 * E)), ((620 * E, -520 * E), (205 * E, -540 * E))]
     long_ = 0; detour = [somme(74, g, 2) * 9 for g in (645, 647)]      # personne ne marche en ligne droite
     for a, b in lieux:
         t, _ = route_through_array(cout, case(*a), case(*b), fully_connected=True, geometric=True); t = np.array(t); cout[t[:, 0], t[:, 1]] = np.minimum(cout[t[:, 0], t[:, 1]], .45); P = np.c_[(t[:, 1] + .5) * c - N // 2, (t[:, 0] + .5) * c - N // 2].astype(float); P = gaussian_filter1d(P, 2.2, axis=0, mode='nearest'); q_ = np.arange(len(P)); f_ = doux(0, 6, np.minimum(q_, len(P) - 1 - q_)); P[:, 0] += f_ * map_coordinates(detour[0], [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); P[:, 1] += f_ * map_coordinates(detour[1], [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); P = courbe(P, 2.)
-        q = lambda m_: map_coordinates(m_, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); hs = q(H); n_ = map_coordinates(niveau, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=0); hs = np.where(n_ > hs, np.maximum(hs, n_ - .45), hs); hs = gaussian_filter(hs, 6, mode='nearest'); H = taille_un_sentier(H, P, hs, 1.5, .55, .5, chemin); long_ += len(P) * 2; traces.append(P[::4])
+        q = lambda m_: map_coordinates(m_, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); hs = q(H); n_ = map_coordinates(niveau, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=0); hs = np.where(n_ > hs, np.maximum(hs, n_ - .45), hs); hs = adoucit(gaussian_filter(hs, 6, mode='nearest')); q_ = np.arange(len(P)); hs = np.maximum(hs, np.maximum(q(H)[-1] - .8 * (len(P) - 1 - q_), q(H)[0] - .8 * q_)); H = taille_un_sentier(H, P, hs, 1.5, .55, .5, chemin); long_ += len(P) * 2; traces.append(P[::2])
     dis('sentiers', long_, 'm'); return H.astype(np.float32), chemin, [[[round(-1 - float(a), 1), round(float(b), 1)] for a, b in P] for P in traces]
 
 
@@ -628,18 +638,18 @@ def plante(D, C):
     for a, b, t in ((100., -339.5, 1.35), (103.2, -342.2, .62), (98.0, -337.0, .40), (101.6, -344.6, .26), (90.2, -330., .75), (88.6, -331.8, .36), (91.5, -332.4, .22)): rond(a, b, t, .14)
 
     # ---------------- les anciens rochers sculptés : surtout en montagne
-    ch = (.03 + .9 * C['roche'] * mont + .25 * doux(.2, .6, mont) + .05 * jungle + .10 * B['rocaille']) * (H > .4) * (C['eau'] < .5) * doux(8, 16, d) * np.clip(.35 + 1.2 * somme(60, 333, 3), .06, 1) * .8 * (1 - .9 * doux(130, 190, H)) * hors_chemin; rx, rz = seme(ch, 11., 42_000, 13); dis('rochers', len(rx))
+    ch = (.03 + .9 * C['roche'] * mont + .25 * doux(.2, .6, mont) + .05 * jungle + .10 * B['rocaille']) * (H > .4) * (C['eau'] < .5) * doux(8, 16, d) * np.clip(.35 + 1.2 * somme(60, 333, 3), .06, 1) * .8 * (1 - .9 * doux(130, 190, H)) * (1 - .92 * doux(.1, .4, B['rouge'])) * hors_chemin; rx, rz = seme(ch, 11., 42_000, 13); dis('rochers', len(rx))
     for a, b in zip(rx, rz): e = ('moussu', 'bloc', 'piton')[g.choice(3, p=(.40, .42, .18))]; m_ = G(mont, a, b); t = float(np.clip(np.exp(g.normal(.1, .32)) * (1 + 1.1 * m_ * (g.random() < .5)), .6, 3.2)); S[e].append([a, h(a, b) - .07 * t - G(p, a, b) * .55 * t, b, g.random() * 360, t])
-    dessus = H - gaussian_filter(H, 14); gros = (C['roche'] * mont * (H > 40) * (H < 190) * (p < 1.3) * (dessus < 1.) * (d_chemin > 9)).astype(np.float32) * .4; bx, bz = seme(gros, 26., 6000, 17); dis('gros blocs', len(bx))
+    dessus = H - gaussian_filter(H, 14); gros = (C['roche'] * mont * (H > 40) * (H < 190) * (p < 1.3) * (dessus < 1.) * (d_chemin > 9)).astype(np.float32) * .4 * (1 - doux(.1, .4, B['rouge'])); bx, bz = seme(gros, 26., 6000, 17); dis('gros blocs', len(bx))
     for a, b in zip(bx, bz): e = ('bloc', 'piton')[g.integers(2)]; t = float(g.uniform(3.2, 6.8)); S[e].append([a, h(a, b) - .75 * t, b, g.random() * 360, t])
 
     # ---------------- les scans : pans de roche contre les falaises, rochers moussus en forêt, îlots, bois mort
-    from scipy.ndimage import maximum_filter, minimum_filter; denivele = maximum_filter(H, 15) - minimum_filter(H, 15); sec_ = B['sequoia'] > .45
+    from scipy.ndimage import maximum_filter, minimum_filter; denivele = maximum_filter(H, 15) - minimum_filter(H, 15); sec_ = (B['sequoia'] > .45) | (B['rouge'] > .30)
     c = np.float32((pl > .85) & (H > 1.5) & (H < 330) & (D['lit_d'] > 2) & (d_chemin > 6)) * .9 * (1 - doux(.12, .40, mont)) * (occupe < .5); a_, b_ = seme(c, 7.5, 130_000, 37); dis('pans de falaise', len(a_))
     for a, b in zip(a_, b_):
         dh = G(denivele, a, b); an = vers(a, b) + g.normal(0, 9); u_ = np.radians(an); q = g.random()
         if G(sec_, a, b): nom, hh, pr = ('falaise_ocre_0', 7.2, 6.6) if q < .45 and dh > 9 else ('bloc_ocre_0', 1.9, 2.5)
-        else: nom, hh, pr = ('paroi_c_0', 10.5, 5.2) if q < .30 and dh > 9 else ('amas_0', 4.6, 3.6) if q < .48 else ('paroi_a_0', 3.56, 3.8) if q < .82 else ('paroi_b_0', 2.47, 2.1)
+        else: nom, hh, pr = ('paroi_c_0', 10.5, 5.2) if q < .30 and dh > 9 else ('paroi_a_0', 3.56, 3.8) if q < .80 else ('paroi_b_0', 2.47, 2.1)
         t = float(np.clip(dh / hh * g.uniform(.72, .98), .8, 3.1)); r_ = pr * t * .08; a2, b2 = a - np.sin(u_) * r_, b - np.cos(u_) * r_; S[nom].append([a2, min(h(a, b), G(L, a, b)) - hh * t * .60, b2, an % 360, t])
     c = (.30 * jungle + .20 * B['sequoia'] + .22 * mont) * (H > 2.5) * (bord > 5) * (H < 170) * hors_chemin * doux(18, 30, d) * (.3 + .7 * vue); a_, b_ = seme(c, 40., 9000, 49); dis('rochers moussus', len(a_))
     for a, b in zip(a_, b_):
@@ -660,14 +670,18 @@ def plante(D, C):
 def assieds(S, H, chemin):
     """Dernière vérification : aucun rocher ne flotte au-dessus d'une pente, ne bouche un sentier, ni n'avale un arbre."""
     boites = json.load(open('/home/claude/depot/atelier/outils/boites.json')); lire = lambda a, b: map_coordinates(H, [np.clip(b, -N / 2 + 2, N / 2 - 3) + N // 2, np.clip(a, -N / 2 + 2, N / 2 - 3) + N // 2], order=1); plein = np.zeros((N, N), bool); q = np.array([-.36, 0, .36]); u, v = [w.ravel() for w in np.meshgrid(q, q)]; enleves = baisses = bouche = 0
+    gz_, gx_ = np.gradient(gaussian_filter(H, 1.5)); raideur = np.hypot(gx_, gz_); sentier_large = distance_transform_edt(chemin < .35) < 1.8
     contre_un_mur = ('paroi', 'falaise', 'arche_geante', 'surplomb', 'aiguille', 'croupe')
     for nom, (x0, y0, z0, lx, ly, lz) in boites.items():
         o = S.get(nom)
         if o is None or not len(o): continue
         w = np.radians(o[:, 3])[:, None]; t = o[:, 4][:, None]; px, pz = (x0 + lx / 2 + u * lx) * t, (z0 + lz / 2 + v * lz) * t; bas = lire(o[:, :1] + px * np.cos(w) + pz * np.sin(w), o[:, 2:3] - px * np.sin(w) + pz * np.cos(w)); garde = np.ones(len(o), bool); haut = ly * o[:, 4]
         if not nom.startswith(contre_un_mur):
-            centre = lire(o[:, 0], o[:, 2]); veut = np.minimum(o[:, 1], bas.min(1) - .03 * haut); borne = np.maximum(veut, centre - .60 * haut); garde = borne - veut < .10 * haut + .05; baisses += int((borne < o[:, 1] - .05).sum()); o[:, 1] = borne
+            centre = lire(o[:, 0], o[:, 2]); veut = np.minimum(o[:, 1], bas.min(1) - .03 * haut); borne = np.maximum(veut, centre - .60 * haut); garde = (borne - veut < .10 * haut + .05) & (raideur[(o[:, 2] + N // 2).astype(int).clip(0, N - 1), (o[:, 0] + N // 2).astype(int).clip(0, N - 1)] < .80); baisses += int((borne < o[:, 1] - .05).sum()); o[:, 1] = borne
             rayon = np.minimum(lx, lz) * o[:, 4] * .5; i, j = (o[:, 0] + N // 2).astype(int), (o[:, 2] + N // 2).astype(int); gros = haut > .35; d_ = distance_transform_edt(chemin < .35); coince = gros & (d_[np.clip(j, 0, N - 1), np.clip(i, 0, N - 1)] < rayon * .9 + .4); bouche += int((coince & garde).sum()); garde &= ~coince
+        elif nom.startswith(('paroi', 'falaise')):          # un pan de falaise est très large : aucun coin ne doit toucher un sentier
+            a_, b_ = [z_.ravel()[None] for z_ in np.meshgrid(np.linspace(-.5, .5, 9), np.linspace(-.5, .5, 5))]; px, pz = (x0 + lx / 2 + a_ * lx) * t, (z0 + lz / 2 + b_ * lz) * t; ax_, az_ = o[:, :1] + px * np.cos(w) + pz * np.sin(w), o[:, 2:3] - px * np.sin(w) + pz * np.cos(w)
+            touche = (sentier_large[(az_ + N // 2).astype(int).clip(0, N - 1), (ax_ + N // 2).astype(int).clip(0, N - 1)] & (o[:, 1:2] + haut[:, None] > lire(ax_, az_) + .3)).any(1); bouche += int(touche.sum()); garde &= ~touche
         enleves += int((~garde).sum()); o = S[nom] = o[garde]
         if nom.startswith(('arche', 'aiguille')): continue
         for a, y, b, _, t_ in o[(ly * o[:, 4] > .9)]: rr = min(lx, lz) * t_ * .42; k = int(rr) + 1; i, j = int(a) + N // 2, int(b) + N // 2; z = (slice(max(j - k, 0), j + k + 1), slice(max(i - k, 0), i + k + 1)); plein[z] |= np.hypot(X[z] - a, Z[z] - b) < rr
