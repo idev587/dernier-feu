@@ -83,9 +83,9 @@ static func objets(espece: String) -> PackedFloat32Array:
 
 
 ## Y a-t-il un peu d'herbe dans ce coin (à 4 m près) ? Sinon, pas la peine de la dessiner.
-static func herbe_ici(x: float, z: float) -> bool:
-	for j in range(-4, 5, 4):
-		for i in range(-4, 5, 4):
+static func herbe_ici(x: float, z: float, demi := 4) -> bool:
+	for j in range(-demi, demi + 1, 4):
+		for i in range(-demi, demi + 1, 4):
 			var a := clampi(int(x + i + MOITIE) >> 1, 0, MOITIE - 1)
 			var b := clampi(int(z + j + MOITIE) >> 1, 0, MOITIE - 1)
 			if _biomes[(b * MOITIE + a) * 4 + 3] > 18:
@@ -99,6 +99,13 @@ static func sous_bois(x: float, z: float) -> float:
 	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
 	var k := (b * MOITIE + a) * 4
 	return maxf(_biomes[k + 2], _teintes[k]) / 255.0
+
+
+## 1 : dans les bois roux.
+static func dore(x: float, z: float) -> float:
+	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
+	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
+	return _teintes[(b * MOITIE + a) * 4 + 2] / 255.0
 
 
 ## 0 : dans l'ombre d'une montagne, 1 : au soleil.

@@ -7,7 +7,7 @@ extends Node3D
 
 const ARBRES := ["geant", "sequoia", "jungle_1", "jungle_2", "elance", "arborescente_1", "arborescente_2", "cycas_1", "cycas_2",
 	"cocotier_1", "cocotier_2", "paletuvier_1", "paletuvier_2", "chene", "hetre", "vieux", "erable", "dore", "bouleau", "saule", "aride"]
-const BUISSONS := ["cycas_bas", "fougere_geante", "bananier", "buisson", "roseaux", "paletuvier_bas"]
+const BUISSONS := ["cycas_bas", "fougere_geante", "bananier", "buisson", "roseaux", "paletuvier_bas", "hibiscus"]
 
 # Les plus hauts arbres restent de vrais arbres plus loin que les autres, sinon on verrait leur photo de trop près.
 const PLUS_LOIN := {"geant": 2.0, "sequoia": 1.35, "jungle_1": 1.30, "jungle_2": 1.30, "elance": 1.30, "hetre": 1.20, "chene": 1.15, "vieux": 1.15, "paletuvier_1": 1.15}
@@ -253,9 +253,9 @@ func range_les_buissons() -> void:
 
 		_formes[e] = []
 		for v in 3:
-			var forme: ArrayMesh = load("res://decor/%s/%s_%d.res" % ["nature" if e in ["buisson", "roseaux"] else "prehisto", e, v])
+			var forme: ArrayMesh = load("res://decor/%s/%s_%d.res" % ["nature" if e in ["buisson", "roseaux", "hibiscus"] else "prehisto", e, v])
 			var m := forme.surface_get_material(0).duplicate() as ShaderMaterial
-			m.set_shader_parameter("distances", FONDUS_BUISSONS[v] if e != "roseaux" else FONDUS_BUISSONS[v] * 1.3)
+			m.set_shader_parameter("distances", FONDUS_BUISSONS[v])
 			forme.surface_set_material(0, m)
 			_formes[e].append(forme)
 
@@ -283,7 +283,7 @@ func pose_les_buissons(c: Vector2i, _yeux: Vector3) -> void:
 			n.multimesh = mm
 			n.position = milieu
 			n.extra_cull_margin = 1.0
-			var f: Vector4 = FONDUS_BUISSONS[v] * (1.3 if e == "roseaux" else 1.0)
+			var f: Vector4 = FONDUS_BUISSONS[v]
 			n.visibility_range_begin = maxf(f.x - CASE * 0.8, 0.0)
 			n.visibility_range_end = f.w + CASE * 0.8
 			if v == 2:
@@ -308,5 +308,5 @@ func pose_les_rochers() -> void:
 			# un petit caillou ne se voit pas de loin, un grand rocher se voit de partout
 			var pierre: MeshInstance3D = r.get_node("Pierre")
 			var gros := pierre.mesh.get_aabb().size.length() * o[i + 4]
-			pierre.visibility_range_end = clampf(gros * 90.0, 90.0, 4000.0)
+			pierre.visibility_range_end = clampf(gros * 150.0, 140.0, 4000.0)
 			add_child(r)

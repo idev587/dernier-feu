@@ -3,7 +3,7 @@ extends Control
 ## Les gros fichiers sont à part : une petite mise à jour ne les retélécharge pas.
 
 const IMAGES := ["res://carte/carte.res", "res://carte/biomes.png", "res://carte/teintes.png", "res://carte/lumiere.png", "res://carte/lieux.png",
-	"res://decor/prehisto/loin_couleur.webp", "res://decor/prehisto/loin_pentes.webp",
+	"res://decor/loin_a/couleur.webp", "res://decor/loin_b/couleur.webp", "res://decor/loin_a/pentes.webp",
 	"res://sols/sols_couleur.webp", "res://sols/sols_relief.webp"]
 
 static var _images: Array[Resource] = []       # gardées, pour que le monde les retrouve déjà chargées

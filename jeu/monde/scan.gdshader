@@ -7,7 +7,11 @@ uniform sampler2D couleur : source_color, repeat_enable, filter_linear_mipmap_an
 uniform sampler2D relief : repeat_enable, filter_linear_mipmap_anisotropic;       // pente x, pente y, rugosité
 uniform vec3 teinte : source_color = vec3(1.0);
 uniform float coulures = 0.0;               // des traînées sombres et un pied presque noir, comme sur les rochers au bord de l'eau
+uniform float pose = 0.0;                   // petit objet posé par terre : son pied est dans l'ombre (hauteur en mètres)
 uniform float mousse = 0.0;                 // un voile de mousse sur le dessus
+uniform float debut = -1.0;                 // pour les cailloux et les branches : entre quelles distances on les montre
+uniform vec2 fin = vec2(100000.0, 100001.0);
+global uniform vec3 oeil;
 varying flat vec3 ici;                      // neige, soleil, hasard
 varying vec3 nm;
 varying float haut_du_pied;                 // hauteur au-dessus du sol, en mètres
@@ -24,6 +28,10 @@ void vertex() {
 	vec3 pied = MODEL_MATRIX[3].xyz;
 	ici = vec3(textureLod(carte_lumiere, sur_la_carte(pied.xz), 0.0).ar, fract(dot(pied.xz, vec2(0.137, 0.291))));
 	nm = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	if (fin.x < 9999.0) {
+		float d = distance(oeil.xz, pied.xz) + ici.z * 2.0;
+		VERTEX *= step(debut, d) * (1.0 - smoothstep(fin.x, fin.y, d));
+	}
 	vec3 q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	haut_du_pied = q.y - hauteur(q.xz);
 }
@@ -43,6 +51,7 @@ void fragment() {
 		c *= mix(1.0, 0.30, sombre * coulures);
 		c *= mix(1.0, 1.22, smoothstep(0.55, 0.95, haut) * coulures);
 	}
+	if (pose > 0.0) c *= mix(0.42, 1.0, smoothstep(0.0, pose, haut_du_pied + 0.01));
 	float m = mousse * smoothstep(0.45, 0.80, haut * 0.7 + n * 0.5);
 	c = mix(c, vec3(0.085, 0.120, 0.030) * mix(0.7, 1.4, n), m);
 	float blanc = neige_posee(ici.x, haut, n);

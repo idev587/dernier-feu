@@ -109,6 +109,34 @@ func joue() -> void:
 						for k in int(l[1]):
 							o.recoit_un_coup(vise + Vector3.UP * randf_range(-0.05, 0.05), droite)
 						break
+			"N":                                    # un point impossible devant les yeux (pour vérifier Nettoie) ; N0 : sans le nettoyage
+				if r == "0": monde.get_node("Ciel").compositor = null
+				else:
+					var q := MeshInstance3D.new()
+					q.mesh = QuadMesh.new()
+					q.mesh.size = Vector2.ONE * 0.012
+					var m := ShaderMaterial.new()
+					m.shader = Shader.new()
+					m.shader.code = "shader_type spatial;\nrender_mode unshaded;\nuniform float z = 0.0;\nvoid fragment() { ALBEDO = vec3(z / z); }"
+					q.material_override = m
+					vue.camera.add_child(q)
+					q.position = Vector3(0, 0.2, -1.5)
+			"H":                                    # cache ou remontre un morceau du monde : Hambiance, Hherbe, Hpres, Hmoyen, Hphotos, Hloin, Hlointains, Hbuissons, Harbres
+				var fl: Flore = monde.vegetation.flore
+				var l: Array = []
+				match r:
+					"ambiance": l = [monde.ambiance]
+					"herbe": l = [monde.herbe]
+					"pres": l = fl._pres
+					"moyen": l = fl._moyen
+					"photos": l = fl.get_children().filter(func(n): return n.material_override == fl._photos)
+					"loin": l = fl.get_children().filter(func(n): return n.material_override == fl._photos_loin)
+					"lointains": l = monde.vegetation.get_children().filter(func(n): return n is Lointains)
+					"buissons":
+						for q in monde.vegetation._buissons.values(): l.append_array(q)
+					"arbres": l = monde.vegetation.get_children().filter(func(n): return n is Arbre)
+				for n in l: n.visible = not n.visible
+				printerr("cache ", r, " ", l.size())
 			"I":                                    # inventaire et état des arbres
 				var restent := []
 				for o in monde.get_node("Vegetation").get_children():

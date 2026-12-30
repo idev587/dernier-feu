@@ -4,14 +4,20 @@ extends Node3D
 ## Comme dans ARK, le sol reste nu presque partout : ça pousse par taches.
 ##
 ## L'île est découpée en carreaux de 8 m. Un calcul en arrière-plan décide ce qui pousse dans chaque carreau (selon le biome,
-## l'ombre des arbres, l'eau, la neige). Tout près : les vraies plantes. Un peu plus loin : leurs photos croisées.
+## l'ombre des arbres, l'eau, la neige). Une plante garde la même place à toutes les distances : rien ne surgit quand on avance.
+##   0 à 9 m      la plante entière
+##   9 à 22 m     la même, allégée
+##   17 à 104 m   ses photos croisées (les plus petites s'effacent une à une à partir de 45 m)
+##   104 à 330 m  la moitié des grandes plantes, un peu élargies pour couvrir autant de sol
 
 const CARREAU := 8.0
 const PAS := 0.60                       # une plante possible tous les 60 cm
-const PORTEE := 74.0
-const LOIN := 24.0                      # carreaux de la couronne lointaine : seulement les grandes plantes, clairsemées
-const PORTEE_LOIN := 165.0
-const PRES := 12.0                      # au-delà, il n'y a plus que des photos
+const PORTEE := 104.0
+const LOIN := 24.0                      # carreaux de la couronne lointaine : trois carreaux de côté
+const PORTEE_LOIN := 330.0
+const ENTIERE := 9.0
+const MOYEN := 22.0                     # au-delà, il n'y a plus que des photos
+const POSES := 46.0                     # les cailloux, branches et écorces se voient jusque-là
 
 # nom, nombre de variantes, hauteur (pour le vent), teinte, tailles
 const PLANTES := [
@@ -30,6 +36,8 @@ const PLANTES := [
 	["grande_feuille", 3, 0.50, Color(1.72, 1.88, 1.50), Vector2(1.52, 3.04)],
 	["calathea", 3, 0.40, Color(1.50, 1.65, 1.42), Vector2(1.44, 2.52)],
 ]
+# Celles qu'on voit encore de très loin.
+const GRANDES := ["herbe_haute", "herbe_seche", "buisson_gris", "fougere", "grande_feuille", "ortie", "arbuste", "marguerite", "jonquille"]
 # Posés par terre : pas de photo au loin, ils sont trop petits.
 const DEBRIS := [["branches", 3, Vector2(0.7, 1.4)], ["cailloux", 5, Vector2(0.6, 2.4)], ["ecorces", 4, Vector2(0.8, 1.5)]]
 
@@ -41,13 +49,16 @@ var _carreaux := {}                     # carreau → {"tout": tampon des photos
 var _demandes := {}                     # carreau → tâche en cours
 var _recus: Array = []
 var _verrou := Mutex.new()
-var _pres: Array[MultiMeshInstance3D] = []
+var _pres: Array[MultiMeshInstance3D] = []      # les plantes entières
+var _moyen: Array[MultiMeshInstance3D] = []     # les mêmes, allégées
+var _place_moyen := Vector3.INF
 var _photos: ShaderMaterial
 var _photos_loin: ShaderMaterial
 var _couronne := {}                     # carreau lointain → photos posées (ou rien)
 var _place_loin := Vector2i(99999, 0)
 var _croix: ArrayMesh
 var _place_pres := Vector3.INF
+static var _especes := {}               # espèce → [première variante, nombre, tailles, grande]
 var _refaire := false
 static var _bruit: FastNoiseLite
 
@@ -63,6 +74,10 @@ static func variantes() -> Array[String]:
 			_debut[p[0]] = _noms.size()
 			for k in int(p[1]):
 				_noms.append("%s_%d" % [p[0], k])
+		for p: Array in PLANTES:
+			_especes[p[0]] = [_debut[p[0]], p[1], p[4], p[0] in GRANDES]
+		for p: Array in DEBRIS:
+			_especes[p[0]] = [_debut[p[0]], p[1], p[2], false]
 		_bruit = FastNoiseLite.new()
 		_bruit.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		_bruit.frequency = 1.0
@@ -83,48 +98,88 @@ func _ready() -> void:
 		cadres.append(Vector4(c[0], c[1], c[2], 0))
 	_photos.set_shader_parameter("cadres", cadres)
 	_photos_loin = _photos.duplicate()
-	_photos_loin.set_shader_parameter("debut", Vector2(46, 62))
-	_photos_loin.set_shader_parameter("fin", Vector2(125, 160))
+	_photos.set_shader_parameter("debut", Vector2(MOYEN - 5.0, MOYEN))
+	_photos.set_shader_parameter("bornes", Vector2(-1.0, PORTEE))
+	_photos_loin.set_shader_parameter("debut", Vector2(-2.0, -1.0))
+	_photos_loin.set_shader_parameter("bornes", Vector2(PORTEE, 1e6))
 
 	for v in _noms.size():
-		var n := MultiMeshInstance3D.new()
-		n.name = _noms[v].capitalize().replace(" ", "")
-		n.multimesh = MultiMesh.new()
-		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		n.multimesh.use_custom_data = true
-		n.multimesh.mesh = forme(v)
-		n.lod_bias = 0.6
-		if not _noms[v].begins_with("buisson") and not _noms[v].begins_with("grande") and not _noms[v].begins_with("fougere") and not _noms[v].begins_with("arbuste"):
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(n)
-		_pres.append(n)
+		var ombre := _noms[v].begins_with("buisson") or _noms[v].begins_with("grande") or _noms[v].begins_with("fougere") or _noms[v].begins_with("arbuste")
+		_pres.append(groupe(v, forme(v), ombre or v >= _plantes, false))       # tout près, même un caillou a son ombre : il est posé, il ne flotte pas
+		_moyen.append(groupe(v, legere(forme(v), v), ombre, true))
+
+
+func groupe(v: int, m: Mesh, ombre: bool, moyen: bool) -> MultiMeshInstance3D:
+	var n := MultiMeshInstance3D.new()
+	n.name = _noms[v].capitalize().replace(" ", "") + ("Moyen" if moyen else "")
+	n.multimesh = MultiMesh.new()
+	n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	n.multimesh.use_custom_data = true
+	n.multimesh.mesh = m
+	var espece := _noms[v].left(_noms[v].rfind("_"))
+	n.material_override = matiere(espece, v < _plantes, moyen)
+	if not ombre:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	return n
+
+
+## Le même modèle avec moins de triangles : le moteur a déjà calculé ces versions, on en prend une.
+static func legere(m: ArrayMesh, v: int) -> ArrayMesh:
+	var surface := RenderingServer.mesh_get_surface(m.get_rid(), 0)
+	var lods: Array = surface.get("lods", [])
+	var choix := -1
+	for k in lods.size():
+		if lods[k].edge_length < (0.13 if v < _plantes else 0.082) and (k == 0 or v >= _plantes):
+			choix = k
+	if choix < 0:
+		return m
+	var t := m.surface_get_arrays(0)
+	if t.is_empty():
+		return m
+	var octets: PackedByteArray = lods[choix].index_data
+	var points := PackedInt32Array()
+	if surface.vertex_count <= 65535:
+		points.resize(octets.size() / 2)
+		for i in points.size():
+			points[i] = octets.decode_u16(i * 2)
+	else:
+		points = octets.to_int32_array()
+	t[Mesh.ARRAY_INDEX] = points
+	var l := ArrayMesh.new()
+	l.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
+	return l
 
 
 static func forme(v: int) -> ArrayMesh:
 	var plante := v < _plantes
-	var espece := _noms[v].left(_noms[v].rfind("_"))
 	var dossier := "flore" if plante else "falaises"
 	var m: ArrayMesh = load("res://decor/%s/%s.res" % [dossier, _noms[v]])
-	m.surface_set_material(0, matiere(espece, plante))
 	return m
 
 
 static var _matieres := {}
 
-static func matiere(espece: String, plante: bool) -> ShaderMaterial:
-	if _matieres.has(espece):
-		return _matieres[espece]
+static func matiere(espece: String, plante: bool, moyen: bool) -> ShaderMaterial:
+	var cle := espece + ("+" if moyen else "")
+	if _matieres.has(cle):
+		return _matieres[cle]
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://monde/carte/plante.gdshader") if plante else preload("res://monde/scan.gdshader")
 	var dossier := "flore" if plante else "falaises"
 	m.set_shader_parameter("couleur", load("res://decor/%s/%s_couleur.webp" % [dossier, espece]))
 	m.set_shader_parameter("relief", load("res://decor/%s/%s_relief.webp" % [dossier, espece]))
+	m.set_shader_parameter("debut", ENTIERE if moyen else -1.0)
 	if plante:
+		m.set_shader_parameter("fin", Vector2(MOYEN - 5.0, MOYEN) if moyen else Vector2(ENTIERE - 0.01, ENTIERE))
 		for p: Array in PLANTES:
 			if p[0] == espece:
 				m.set_shader_parameter("hauteur_plante", p[2])
 				m.set_shader_parameter("teinte", p[3])
-	_matieres[espece] = m
+	else:
+		m.set_shader_parameter("pose", 0.05)
+		m.set_shader_parameter("fin", Vector2(POSES - 16.0, POSES) if moyen else Vector2(ENTIERE - 0.01, ENTIERE))
+	_matieres[cle] = m
 	return m
 
 
@@ -145,7 +200,7 @@ static func croix() -> ArrayMesh:
 # ---------------------------------------------------------------- autour du joueur
 func suis(yeux: Vector3) -> void:
 	var ici := Vector2i(floori(yeux.x / CARREAU), floori(yeux.z / CARREAU))
-	var n := ceili(PORTEE / CARREAU)
+	var n := ceili(PORTEE / CARREAU) + 1
 	recois()
 	for c: Vector2i in _carreaux.keys():
 		if absi(c.x - ici.x) > n + 1 or absi(c.y - ici.y) > n + 1:
@@ -158,7 +213,12 @@ func suis(yeux: Vector3) -> void:
 			if i * i + j * j <= (n + 0.5) * (n + 0.5) and not _carreaux.has(c) and not _demandes.has(c):
 				_demandes[c] = WorkerThreadPool.add_task(calcule.bind(c))
 	if yeux.distance_to(_place_pres) > 1.8 or _refaire:
-		plante_de_pres(yeux)
+		_place_pres = yeux
+		rassemble(_pres, yeux, ENTIERE + 2.0, ENTIERE + 2.0)
+	if yeux.distance_to(_place_moyen) > 4.0 or _refaire:
+		_place_moyen = yeux
+		rassemble(_moyen, yeux, MOYEN + 4.2, POSES + 4.2)
+	_refaire = false
 	couronne(yeux)
 
 
@@ -186,10 +246,15 @@ func couronne(yeux: Vector3) -> void:
 func finis(yeux: Vector3) -> void:
 	suis(yeux)
 	for c in _demandes:
+		if _demandes[c] < 0:
+			continue
 		WorkerThreadPool.wait_for_task_completion(_demandes[c])
 		_demandes[c] = -1
 	recois()
-	plante_de_pres(yeux)
+	_place_pres = yeux
+	_place_moyen = yeux
+	rassemble(_pres, yeux, ENTIERE + 2.0, ENTIERE + 2.0)
+	rassemble(_moyen, yeux, MOYEN + 4.2, POSES + 4.2)
 
 
 func recois() -> void:
@@ -224,123 +289,111 @@ func recois() -> void:
 			_couronne[Vector2i(c.x, c.z)] = noeud
 			continue
 		_carreaux[c] = {"par": r[2], "noeud": noeud}
-		_refaire = true
+		if _place_moyen != Vector3.INF and (Vector2(c) + Vector2(0.5, 0.5)).distance_to(Vector2(_place_moyen.x, _place_moyen.z) / CARREAU) * CARREAU < POSES + 10.0:
+			_refaire = true                 # il est tout près : il faut le montrer tout de suite
 
 
 ## Rassemble les vraies plantes des carreaux les plus proches : une seule liste par variante.
-func plante_de_pres(yeux: Vector3) -> void:
-	_place_pres = yeux
-	_refaire = false
+func rassemble(groupes: Array[MultiMeshInstance3D], yeux: Vector3, portee: float, portee_debris: float) -> void:
 	var par := {}
-	for c: Vector2i in _carreaux:
-		var centre := (Vector2(c) + Vector2(0.5, 0.5)) * CARREAU
-		if centre.distance_to(Vector2(yeux.x, yeux.z)) > PRES + CARREAU * 0.7:
-			continue
-		var p: Dictionary = _carreaux[c].par
-		for v: int in p:
-			if not par.has(v):
-				par[v] = PackedFloat32Array()
-			par[v].append_array(p[v])
-	for v in _pres.size():
-		var mm := _pres[v].multimesh
+	var ici := Vector2(yeux.x, yeux.z)
+	var n := ceili(maxf(portee, portee_debris) / CARREAU) + 1
+	var milieu := Vector2i(floori(yeux.x / CARREAU), floori(yeux.z / CARREAU))
+	for j in range(-n, n + 1):
+		for i in range(-n, n + 1):
+			var c := milieu + Vector2i(i, j)
+			if not _carreaux.has(c):
+				continue
+			# distance entre le joueur et le bord du carreau
+			var bord := ((ici - (Vector2(c) + Vector2(0.5, 0.5)) * CARREAU).abs() - Vector2.ONE * CARREAU * 0.5).max(Vector2.ZERO).length()
+			if bord > portee_debris:
+				continue
+			var p: Dictionary = _carreaux[c].par
+			for v: int in p:
+				if bord > portee and v < _plantes:
+					continue
+				if not par.has(v):
+					par[v] = PackedFloat32Array()
+				par[v].append_array(p[v])
+	var boite := AABB(yeux - Vector3(portee_debris + 8, 60, portee_debris + 8), Vector3(portee_debris * 2 + 16, 120, portee_debris * 2 + 16))
+	for v in groupes.size():
+		var mm := groupes[v].multimesh
+		groupes[v].visible = par.has(v)
 		if not par.has(v):
-			_pres[v].visible = false
 			continue
-		_pres[v].visible = true
 		mm.instance_count = par[v].size() / 16
 		mm.buffer = par[v]
-		_pres[v].custom_aabb = AABB(Vector3(yeux.x - 30, yeux.y - 40, yeux.z - 30), Vector3(60, 80, 60))
+		groupes[v].custom_aabb = boite
 
 
 # ---------------------------------------------------------------- ce qui pousse dans un carreau (en arrière-plan)
 func calcule(c: Vector2i) -> void:
-	var h := RandomNumberGenerator.new()
-	h.seed = hash(c)
 	var photos := PackedFloat32Array()
 	var par := {}
-	var bas := 1e6
-	var haut := -1e6
+	var bornes := Vector2(1e6, -1e6)
+	bornes = pousse(c, photos, par, false, bornes)
+	_verrou.lock()
+	_recus.append([c, photos, par, bornes.x, bornes.y])
+	_verrou.unlock()
+
+
+## La couronne lointaine : les mêmes plantes, au même endroit, mais seulement une grande sur deux.
+func calcule_loin(c: Vector2i) -> void:
+	var photos := PackedFloat32Array()
+	var bornes := Vector2(1e6, -1e6)
+	for j in 3:
+		for i in 3:
+			bornes = pousse(c * 3 + Vector2i(i, j), photos, {}, true, bornes)
+	_verrou.lock()
+	_recus.append([Vector3i(c.x, 1, c.y), photos, {}, bornes.x, bornes.y])
+	_verrou.unlock()
+
+
+func pousse(c: Vector2i, photos: PackedFloat32Array, par: Dictionary, loin: bool, bornes: Vector2) -> Vector2:
+	# rien à faire en mer ou au fond de l'eau
+	if Carte.hauteur((c.x + 0.5) * CARREAU, (c.y + 0.5) * CARREAU) < -4.0:
+		return bornes
+	var h := RandomNumberGenerator.new()
+	h.seed = hash(c)
 	var n := int(CARREAU / PAS)
 	for j in n:
 		for i in n:
 			var x := c.x * CARREAU + (i + h.randf()) * CARREAU / n
 			var z := c.y * CARREAU + (j + h.randf()) * CARREAU / n
 			var de := h.randf()
-			var choix := h.randf()
 			var taille := h.randf()
 			var angle := h.randf() * TAU
-			var quoi := espece_ici(x, z, de, choix)
+			var quoi := espece_ici(x, z, de)
 			if quoi == "":
 				continue
+			var fiche: Array = _especes[quoi]
+			var v: int = fiche[0] + int(h.randf() * 0.999 * fiche[1])
+			var a := h.randf()
+			var reste := 1.0 if fiche[3] and a < 0.5 else 0.0      # celle-ci se voit encore de très loin
+			if loin and reste == 0.0:
+				continue
 			var y := Carte.hauteur(x, z)
-			bas = minf(bas, y)
-			haut = maxf(haut, y)
-			var v: int = _debut[quoi]
-			var nombre := 0
-			var entre := Vector2.ONE
-			for p: Array in PLANTES:
-				if p[0] == quoi:
-					nombre = p[1]
-					entre = p[4]
-			for p: Array in DEBRIS:
-				if p[0] == quoi:
-					nombre = p[1]
-					entre = p[2]
-			v += int(h.randf() * 0.999 * nombre)
-			var t := lerpf(entre.x, entre.y, taille * taille)
+			bornes = Vector2(minf(bornes.x, y), maxf(bornes.y, y))
+			var t := lerpf(fiche[2].x, fiche[2].y, taille * taille)
 			var cs := cos(angle) * t
 			var sn := sin(angle) * t
 			# les petites plantes et les cailloux épousent la pente, les grandes poussent droit
 			var pente := Carte.normale(x, z)
 			var px := -pente.x / pente.y * 0.7
 			var pz := -pente.z / pente.y * 0.7
-			var ligne := PackedFloat32Array([cs, 0, sn, x, cs * px - sn * pz, t, sn * px + cs * pz, y - 0.015, -sn, 0, cs, z, v, h.randf(), 0, 0])
+			var ligne := PackedFloat32Array([cs, 0, sn, x, cs * px - sn * pz, t, sn * px + cs * pz, y - (0.015 if v < _plantes else 0.026 * t), -sn, 0, cs, z, v, a, reste, 0])
 			if v < _plantes:
 				photos.append_array(ligne)
+			if loin:
+				continue
 			if not par.has(v):
 				par[v] = PackedFloat32Array()
 			par[v].append_array(ligne)
-	_verrou.lock()
-	_recus.append([c, photos, par, bas, haut])
-	_verrou.unlock()
+	return bornes
 
 
-## La couronne lointaine : un essai tous les 1,9 m, et on ne garde que ce qui se voit de loin.
-const GRANDES := {"herbe_haute": 1.35, "herbe_seche": 1.35, "buisson_gris": 1.25, "fougere": 1.30, "grande_feuille": 1.25, "ortie": 1.25, "marguerite": 1.7, "jonquille": 1.5, "pervenche": 1.5}
-
-func calcule_loin(c: Vector2i) -> void:
-	var h := RandomNumberGenerator.new()
-	h.seed = hash(c) + 77
-	var photos := PackedFloat32Array()
-	var bas := 1e6
-	var haut := -1e6
-	var n := 13
-	for j in n:
-		for i in n:
-			var x := c.x * LOIN + (i + h.randf()) * LOIN / n
-			var z := c.y * LOIN + (j + h.randf()) * LOIN / n
-			var quoi := espece_ici(x, z, h.randf(), h.randf())
-			var angle := h.randf() * TAU
-			var plus: float = GRANDES.get(quoi, 0.0)
-			if plus == 0.0:
-				continue
-			var y := Carte.hauteur(x, z)
-			bas = minf(bas, y)
-			haut = maxf(haut, y)
-			var v: int = _debut[quoi] + int(h.randf() * 2.99)
-			for p: Array in PLANTES:
-				if p[0] == quoi:
-					plus *= p[4].y
-			var cs := cos(angle) * plus
-			var sn := sin(angle) * plus
-			photos.append_array(PackedFloat32Array([cs, 0, sn, x, 0, plus, 0, y - 0.03, -sn, 0, cs, z, v, h.randf(), 0, 0]))
-	_verrou.lock()
-	_recus.append([Vector3i(c.x, 1, c.y), photos, {}, bas, haut])
-	_verrou.unlock()
-
-
-## Quelle plante pousse exactement ici ? de et choix : deux nombres au hasard entre 0 et 1.
-static func espece_ici(x: float, z: float, de: float, choix: float) -> String:
+## Quelle plante pousse exactement ici ? de : un nombre au hasard entre 0 et 1.
+static func espece_ici(x: float, z: float, de: float) -> String:
 	var a := int(x + Carte.MOITIE) >> 1
 	var b := int(z + Carte.MOITIE) >> 1
 	if a < 0 or b < 0 or a >= Carte.MOITIE or b >= Carte.MOITIE:
@@ -372,37 +425,56 @@ static func espece_ici(x: float, z: float, de: float, choix: float) -> String:
 	rouge *= 1.0 - sentier
 	pre *= 1.0 - sentier
 	var bord := smoothstep(0.02, 0.5, rive) * (1.0 - smoothstep(0.65, 0.95, rive))
-	var w := {
-		"fougere": foret * smoothstep(0.42, 0.66, t1) * 0.40 + rouge * smoothstep(0.40, 0.62, t1) * 0.46 + dore * 0.06 * t2 + pre * smoothstep(0.56, 0.74, t1) * 0.10,
-		"ortie": foret * smoothstep(0.60, 0.78, t2) * 0.10,
-		"oseille": rouge * smoothstep(0.42, 0.62, t2) * 0.34 + foret * 0.05 + pre * 0.022,
-		"pervenche": foret * smoothstep(0.55, 0.72, 1.0 - t1) * 0.24 + rouge * 0.05,
-		"pissenlit": pre * smoothstep(0.55, 0.75, t2) * 0.060,
-		"ficaire": (foret * 0.12 + rouge * 0.12) * smoothstep(0.42, 0.65, 1.0 - t2),
-		"arbuste": pre * smoothstep(0.58, 0.78, t1) * 0.022,
-		"buisson_gris": (pre * 0.010 + rocaille * 0.030) * smoothstep(0.50, 0.70, t3),
-		"herbe_haute": herbe * 0.07,
-		"herbe_seche": rocaille * smoothstep(0.52, 0.72, t1) * 0.07 + herbe * 0.03 + neige * 0.03 + pre * smoothstep(0.55, 0.72, 1.0 - t2) * 0.050,
-		"marguerite": pre * smoothstep(0.74, 0.86, 1.0 - t1) * 0.06,
-		"grande_feuille": foret * smoothstep(0.50, 0.70, t3) * 0.20 + bord * 0.05,
-		"calathea": foret * smoothstep(0.50, 0.72, 1.0 - t3) * 0.16,
-		"branches": 0.010 + foret * 0.028 + rouge * 0.034 + dore * 0.02 + ombre * 0.012 + sable * 0.024,
-		"ecorces": rouge * 0.030 + foret * 0.014 + ombre * 0.010,
-		"cailloux": 0.030 + sentier * 0.05 + rocaille * 0.050 + roche * 0.09 + smoothstep(0.3, 0.8, rive) * 0.10 + sable * 0.045,
-	}
-	var froid := 1.0 - neige * 0.93
-	var somme := 0.0
-	for e: String in w:
-		if e != "cailloux" and e != "branches":
-			w[e] *= froid * (1.0 - sable * 0.97) * (1.0 - roche * 0.85)
-		somme += w[e]
-	if de > somme:
-		return ""
-	var reste := choix * somme
-	for e: String in w:
-		reste -= w[e]
-		if reste <= 0.0:
-			return e
+	var froid := (1.0 - neige * 0.93) * (1.0 - sable * 0.97) * (1.0 - roche * 0.85)
+	# on retire une à une les chances de chaque plante ; celle qui fait passer sous zéro pousse ici
+	de -= 0.020 + sentier * 0.05 + rocaille * 0.050 + roche * 0.09 + smoothstep(0.3, 0.8, rive) * 0.10 + sable * 0.045
+	if de <= 0.0:
+		return "cailloux"
+	de -= 0.0025 + foret * 0.030 + rouge * 0.034 + dore * 0.02 + ombre * 0.012 + sable * 0.024
+	if de <= 0.0:
+		return "branches"
+	de -= froid * (rouge * 0.030 + foret * 0.014 + ombre * 0.010)
+	if de <= 0.0:
+		return "ecorces"
+	de -= froid * (foret * smoothstep(0.42, 0.66, t1) * 0.40 + rouge * smoothstep(0.40, 0.62, t1) * 0.46 + dore * 0.06 * t2 + pre * smoothstep(0.56, 0.74, t1) * 0.10)
+	if de <= 0.0:
+		return "fougere"
+	de -= froid * (foret * smoothstep(0.50, 0.70, t3) * 0.20 + bord * 0.05)
+	if de <= 0.0:
+		return "grande_feuille"
+	de -= froid * (foret * smoothstep(0.50, 0.72, 1.0 - t3) * 0.16)
+	if de <= 0.0:
+		return "calathea"
+	de -= froid * (foret * smoothstep(0.55, 0.72, 1.0 - t1) * 0.24 + rouge * 0.05)
+	if de <= 0.0:
+		return "pervenche"
+	de -= froid * (rouge * smoothstep(0.42, 0.62, t2) * 0.34 + foret * 0.05 + pre * 0.022)
+	if de <= 0.0:
+		return "oseille"
+	de -= froid * (foret * smoothstep(0.60, 0.78, t2) * 0.10)
+	if de <= 0.0:
+		return "ortie"
+	de -= froid * ((foret * 0.12 + rouge * 0.12) * smoothstep(0.42, 0.65, 1.0 - t2))
+	if de <= 0.0:
+		return "ficaire"
+	de -= froid * (herbe * 0.07)
+	if de <= 0.0:
+		return "herbe_haute"
+	de -= froid * (rocaille * smoothstep(0.52, 0.72, t1) * 0.07 + herbe * 0.03 + neige * 0.03 + pre * smoothstep(0.55, 0.72, 1.0 - t2) * 0.050)
+	if de <= 0.0:
+		return "herbe_seche"
+	de -= froid * (pre * smoothstep(0.55, 0.75, t2) * 0.060)
+	if de <= 0.0:
+		return "pissenlit"
+	de -= froid * (pre * smoothstep(0.74, 0.86, 1.0 - t1) * 0.06)
+	if de <= 0.0:
+		return "marguerite"
+	de -= froid * (pre * smoothstep(0.58, 0.78, t1) * 0.022)
+	if de <= 0.0:
+		return "arbuste"
+	de -= froid * ((pre * 0.010 + rocaille * 0.030) * smoothstep(0.50, 0.70, t3))
+	if de <= 0.0:
+		return "buisson_gris"
 	return ""
 
 

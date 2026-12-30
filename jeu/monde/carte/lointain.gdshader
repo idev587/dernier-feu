@@ -6,7 +6,8 @@ render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage, skip_vertex_tra
 
 global uniform vec3 oeil;
 
-uniform sampler2DArray photos : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2DArray photos_a : source_color, filter_linear_mipmap, repeat_disable;      // les 14 premières espèces
+uniform sampler2DArray photos_b : source_color, filter_linear_mipmap, repeat_disable;      // les suivantes
 uniform sampler2DArray pentes : filter_linear_mipmap, repeat_disable;
 uniform vec4 formats[28];                    // centre et rayon de chaque espèce
 uniform vec2 debut = vec2(48.0, 55.0);       // il apparaît petit à petit entre ces distances
@@ -93,6 +94,8 @@ void vertex() {
 	NORMAL = (VIEW_MATRIX * vec4(vers, 0.0)).xyz;
 }
 
+vec4 photo(vec3 p) { return p.z < 13.5 ? texture(photos_a, p, -0.6) : texture(photos_b, vec3(p.xy, p.z - 14.0), -0.6); }
+
 vec3 place(vec2 uv, vec2 c) { return vec3((clamp(uv, 0.004, 0.996) + c) / COTE, infos.x); }
 
 void fragment() {
@@ -103,17 +106,17 @@ void fragment() {
 	vec3 a = place(uv1, case1);
 	vec3 b = place(uv2, case2);
 	vec3 c = place(uv3, case3);
-	vec4 f1 = texture(photos, a, -0.7);
-	vec4 f2 = texture(photos, b, -0.7);
-	vec4 f3 = texture(photos, c, -0.7);
+	vec4 f1 = photo(a);
+	vec4 f2 = photo(b);
+	vec4 f3 = photo(c);
 	vec3 w = vec3(f1.a, f2.a, f3.a) * poids;
 	float plein = w.x + w.y + w.z;
-	float lod = textureQueryLod(photos, a.xy).x;
+	float lod = textureQueryLod(photos_a, a.xy).x;
 	float alpha = plein * (1.0 + clamp(lod - 1.0, 0.0, 6.0) * 0.10);
 	ALPHA = clamp(alpha, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.30;
-	ALPHA_TEXTURE_COORDINATE = uv1 * 128.0;
+	ALPHA_TEXTURE_COORDINATE = uv1 * 256.0;
 	w /= max(plein, 0.001);
 
 	vec3 couleur = f1.rgb * w.x + f2.rgb * w.y + f3.rgb * w.z;

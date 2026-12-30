@@ -2,8 +2,8 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://b1mrsu8o1ki70"
-path.bptc="res://.godot/imported/loin_pentes.webp-668327739d238fd26f55cb35c2a9bb1d.bptc.ctexarray"
+uid="uid://g5bfs4x5wbr5"
+path.bptc="res://.godot/imported/couleur.webp-4f656e270a7b4532d94621727cc6bacb.bptc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://decor/prehisto/loin_pentes.webp"
-dest_files=["res://.godot/imported/loin_pentes.webp-668327739d238fd26f55cb35c2a9bb1d.bptc.ctexarray"]
+source_file="res://decor/loin_b/couleur.webp"
+dest_files=["res://.godot/imported/couleur.webp-4f656e270a7b4532d94621727cc6bacb.bptc.ctexarray"]
 
 [params]
 
@@ -26,4 +26,4 @@ compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 slices/horizontal=7
-slices/vertical=4
+slices/vertical=2

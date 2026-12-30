@@ -4,7 +4,7 @@ extends SceneTree
 ## Passes : 0 couleur, 1 vers où pointe la surface, 2 creux.
 
 const COTE := 8                         # 8 × 8 angles, répartis sur la moitié haute de la sphère
-const PIXELS := 192
+const PIXELS := 256
 const FIN := 4                          # on dessine 4 fois trop grand, puis on réduit : bords propres
 
 var vue: SubViewport
@@ -93,7 +93,7 @@ func travaille() -> void:
 func remplis(modele: Node3D, nom: String) -> void:
 	if nom in Lointains.PETITS:
 		var n := MeshInstance3D.new()
-		n.mesh = load("res://decor/%s/%s_1.res" % ["nature" if nom == "buisson" else "prehisto", nom])
+		n.mesh = load("res://decor/%s/%s_1.res" % ["nature" if nom in ["buisson", "roseaux", "hibiscus"] else "prehisto", nom])
 		modele.add_child(n)
 		habille(n)
 		return

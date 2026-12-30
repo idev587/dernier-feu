@@ -12,6 +12,7 @@ var eau: Eau
 var herbe: Herbe
 var vegetation: Vegetation
 var flocons: Flocons
+var ambiance: Ambiance
 var volcan: Volcan
 
 @onready var personnage: Personnage = $Personnage
@@ -37,6 +38,8 @@ func _ready() -> void:
 	flocons = Flocons.new()
 	flocons.name = "Flocons"
 	add_child(flocons)
+	ambiance = Ambiance.new()
+	add_child(ambiance)
 	volcan = Volcan.new()
 	add_child(volcan)
 	personnage.global_position = Carte.arrivee + Vector3.UP * 0.1
@@ -76,6 +79,7 @@ func _process(delta: float) -> void:
 	herbe.suis(yeux)
 	vegetation.suis(yeux)
 	flocons.suis(yeux, delta)
+	ambiance.suis(yeux, delta)
 	volcan.surveille(personnage)
 	air_du_biome(yeux, delta)
 
@@ -95,8 +99,8 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 	var dedans := smoothstep(0.35, 0.88, ombre)
 	var touffu := Carte.sous_bois(yeux.x, yeux.z)           # en pleine jungle, encore plus
 	k = 1.0 if delta <= 0.0 else 1.0 - exp(-0.9 * delta)
-	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * lerpf(1.0, lerpf(1.40, 1.52, touffu), dedans), k)
-	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * lerpf(1.0, lerpf(2.2, 3.3, touffu), dedans), k)
+	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * lerpf(1.0, lerpf(1.60, 1.70, touffu), dedans), k)
+	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * lerpf(1.0, lerpf(2.7, 3.7, touffu), dedans), k)
 
 
 func fait_le_soleil() -> void:
@@ -179,9 +183,6 @@ func fait_le_ciel() -> void:
 	reglages.ssao_enabled = true
 	reglages.ssao_radius = 0.9
 	reglages.ssao_intensity = 3.2
-	reglages.ssil_enabled = true
-	reglages.ssil_radius = 1.2
-	reglages.ssil_intensity = 0.6
 
 	reglages.glow_enabled = true
 	reglages.glow_intensity = 0.62
@@ -210,4 +211,6 @@ func fait_le_ciel() -> void:
 	var environnement := WorldEnvironment.new()
 	environnement.name = "Ciel"
 	environnement.environment = reglages
+	environnement.compositor = Compositor.new()
+	environnement.compositor.compositor_effects = [Nettoie.new()]
 	add_child(environnement)

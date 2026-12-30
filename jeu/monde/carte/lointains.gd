@@ -4,8 +4,8 @@ extends Node3D
 
 const ESPECES := ["geant", "sequoia", "jungle_1", "jungle_2", "elance", "arborescente_1", "arborescente_2", "cycas_1", "cycas_2",
 	"cocotier_1", "cocotier_2", "paletuvier_1", "paletuvier_2", "chene", "hetre", "vieux", "erable", "dore", "bouleau", "saule", "aride",
-	"buisson", "cycas_bas", "fougere_geante", "bananier", "paletuvier_bas"]
-const PETITS := ["buisson", "cycas_bas", "fougere_geante", "bananier", "paletuvier_bas"]
+	"buisson", "cycas_bas", "fougere_geante", "bananier", "paletuvier_bas", "roseaux", "hibiscus"]
+const PETITS := ["buisson", "cycas_bas", "fougere_geante", "bananier", "paletuvier_bas", "roseaux", "hibiscus"]
 const PARCELLE := 128.0
 
 var _vegetation: Vegetation
@@ -23,7 +23,7 @@ func _ready() -> void:
 		liste.append(Vector4(formats[e][0], formats[e][1], formats[e][2], formats[e][3]))
 
 	var grands := matiere(liste, Vector2(46, 54), Vector2(100000, 100001))
-	var petits := matiere(liste, Vector2(48, 58), Vector2(330, 420))
+	var petits := matiere(liste, Vector2(48, 58), Vector2(640, 800))
 
 	var arbres := {}                        # parcelle → liste de [espèce, transformation, plant]
 	for p in _vegetation.plants:
@@ -33,14 +33,15 @@ func _ready() -> void:
 	var buissons := {}
 	for e: String in PETITS:
 		ajoute(buissons, e)
-	pose(buissons, petits, 420.0 + PARCELLE)
+	pose(buissons, petits, 800.0 + PARCELLE)
 
 
 func matiere(formats: Array[Vector4], debut: Vector2, fin: Vector2) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://monde/carte/lointain.gdshader")
-	m.set_shader_parameter("photos", load("res://decor/prehisto/loin_couleur.webp"))
-	m.set_shader_parameter("pentes", load("res://decor/prehisto/loin_pentes.webp"))
+	m.set_shader_parameter("photos_a", load("res://decor/loin_a/couleur.webp"))
+	m.set_shader_parameter("photos_b", load("res://decor/loin_b/couleur.webp"))
+	m.set_shader_parameter("pentes", load("res://decor/loin_a/pentes.webp"))
 	m.set_shader_parameter("formats", formats)
 	m.set_shader_parameter("debut", debut)
 	var plus_loin: Array[float] = []

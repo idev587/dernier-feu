@@ -314,7 +314,8 @@ def creuse_l_eau(H, cote):
     # l'entrée et la sortie de la rivière restent ouvertes
     lit_d = np.full((N, N), 1e3, np.float32); lit_d[J, I] = d - b; ouvre = (lit_d < 1.) & (dl > 1); H2[ouvre] = np.minimum(H2[ouvre], H[ouvre])
     niveau = np.full((N, N), -100., np.float32); m = d < b + 5; niveau[J[m], I[m]] = nv[m]; niveau[dl < 1.10] = NIVEAU_LAC; niveau[(cote < 45) & (H2 < 2)] = np.maximum(niveau[(cote < 45) & (H2 < 2)], 0.)
-    riv = [[[round(float(p[0]), 2), round(float(p[1]), 2), round(float(n), 3), round(float(l), 2)] for p, n, l in zip(a, b_, c)] for a, b_, c in ((haut[:kc], niv[:kc], larg[:kc]), (haut[kc:], niv[kc:len(haut)], larg[kc:len(haut)]), (bas, niv[len(haut):], larg[len(haut):]))]
+    mer = int(np.argmax(map_coordinates(cote, [bas[:, 1] + N // 2, bas[:, 0] + N // 2], order=1) < 7)) or len(bas)      # la rivière s'arrête où la mer commence
+    riv = [[[round(float(p[0]), 2), round(float(p[1]), 2), round(float(n), 3), round(float(l), 2)] for p, n, l in zip(a, b_, c)] for a, b_, c in ((haut[:kc], niv[:kc], larg[:kc]), (haut[kc:], niv[kc:len(haut)], larg[kc:len(haut)]), (bas[:mer], niv[len(haut):][:mer], larg[len(haut):][:mer]))]
     return H2.astype(np.float32), niveau, lit_d, dl.astype(np.float32), riv
 
 
@@ -462,7 +463,7 @@ if __name__ == '__main__' and '--plan' not in sys.argv:                       # 
 # ---------------------------------------------------------------- ce qui pousse où
 ARBRES = 'geant sequoia jungle_1 jungle_2 elance arborescente_1 arborescente_2 cycas_1 cycas_2 cocotier_1 cocotier_2 chene hetre vieux erable dore bouleau saule aride paletuvier_1 paletuvier_2'.split()
 ROCHERS = 'moussu bloc dalles dressee galets fleuri arche piton'.split()
-DIVERS = 'cycas_bas fougere_geante bananier buisson roseaux paletuvier_bas'.split()
+DIVERS = 'cycas_bas fougere_geante bananier buisson roseaux paletuvier_bas hibiscus'.split()
 GEANTS = 'arche_geante_0 arche_geante_1 arche_geante_2 surplomb_0 surplomb_1 surplomb_2 croupe_0 croupe_1 croupe_2 aiguille_0 aiguille_1'.split()
 RONDS = 'rond_a_0 rond_b_0 rond_c_0 rond_c_1 rond_d_0'.split()
 SCANS = [f'mousse_a_{k}' for k in range(6)] + [f'mousse_b_{k}' for k in range(7)] + 'paroi_a_0 paroi_b_0 paroi_c_0 falaise_ocre_0 bloc_ocre_0 bloc_ocre_b_0 tronc_mort_0 branche_0 souche_a_0 souche_b_0 amas_0'.split() + RONDS + GEANTS
@@ -597,6 +598,8 @@ def plante(D, C):
     basses('fougere_geante', chaud * (jungle * .60 * doux(-.05, .30, f4) + B['sequoia'] * .32 * doux(.0, .32, f4) + libre * bois * .22 * doux(.05, .3, f4)), 1.8, 900_000, 23, (.65, 1.40))
     basses('bananier', chaud * (jungle * .16 * doux(.12, .38, -f3) + berge * .16 * doux(.15, .4, -f3) + plage * .16 * doux(.12, .35, -f3)), 2.4, 500_000, 29, (.70, 1.45))
     basses('buisson', (jungle * .16 + B['sequoia'] * .20 + .08 * libre * bois + .10 * B['dore'] + .16 * doux(.1, .5, mont) * (H < 130)) * (1 - .75 * froid) * doux(.0, .4, somme(42, 353, 3)) * au_sec, 2.8, 500_000, 31, (.75, 1.6))
+    # des buissons à fleurs, par petits groupes, là où la lumière entre : lisières, berges, clairières
+    basses('hibiscus', chaud * (.22 * jungle + .20 * berge + .16 * plage + .10 * libre * doux(-.05, .10, bosq) * (1 - doux(.12, .3, bosq))) * doux(.20, .42, somme(38, 357, 3)), 3.2, 260_000, 39, (.60, 1.15))
     a, b = seme(doux(.2, .5, marais) * (fond > -.12) * (fond < .55) * doux(.0, .22, somme(30, 373, 3)) * .9 * hors_chemin, 1.5, 1_500_000, 35); S['paletuvier_bas'] = np.c_[a, R(a, b) - .06, b, g.random(len(a)) * 360, g.uniform(.7, 1.6, len(a))]; dis('petits palétuviers', len(a))
     c = ((C['eau'] > -.10) & (C['eau'] < .42) & (H > .5)) * doux(.10, .40, somme(24, 371, 2)) * (1 - froid); a, b = seme(c, .85, 2_000_000, 33); S['roseaux'] = np.c_[a, R(a, b) - .04, b, g.random(len(a)) * 360, g.uniform(.7, 1.15, len(a))]
 
@@ -647,11 +650,33 @@ def plante(D, C):
         t = g.uniform(1.2, 2.6)
         for k in range(4): rond(a + g.normal(0, 2.6) * t * (k > 0), b + g.normal(0, 2.6) * t * (k > 0), t * (1 if k == 0 else g.uniform(.3, .7)), .05)
     c = (jungle * .50 + B['sequoia'] * .50 + B['dore'] * .3 + .10 * libre * bois + .18 * doux(.2, .5, mont) + .10 * B['neige'] + .22 * berge + .40 * rivage + .55 * marais) * (seche | (marais > .5) & (fond < .5)) * (1 - doux(.25, .4, p)) * (bord > 2) * doux(9, 14, d); a_, b_ = seme(c, 14., 30_000, 55); dis('bois mort', len(a_))
-    for a, b in zip(a_, b_): q = g.random(); sur_sable = G(C['sable'], a, b) > .5; nom, e_ = ('branche_0', .06) if sur_sable else ('tronc_mort_0', .22) if q < .36 else ('branche_0', .06) if q < .62 else ('souche_a_0', .10) if q < .81 else ('souche_b_0', .10); pose(nom, a, b, e_, g.random() * 360, float(g.uniform(.8, 1.7)))
+    for a, b in zip(a_, b_): q = g.random(); sur_sable = G(C['sable'], a, b) > .5; nom, e_ = ('branche_0', .06) if sur_sable else ('tronc_mort_0', .22) if q < .36 else ('branche_0', .06) if q < .62 else ('souche_a_0', .10) if q < .81 else ('souche_b_0', .10); pose(nom, a, b, e_, vers(a, b) + 180 * g.integers(2) + g.normal(0, 7), float(g.uniform(.8, 1.7)))      # couché en travers de la pente
     # autour de la cascade : de gros rochers mouillés
     ca = json.load(open(BROUILLON + 'eau.json'))['cascade']; cx, cz = ca['place']; sx, sz = ca['sens']
     for k in range(30): w = g.uniform(4.5, 15) * (1 if k % 2 else -1); av = g.uniform(1.5, 17); rond(cx + sx * av - sz * w, cz + sz * av + sx * w, float(g.uniform(.25, .95)), .15)
-    return {k: np.asarray(v, np.float32).reshape(-1, 5) for k, v in S.items()}
+    S = {k: np.asarray(v, np.float32).reshape(-1, 5) for k, v in S.items()}; return assieds(S, H, C['chemin'])
+
+
+def assieds(S, H, chemin):
+    """Dernière vérification : aucun rocher ne flotte au-dessus d'une pente, ne bouche un sentier, ni n'avale un arbre."""
+    boites = json.load(open('/home/claude/depot/atelier/outils/boites.json')); lire = lambda a, b: map_coordinates(H, [np.clip(b, -N / 2 + 2, N / 2 - 3) + N // 2, np.clip(a, -N / 2 + 2, N / 2 - 3) + N // 2], order=1); plein = np.zeros((N, N), bool); q = np.array([-.36, 0, .36]); u, v = [w.ravel() for w in np.meshgrid(q, q)]; enleves = baisses = bouche = 0
+    contre_un_mur = ('paroi', 'falaise', 'arche_geante', 'surplomb', 'aiguille', 'croupe')
+    for nom, (x0, y0, z0, lx, ly, lz) in boites.items():
+        o = S.get(nom)
+        if o is None or not len(o): continue
+        w = np.radians(o[:, 3])[:, None]; t = o[:, 4][:, None]; px, pz = (x0 + lx / 2 + u * lx) * t, (z0 + lz / 2 + v * lz) * t; bas = lire(o[:, :1] + px * np.cos(w) + pz * np.sin(w), o[:, 2:3] - px * np.sin(w) + pz * np.cos(w)); garde = np.ones(len(o), bool); haut = ly * o[:, 4]
+        if not nom.startswith(contre_un_mur):
+            centre = lire(o[:, 0], o[:, 2]); veut = np.minimum(o[:, 1], bas.min(1) - .03 * haut); borne = np.maximum(veut, centre - .60 * haut); garde = borne - veut < .10 * haut + .05; baisses += int((borne < o[:, 1] - .05).sum()); o[:, 1] = borne
+            rayon = np.minimum(lx, lz) * o[:, 4] * .5; i, j = (o[:, 0] + N // 2).astype(int), (o[:, 2] + N // 2).astype(int); gros = haut > .35; d_ = distance_transform_edt(chemin < .35); coince = gros & (d_[np.clip(j, 0, N - 1), np.clip(i, 0, N - 1)] < rayon * .9 + .4); bouche += int((coince & garde).sum()); garde &= ~coince
+        enleves += int((~garde).sum()); o = S[nom] = o[garde]
+        if nom.startswith(('arche', 'aiguille')): continue
+        for a, y, b, _, t_ in o[(ly * o[:, 4] > .9)]: rr = min(lx, lz) * t_ * .42; k = int(rr) + 1; i, j = int(a) + N // 2, int(b) + N // 2; z = (slice(max(j - k, 0), j + k + 1), slice(max(i - k, 0), i + k + 1)); plein[z] |= np.hypot(X[z] - a, Z[z] - b) < rr
+    n = m = 0
+    for e in ARBRES + DIVERS:
+        o = S[e]; dedans = plein[(o[:, 2] + N // 2).astype(int), (o[:, 0] + N // 2).astype(int)]; S[e] = o[~dedans]
+        if e in ARBRES: n += int(dedans.sum())
+        else: m += int(dedans.sum())
+    dis('rochers baissés', baisses, 'enlevés', enleves, '(dont sur un sentier', bouche, ') ; arbres dans un rocher', n, 'buissons', m); return S
 
 
 def ecrit(D):

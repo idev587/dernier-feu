@@ -23,6 +23,7 @@ func _ready() -> void:
 	if c.load("user://fluidite.cfg") == OK and c.get_value("jeu", "version", "") == version():
 		niveau = c.get_value("jeu", "niveau", 0)
 	applique()
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	# les premières secondes ne comptent pas : tout s'installe
 	await get_tree().create_timer(5.0).timeout
 	_debut = Time.get_ticks_usec()
@@ -58,16 +59,13 @@ func _process(_delta: float) -> void:
 func applique() -> void:
 	var ecran := get_viewport()
 	ecran.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if niveau == 0 else Viewport.SCALING_3D_MODE_FSR
-	ecran.scaling_3d_scale = [1.0, 0.85, 0.75, 0.67][niveau]
+	ecran.scaling_3d_scale = [1.0, 0.90, 0.80, 0.70][niveau]
 	if niveau >= 1:
-		var ciel := get_parent().get_node_or_null("Ciel") as WorldEnvironment
-		if ciel:
-			ciel.environment.ssil_enabled = false
+		ecran.msaa_3d = Viewport.MSAA_2X
 	if niveau >= 2:
 		var air := get_parent().get_node_or_null("Ciel") as WorldEnvironment
 		if air:
 			air.environment.volumetric_fog_enabled = false        # plus de rayons de soleil dans la forêt
-		ecran.msaa_3d = Viewport.MSAA_2X
 		var soleil := get_parent().get_node_or_null("Soleil") as DirectionalLight3D
 		if soleil:
 			soleil.directional_shadow_max_distance = 65.0
@@ -89,5 +87,9 @@ func note(par_seconde: float) -> void:
 	f.seek_end()
 	if nouveau:
 		f.store_line("version %s, %s, écran %s" % [version(), RenderingServer.get_video_adapter_name(), get_window().size])
-	f.store_line("%s  %d images par seconde, niveau %d" % [Time.get_time_string_from_system(), par_seconde, niveau])
+	var ecran := get_viewport().get_viewport_rid()
+	var ici := get_viewport().get_camera_3d().global_position
+	f.store_line("%s  %d images par seconde, niveau %d, carte graphique %.1f ms, processeur %.1f ms, %d dessins, %.1f M triangles, place %d %d" % [Time.get_time_string_from_system(), par_seconde, niveau,
+		RenderingServer.viewport_get_measured_render_time_gpu(ecran), RenderingServer.viewport_get_measured_render_time_cpu(ecran) + RenderingServer.get_frame_setup_time_cpu(),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, ici.x, ici.z])
 	f.close()
