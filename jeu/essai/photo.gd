@@ -18,6 +18,7 @@ func joue() -> void:
 	root.msaa_3d = Viewport.MSAA_DISABLED
 	root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	if OS.get_environment('ECHELLE') != '': root.scaling_3d_scale = float(OS.get_environment('ECHELLE'))    # moins de mémoire
 	monde.get_node('Ciel').environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	# ma machine d'essai n'a pas de carte graphique : on remplace les images compressées par les originales, plus rapides à lire
 	images_de(monde.terrain.grille.material_override)
