@@ -7,8 +7,8 @@
    leur contenu a changé : Ilyass ne les retélécharge pas pour rien."""
 import glob, hashlib, json, os, re, subprocess, sys
 S, JEU = '/home/claude/sortie/', '/home/claude/jeu/'
-GROS = {'arbres.pck': 'Arbres', 'rochers.pck': 'Rochers', 'nature.pck': 'Nature', 'flore.pck': 'Flore', 'falaises.pck': 'Falaises', 'prehisto.pck': 'Prehisto', 'rocs.pck': 'Rocs', 'sols.pck': 'Sols', 'carte.pck': 'Carte'}
-DOSSIERS = {'arbres.pck': 'decor/arbres', 'rochers.pck': 'decor/rochers', 'nature.pck': 'decor/nature', 'flore.pck': 'decor/flore', 'falaises.pck': 'decor/falaises', 'prehisto.pck': 'decor/prehisto', 'rocs.pck': 'decor/rocs', 'sols.pck': 'sols', 'carte.pck': 'carte'}
+GROS = {'arbres.pck': 'Arbres', 'rochers.pck': 'Rochers', 'nature.pck': 'Nature', 'flore.pck': 'Flore', 'falaises.pck': 'Falaises', 'prehisto.pck': 'Prehisto', 'rocs.pck': 'Rocs', 'geants.pck': 'Geants', 'sols.pck': 'Sols', 'carte.pck': 'Carte'}
+DOSSIERS = {'arbres.pck': 'decor/arbres', 'rochers.pck': 'decor/rochers', 'nature.pck': 'decor/nature', 'flore.pck': 'decor/flore', 'falaises.pck': 'decor/falaises', 'prehisto.pck': 'decor/prehisto', 'rocs.pck': 'decor/rocs', 'geants.pck': 'decor/geants', 'sols.pck': 'sols', 'carte.pck': 'carte'}
 LIMITE = 100 * 2 ** 20                       # GitHub refuse les fichiers plus gros
 envoie = '--envoie' in sys.argv
 nouveautes = next((a for a in sys.argv[1:] if a != '--envoie'), '')

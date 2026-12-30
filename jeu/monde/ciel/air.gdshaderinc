@@ -10,7 +10,7 @@ vec3 air(vec3 d, vec3 s) {
 	float h = max(d.y, 0.0);
 	float mu = dot(d, s);
 
-	vec3 c = vec3(0.026, 0.112, 0.350);                                    // tout en haut : bleu profond
+	vec3 c = vec3(0.020, 0.096, 0.330);                                    // tout en haut : bleu profond
 	c = mix(c, vec3(0.078, 0.262, 0.610), exp(-h * 1.7));
 	c = mix(c, vec3(0.235, 0.455, 0.750), exp(-h * 4.2));
 	c = mix(c, vec3(0.500, 0.640, 0.760), exp(-h * 11.0));                 // en bas : l'air chargé d'humidité, presque blanc
@@ -18,8 +18,14 @@ vec3 air(vec3 d, vec3 s) {
 
 	// lumière du soleil diffusée par l'air
 	float m = max(mu, 0.0);
-	c += vec3(1.0, 0.86, 0.66) * (pow(m, 5.0) * 0.045 + pow(m, 32.0) * 0.12 + pow(m, 350.0) * 0.45);
+	c += vec3(1.0, 0.90, 0.74) * pow(m, 5.0) * 0.08;
 	return mix(c, HORIZON, smoothstep(0.030, 0.0, d.y));
+}
+
+// L'éblouissement autour du soleil : on le voit dans le ciel, mais il n'éclaire pas la brume (sinon tout blanchit).
+vec3 eblouit(vec3 d, vec3 s) {
+	float m = max(dot(d, s), 0.0);
+	return vec3(1.0, 0.92, 0.78) * (pow(m, 14.0) * 0.26 + pow(m, 110.0) * 0.8 + pow(m, 700.0) * 2.6);
 }
 
 // La moitié haute du ciel, dépliée dans un carré : horizon sur les bords, zénith au centre.

@@ -68,7 +68,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.30;
 	// neige sur le dessus des branches, et un peu du côté du vent
 	float blanc = ici.x > 0.0 ? neige_posee(ici.x, nm.y * 0.75 + nord * 0.30, b) : 0.0;
-	ALBEDO = mix(ALBEDO, BLANC_NEIGE, blanc) * mix(0.42, 1.0, ici.y);
+	ALBEDO = mix(ALBEDO, BLANC_NEIGE, blanc) * mix(0.56, 1.0, ici.y);
 	ROUGHNESS = mix(ROUGHNESS, 0.75, blanc);
 
 	// Là où on a frappé : l'écorce est arrachée, le bois apparaît et se creuse.

@@ -6,11 +6,11 @@ extends Node3D
 ## Les arbres apparaissent et disparaissent un par un en marchant ; ceux qu'on a entamés ou coupés ne sont jamais oubliés.
 
 const ARBRES := ["geant", "sequoia", "jungle_1", "jungle_2", "elance", "arborescente_1", "arborescente_2", "cycas_1", "cycas_2",
-	"cocotier_1", "cocotier_2", "chene", "hetre", "vieux", "erable", "dore", "bouleau", "saule", "aride"]
-const BUISSONS := ["cycas_bas", "fougere_geante", "bananier", "buisson", "roseaux"]
+	"cocotier_1", "cocotier_2", "paletuvier_1", "paletuvier_2", "chene", "hetre", "vieux", "erable", "dore", "bouleau", "saule", "aride"]
+const BUISSONS := ["cycas_bas", "fougere_geante", "bananier", "buisson", "roseaux", "paletuvier_bas"]
 
 # Les plus hauts arbres restent de vrais arbres plus loin que les autres, sinon on verrait leur photo de trop près.
-const PLUS_LOIN := {"geant": 2.0, "sequoia": 1.35, "jungle_1": 1.30, "jungle_2": 1.30, "elance": 1.30, "hetre": 1.20, "chene": 1.15, "vieux": 1.15}
+const PLUS_LOIN := {"geant": 2.0, "sequoia": 1.35, "jungle_1": 1.30, "jungle_2": 1.30, "elance": 1.30, "hetre": 1.20, "chene": 1.15, "vieux": 1.15, "paletuvier_1": 1.15}
 
 const PRES := 63.0                      # en mètres : un arbre devient un vrai arbre (à multiplier par PLUS_LOIN)
 const OUBLI := 71.0                     # et redevient une photo

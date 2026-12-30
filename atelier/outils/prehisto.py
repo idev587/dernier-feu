@@ -158,6 +158,25 @@ def elance(g=113):                                            # les arbres des p
     X, R_, prof = feuillu(a, 5.0, (np.array(C), np.array(Q)), pas=.26, dens=30, portee=2.2, tue=.48, bout=.0042, rameau=.86, par_noeud=2.0, r_tronc=.17, vers_haut=.10, ao_min=.44, pend=.55, garde=.35); lianes(a, X[prof <= 4], 5.4, 12., 9, 1.4, 3.2, .4); a.moignons(2.2, 5.6, 8, .6, .022, .3); a.ecrit('elance'); a.ecrit_jeu('elance')
 
 
+def echasses(a, h0, h1, n, l0, l1, gros, fond=-.9):
+    """Les racines du palétuvier : elles partent du tronc, s'arquent et plongent dans l'eau tout autour."""
+    r = a.r
+    for i in range(n):
+        an = i * 2.39996 + r.normal(0, .15); y = h0 + (h1 - h0) * ((i * .618) % 1); l = r.uniform(l0, l1); d = np.array([np.cos(an), 0, np.sin(an)]); c = np.array([-d[2], 0, d[0]]) * r.normal(0, .22); t = np.linspace(0, 1, 13)[:, None]
+        L = a.q(y) * (1 - t) ** 2 + (a.q(y) + d * l * .62 + HAUT * r.uniform(.05, .38) + c * l) * 2 * t * (1 - t) + (np.array([0, fond, 0]) + d * l + c * l) * t ** 2; e = gros * r.uniform(.7, 1.15) * (1 - .45 * t[:, 0]); a.tube(L, e, 8, saillie=.006, ao=.55 + .35 * t[:, 0], lobes=lambda th, k: 1 + .08 * np.sin(3 * th + k))
+        if r.random() < .55:                                 # elles se divisent souvent avant de toucher l'eau
+            k = r.integers(5, 8); P = L[k]; d2 = un(d + np.array([-d[2], 0, d[0]]) * r.choice([-1, 1]) * r.uniform(.5, 1.)); F_ = P + d2 * l * .45; F_[1] = fond; t2 = np.linspace(0, 1, 8)[:, None]; a.tube(P * (1 - t2) ** 2 + (P + d2 * l * .34 + HAUT * .10) * 2 * t2 * (1 - t2) + F_ * t2 ** 2, e[k] * .75 * (1 - .4 * t2[:, 0]), 6, saillie=.004, ao=.75)
+
+
+def paletuvier_1(g=163, nom='paletuvier_1', H=8.2, R=.24, base=3.0, y=5.9, large=(3.7, 1.55, 3.5), n=19, racines=13, port=(1.1, 2.7)):
+    """L'arbre du marais : perché sur ses racines, une couronne large et basse d'où pendent des lianes."""
+    a = Arbre(g, 'jungle', 1.4); a.tronc(H, R, .40, .022, .08, racines=5, saillie=.018, lon_rac=.5, haut_rac=.30, gros_rac=.30); r = a.r
+    X, R_, prof = feuillu(a, base, nuages(r, [.2, y, 0], np.array(large), n, 1.30, bas=-.35, plat=.58), pas=.30, dens=22, portee=3.0, tue=.58, bout=.0050, rameau=1.02, par_noeud=2.0, r_tronc=R * .72, vers_haut=.10, ao_min=.42, pend=.34, tord=.26); lianes(a, X[prof <= 5], 2.8, 7.4, 12, .8, 2.4, .42); echasses(a, .75, 2.3, racines, *port, .085); a.moignons = []; a.ecrit(nom); a.ecrit_jeu(nom)
+
+
+def paletuvier_2(): paletuvier_1(167, 'paletuvier_2', 6.0, .19, 2.1, 4.1, (3.0, 1.30, 3.2), 15, 11, (.9, 2.2))
+
+
 # ================================================================ fougères arborescentes, cycas
 def rosette(a, c, ax, n, taille, haut_bas=(78, -14), larg=.92, chute=(.55, 1.15), nl=8, sec=.0, r0=.1, axe_bas=1.4, case=None, pli=.30, puissance=.85):
     """Des frondes en couronne : les jeunes montent, les vieilles retombent."""
@@ -223,7 +242,15 @@ def bananier(g=157):                                          # de grandes feuil
     _plante('bananier', a)
 
 
-F = dict(cocotier_1=cocotier_1, cocotier_2=cocotier_2, geant=geant, sequoia=sequoia, jungle_1=jungle_1, jungle_2=jungle_2, elance=elance, arborescente_1=arborescente_1, arborescente_2=arborescente_2, cycas_1=cycas_1, cycas_2=cycas_2, cycas_bas=cycas_bas, fougere_geante=fougere_geante, bananier=bananier)
+def paletuvier_bas(g=173):                                    # le jeune palétuvier : un bouquet de feuilles claires sur des pattes fines
+    a = Arbre(g, 'jungle', .6); r = a.r
+    for i in range(7):
+        an = i * 2.39996; d = np.array([np.cos(an), 0, np.sin(an)]); l = r.uniform(.10, .62); h = r.uniform(.75, 1.25); t = np.linspace(0, 1, 9)[:, None]; P = d * l * .35 * (1 - t) ** 2 * 1.6 + (d * l * .55 + HAUT * h * .55) * 2 * t * (1 - t) + (d * l * 1.25 + HAUT * h) * t ** 2; P = P - HAUT * .55 * (1 - t); a.tube(P + np.stack([np.sin(t[:, 0] * 5 + i) * .05, 0 * t[:, 0], np.cos(t[:, 0] * 6 + i * 2) * .05], 1) * t, .011 * (1 - .5 * t[:, 0]) + .003, 6, rep=1, ao=1.)
+        for k in range(9): b = r.random() * 6.28; e = np.array([np.cos(b), 0, np.sin(b)]); el = r.uniform(-.15, 1.2); v = un(e * np.cos(el) + HAUT * np.sin(el)); a.rameau(P[-1] - HAUT * r.uniform(0, .22) + e * .03, v, un(HAUT * np.cos(el) - e * np.sin(el) + r.normal(0, .15, 3)), r.uniform(.42, .66), axe=P[-1] - HAUT * .4, ao=.62 + .38 * el / 1.2, var=r.random(), chute=.55, larg=.95, nl=3)
+    _plante('paletuvier_bas', a)
+
+
+F = dict(paletuvier_1=paletuvier_1, paletuvier_2=paletuvier_2, paletuvier_bas=paletuvier_bas, cocotier_1=cocotier_1, cocotier_2=cocotier_2, geant=geant, sequoia=sequoia, jungle_1=jungle_1, jungle_2=jungle_2, elance=elance, arborescente_1=arborescente_1, arborescente_2=arborescente_2, cycas_1=cycas_1, cycas_2=cycas_2, cycas_bas=cycas_bas, fougere_geante=fougere_geante, bananier=bananier)
 if __name__ == '__main__':
     q = sys.argv[1:]
     if q and q[0] == 'images':

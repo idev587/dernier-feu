@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Dernier Feu"
-config/version="9"
+config/version="10"
 run/main_scene="res://interface/chargement.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://interface/icone.png"
@@ -59,6 +59,10 @@ carte_teintes={
 "value": ""
 }
 carte_lumiere={
+"type": "sampler2D",
+"value": ""
+}
+carte_lieux={
 "type": "sampler2D",
 "value": ""
 }

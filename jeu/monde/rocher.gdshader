@@ -72,8 +72,8 @@ void fragment() {
 	NORMAL = normalize(vers_vue * no);
 	float ao = mq.r;
 	float blanc = neige_posee(ici.x, no.y, g3 * 0.6 + g2 * 0.4);
-	ALBEDO = mix(mix(c, mc, m), BLANC_NEIGE, blanc) * mix(0.62, 1.0, ao) * mix(0.42, 1.0, ici.y);
-	BACKLIGHT = mc * m * 0.12 * (1.0 - blanc);
+	ALBEDO = mix(mix(c, mc, m), BLANC_NEIGE, blanc) * mix(0.62, 1.0, ao) * mix(0.56, 1.0, ici.y);
+	BACKLIGHT = vec3(0.0);
 	ROUGHNESS = mix(0.86, 0.98, m);
 	SPECULAR = mix(0.30, 0.12, m);
 	AO = ao;

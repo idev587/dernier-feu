@@ -17,7 +17,7 @@ func _ready() -> void:
 	grille.name = "Grille"
 	grille.mesh = fabrique()
 	grille.material_override = matiere()
-	grille.custom_aabb = AABB(Vector3(-4200, -40, -4200), Vector3(8400, 400, 8400))
+	grille.custom_aabb = AABB(Vector3(-4200, -40, -4200), Vector3(8400, 520, 8400))
 	grille.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grille.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(grille)

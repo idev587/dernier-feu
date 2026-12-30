@@ -5,7 +5,7 @@ extends Node
 ## Le ciel entier tient dans une carte carrée. La dessiner d'un coup serait lourd : on en fait un petit carreau par image.
 ## Il y a trois cartes. On en voit deux, qui se fondent l'une dans l'autre, pendant que la troisième se dessine.
 
-const SOLEIL := Vector3(-46, 128, 0)    # angles de la lumière du soleil, en degrés
+const SOLEIL := Vector3(-34, -56, 0)    # angles de la lumière du soleil, en degrés
 const COTE := 2048                      # taille d'une carte, en pixels
 const CARREAU := 256                    # en jeu : un carreau par image
 const DUREE := 7.0                      # secondes entre deux cartes

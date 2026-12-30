@@ -36,7 +36,7 @@ void vertex() {
 	float plaque = bruit(pied.xz * 0.021 + 40.0) * 0.6 + bruit(pied.xz * 0.055 + 71.0) * 0.4;
 	teinte *= mix(vec3(0.72, 0.80, 0.80), vec3(1.16, 1.08, 0.92), smoothstep(0.25, 0.75, plaque));
 	teinte *= mix(vec3(1.0), vec3(1.55, 1.30, 0.72), step(0.86, bruit(pied.xz * 1.3 + 20.0)) * 0.8);      // des touffes toutes jaunes
-	ombre = mix(0.42, 1.0, textureLod(carte_lumiere, uv, 0.0).r);
+	ombre = mix(0.56, 1.0, textureLod(carte_lumiere, uv, 0.0).r);
 
 	float f = rafale(pied.xz, TIME);
 	float fremit = sin(TIME * 3.1 + pied.x * 1.7 + pied.z * 1.3 + COLOR.g * 5.0) * 0.022;
@@ -56,9 +56,9 @@ void fragment() {
 	vec3 c = teinte * ombre;
 	NORMAL = normale;
 	ALBEDO = c * mix(0.62, 1.62, COLOR.r) * mix(0.86, 1.14, COLOR.g);
-	BACKLIGHT = c * COLOR.r * 0.80;
-	ROUGHNESS = 0.82;
-	SPECULAR = 0.14;
+	BACKLIGHT = c * COLOR.r * 1.10 * contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	ROUGHNESS = 0.62;
+	SPECULAR = 0.30 * COLOR.r;
 	AO = mix(0.60, 1.0, COLOR.r);
 	AO_LIGHT_AFFECT = 0.4;
 }

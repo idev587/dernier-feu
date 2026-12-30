@@ -128,6 +128,7 @@ func joue() -> void:
 				p.reset_physics_interpolation()
 				vue.lacet = deg_to_rad(v[2]); vue.tangage = deg_to_rad(v[3])
 				vue._process(0.0)
+				monde.air_du_biome(vue.camera.global_position, 0.0)
 				monde.vegetation.cherche(p.global_position)
 				while not monde.vegetation._a_planter.is_empty(): monde.vegetation.plante(monde.vegetation._a_planter.pop_back())
 				monde._process(0.0)

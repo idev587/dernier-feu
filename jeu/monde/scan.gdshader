@@ -46,9 +46,9 @@ void fragment() {
 	float m = mousse * smoothstep(0.45, 0.80, haut * 0.7 + n * 0.5);
 	c = mix(c, vec3(0.085, 0.120, 0.030) * mix(0.7, 1.4, n), m);
 	float blanc = neige_posee(ici.x, haut, n);
-	ALBEDO = mix(c, BLANC_NEIGE, blanc) * mix(0.42, 1.0, ici.y);
+	ALBEDO = mix(c, BLANC_NEIGE, blanc) * mix(0.56, 1.0, ici.y);
 	NORMAL_MAP = vec3(r.rg, 1.0);
-	NORMAL_MAP_DEPTH = mix(1.15, 0.5, blanc);
-	ROUGHNESS = mix(clamp(r.b, 0.45, 1.0), 0.75, blanc);
-	SPECULAR = 0.28;
+	NORMAL_MAP_DEPTH = mix(1.45, 0.5, blanc);
+	ROUGHNESS = mix(clamp(r.b * 0.88, 0.40, 1.0), 0.75, blanc);
+	SPECULAR = 0.36;
 }

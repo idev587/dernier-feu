@@ -33,16 +33,16 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = 0.30;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(couleur, 0));
 	vec3 r = texture(relief, UV).rgb;
-	float ao = mix(0.42, 1.0, smoothstep(0.0, 0.55, haut));
+	float ao = mix(0.22, 1.0, smoothstep(0.0, 0.62, haut));
 	vec3 vert = c.rgb * teinte * mix(0.84, 1.16, ici.z);
-	vert = mix(vert, BLANC_NEIGE, neige_posee(ici.x * 0.75, haut * 0.6 + 0.2, ici.z) * 0.8) * mix(0.42, 1.0, ici.y);
-	ALBEDO = vert * ao;
+	vert = mix(vert, BLANC_NEIGE, neige_posee(ici.x * 0.75, haut * 0.6 + 0.2, ici.z) * 0.8) * mix(0.56, 1.0, ici.y);
+	ALBEDO = vert * ao * 0.80;
 	NORMAL_MAP = vec3(r.rg, 1.0);
 	// les feuilles sont éclairées un peu comme le sol qui les porte : pas de feuilles toutes noires
-	NORMAL = normalize(NORMAL * (FRONT_FACING ? 1.0 : 1.0) + (VIEW_MATRIX * vec4(0.0, 0.8, 0.0, 0.0)).xyz);
-	BACKLIGHT = vert * vec3(1.1, 1.2, 0.6) * 0.55 * ao;
-	ROUGHNESS = clamp(r.b, 0.35, 0.95);
-	SPECULAR = 0.25 * ao;
+	NORMAL = normalize(NORMAL * (FRONT_FACING ? 1.0 : 1.0) + (VIEW_MATRIX * vec4(0.0, 0.60, 0.0, 0.0)).xyz);
+	BACKLIGHT = vert * vec3(1.15, 1.10, 0.45) * 0.95 * ao * (0.35 + contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz));
+	ROUGHNESS = clamp(r.b * 0.80, 0.30, 0.90);
+	SPECULAR = 0.42 * ao;
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.35;
 }

@@ -13,6 +13,7 @@ static var arrivee: Vector3
 static var _biomes: PackedByteArray                 # sable, roche, forêt, herbe : une case tous les 2 m
 static var _teintes: PackedByteArray                # séquoias, hautes terres, arbres roux, humide
 static var _lumiere: PackedByteArray                # soleil, creux, ombre des arbres, neige
+static var _lieux: PackedByteArray                  # marais, volcan, pic rouge, sentiers
 
 
 static func charge() -> void:
@@ -30,11 +31,12 @@ static func charge() -> void:
 	var image := Image.create_from_data(COTE, COTE, false, Image.FORMAT_RF, octets)
 	image.generate_mipmaps()
 	donne("carte_hauteurs", ImageTexture.create_from_image(image))
-	for nom: String in ["biomes", "teintes", "lumiere"]:
+	for nom: String in ["biomes", "teintes", "lumiere", "lieux"]:
 		donne("carte_" + nom, load("res://carte/%s.png" % nom))
 	_biomes = octets_de("carte_biomes")
 	_teintes = octets_de("carte_teintes")
 	_lumiere = octets_de("carte_lumiere")
+	_lieux = octets_de("carte_lieux")
 
 
 static func octets_de(nom: String) -> PackedByteArray:
@@ -99,8 +101,22 @@ static func sous_bois(x: float, z: float) -> float:
 	return maxf(_biomes[k + 2], _teintes[k]) / 255.0
 
 
+## L'ombre des arbres au-dessus de cet endroit, de 0 à 1.
+static func sous_les_arbres(x: float, z: float) -> float:
+	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
+	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
+	return _lumiere[(b * MOITIE + a) * 4 + 2] / 255.0
+
+
 ## 0 : pas de neige, 1 : tout est blanc.
 static func neige(x: float, z: float) -> float:
 	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
 	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
 	return _lumiere[(b * MOITIE + a) * 4 + 3] / 255.0
+
+
+## quoi : 0 marais, 1 volcan, 2 pic rouge, 3 sentier. De 0 à 1.
+static func lieu(x: float, z: float, quoi: int) -> float:
+	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
+	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
+	return _lieux[(b * MOITIE + a) * 4 + quoi] / 255.0

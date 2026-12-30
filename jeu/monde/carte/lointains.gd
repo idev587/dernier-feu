@@ -3,9 +3,9 @@ extends Node3D
 ## Les arbres vus de loin : un carré par arbre, avec sa photo prise sous le bon angle (outils/lointains.gd les photographie).
 
 const ESPECES := ["geant", "sequoia", "jungle_1", "jungle_2", "elance", "arborescente_1", "arborescente_2", "cycas_1", "cycas_2",
-	"cocotier_1", "cocotier_2", "chene", "hetre", "vieux", "erable", "dore", "bouleau", "saule", "aride",
-	"buisson", "cycas_bas", "fougere_geante", "bananier"]
-const PETITS := ["buisson", "cycas_bas", "fougere_geante", "bananier"]
+	"cocotier_1", "cocotier_2", "paletuvier_1", "paletuvier_2", "chene", "hetre", "vieux", "erable", "dore", "bouleau", "saule", "aride",
+	"buisson", "cycas_bas", "fougere_geante", "bananier", "paletuvier_bas"]
+const PETITS := ["buisson", "cycas_bas", "fougere_geante", "bananier", "paletuvier_bas"]
 const PARCELLE := 128.0
 
 var _vegetation: Vegetation

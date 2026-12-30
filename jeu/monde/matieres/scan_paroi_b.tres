@@ -9,5 +9,5 @@ render_priority = 0
 shader = ExtResource("1_lf7l4")
 shader_parameter/couleur = ExtResource("2_bq57f")
 shader_parameter/relief = ExtResource("3_h0t25")
-shader_parameter/teinte = Color(1, 0.98, 0.94, 1)
+shader_parameter/teinte = Color(0.86, 0.83, 0.78, 1)
 shader_parameter/mousse = 0.45

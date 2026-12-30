@@ -59,7 +59,7 @@ def avion(D, vues, chemin, W=960, Ha=540):
 
 if __name__ == '__main__':
     D = np.load(BROUILLON + 'relief.npz'); s = sys.argv[1] if len(sys.argv) > 1 else '/tmp/carte'
-    vue_du_ciel(D, s + '_ciel.jpg'); avion(D, [(80, 2, -250, 10, 4), (416, 2, -81, -22, 2), (160, 200, -1200, -5, -10), (640, 30, 560, -20, -3), (-900, 60, -760, 50, -4), (690, 4, 700, 200, -8)], s + '_avion.jpg')
+    vue_du_ciel(D, s + '_ciel.jpg'); avion(D, [(96, 2, -352, -17, 5), (281, 30, 60, -40, 2), (0, 260, -1300, 0, -8), (1100, 160, 300, -90, -4), (-1000, 160, -200, 40, -6), (100, 200, 1380, 170, -8), (440, 6, -640, 10, 2), (330, 60, -930, 20, -4)], s + '_avion.jpg')
 
 
 def avec_noms(entree, sortie):

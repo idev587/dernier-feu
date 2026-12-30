@@ -5,9 +5,10 @@ const S := "res://sources/scans/"
 
 # teinte, mousse sur le dessus
 const PIERRES := {
-	"mousse_a": [Color(1.0, 1.0, 1.0), 0.35], "mousse_b": [Color(1.0, 1.0, 1.0), 0.35], "paroi_a": [Color(1.0, 0.98, 0.94), 0.45], "paroi_b": [Color(1.0, 0.98, 0.94), 0.45],
-	"paroi_c": [Color(1.05, 1.02, 0.98), 0.30], "falaise_ocre": [Color(1.10, 1.0, 0.92), 0.0], "bloc_ocre": [Color(1, 1, 1), 0.0], "bloc_ocre_b": [Color(1, 1, 1), 0.0],
-	"rond_a": [Color(1.0, 1.0, 1.0), 0.10], "rond_b": [Color(1.0, 1.0, 1.0), 0.10], "rond_c": [Color(1.0, 1.0, 1.0), 0.10], "rond_d": [Color(1.0, 1.0, 1.0), 0.10], "amas": [Color(0.94, 0.94, 0.94), 0.20],
+	"mousse_a": [Color(0.88, 0.87, 0.84), 0.35], "mousse_b": [Color(0.88, 0.87, 0.84), 0.35], "paroi_a": [Color(0.86, 0.83, 0.78), 0.45], "paroi_b": [Color(0.86, 0.83, 0.78), 0.45],
+	"paroi_c": [Color(0.86, 0.83, 0.78), 0.30], "falaise_ocre": [Color(0.95, 0.88, 0.82), 0.0], "bloc_ocre": [Color(0.9, 0.86, 0.82), 0.0], "bloc_ocre_b": [Color(1, 1, 1), 0.0],
+	"rond_a": [Color(0.8, 0.785, 0.75), 0.10], "rond_b": [Color(0.8, 0.785, 0.75), 0.10], "rond_c": [Color(0.8, 0.785, 0.75), 0.10], "rond_d": [Color(0.8, 0.785, 0.75), 0.10], "amas": [Color(0.76, 0.745, 0.71), 0.20],
+	"arche_geante": [Color(1, 1, 1), 0.0], "surplomb": [Color(1, 1, 1), 0.0], "croupe": [Color(1, 1, 1), 0.0], "aiguille": [Color(1, 1, 1), 0.0],
 	"tronc_mort": [Color(1.05, 1.0, 0.95), 0.45], "branche": [Color(1.0, 1.0, 1.0), 0.2], "souche_a": [Color(1, 1, 1), 0.5], "souche_b": [Color(1, 1, 1), 0.5],
 }
 
@@ -15,6 +16,7 @@ const PIERRES := {
 func _initialize() -> void:
 	var infos: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(S + "infos.json"))
 	DirAccess.make_dir_recursive_absolute("res://monde/matieres")
+	DirAccess.make_dir_recursive_absolute("res://decor/geants")
 	var seulement := OS.get_cmdline_user_args()
 	for nom: String in infos:
 		if not seulement.is_empty() and not nom in seulement:
@@ -25,7 +27,7 @@ func _initialize() -> void:
 			if i.groupe == "flore" or not PIERRES.has(nom):
 				print(nom, " ", k, " ", ResourceSaver.save(forme, "res://decor/%s/%s_%d.res" % [i.groupe, nom, k], ResourceSaver.FLAG_COMPRESS))
 				continue
-			forme.surface_set_material(0, pierre(nom, i.groupe))
+			forme.surface_set_material(0, geante() if i.groupe == "geants" else pierre(nom, i.groupe))
 			var racine := StaticBody3D.new()
 			racine.name = nom.capitalize().replace(" ", "")
 			racine.set_meta("espece", nom)
@@ -46,6 +48,16 @@ func _initialize() -> void:
 			print(nom, " ", k, " ", ResourceSaver.save(p, "res://decor/%s/%s_%d.scn" % [i.groupe, nom, k], ResourceSaver.FLAG_COMPRESS))
 			racine.free()
 	quit()
+
+
+## Les pierres géantes sont habillées par les mêmes photos que les falaises de l'île (données au démarrage, voir scans.gd).
+func geante() -> ShaderMaterial:
+	var c := "res://monde/matieres/pierre_geante.tres"
+	if not ResourceLoader.exists(c):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://monde/carte/geant.gdshader")
+		ResourceSaver.save(m, c)
+	return load(c)
 
 
 func pierre(nom: String, groupe: String) -> ShaderMaterial:

@@ -53,6 +53,8 @@ const REGLAGES_PREHISTO := {
 	"sequoia": {"e": "sequoia", "r": "sequoia", "f": "sequoia", "m": 0.16, "h": 1.0, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45},
 	"jungle_1": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.50, "h": 3.2, "t2": Color(1.0, 0.96, 0.78)},
 	"jungle_2": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.50, "h": 3.2, "t2": Color(1.0, 0.96, 0.78)},
+	"paletuvier_1": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.45, "h": 1.2, "t": Color(1.10, 1.10, 0.86), "t2": Color(1.0, 0.98, 0.74)},
+	"paletuvier_2": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.45, "h": 1.2, "t": Color(1.10, 1.10, 0.86), "t2": Color(1.0, 0.98, 0.74)},
 	"elance": {"e": "elance", "r": "elance", "f": "elance", "m": 0.30, "h": 1.0, "t2": Color(1.0, 0.96, 0.76)},
 	"arborescente_1": {"e": "fibre", "r": "fibre", "f": "fronde", "m": 0.20, "h": 1.0, "t2": Color(1.0, 0.96, 0.78), "so": 0.06},
 	"arborescente_2": {"e": "fibre", "r": "fibre", "f": "fronde", "m": 0.20, "h": 1.0, "t2": Color(1.0, 0.96, 0.78), "so": 0.06},
@@ -64,6 +66,7 @@ const REGLAGES_PREHISTO := {
 const PLANTES_PREHISTO := {
 	"cycas_bas": {"f": "cycas", "fou": PREHISTO, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45, "so": 0.03},
 	"fougere_geante": {"f": "fronde", "fou": PREHISTO, "t2": Color(1.0, 0.96, 0.78), "so": 0.06},
+	"paletuvier_bas": {"f": "jungle", "fou": PREHISTO, "t": Color(1.42, 1.40, 0.90), "t2": Color(1.20, 1.24, 0.72), "tr": 0.70, "so": 0.05},
 	"bananier": {"f": "banane", "fou": PREHISTO, "t2": Color(1.0, 0.96, 0.78), "tr": 0.70, "so": 0.05},
 }
 

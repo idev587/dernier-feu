@@ -2,7 +2,7 @@ extends Control
 ## Premier écran : ouvre les gros fichiers (arbres, rochers, nature, carte), puis lance le monde.
 ## Les gros fichiers sont à part : une petite mise à jour ne les retélécharge pas.
 
-const IMAGES := ["res://carte/carte.res", "res://carte/biomes.png", "res://carte/teintes.png", "res://carte/lumiere.png",
+const IMAGES := ["res://carte/carte.res", "res://carte/biomes.png", "res://carte/teintes.png", "res://carte/lumiere.png", "res://carte/lieux.png",
 	"res://decor/prehisto/loin_couleur.webp", "res://decor/prehisto/loin_pentes.webp",
 	"res://sols/sols_couleur.webp", "res://sols/sols_relief.webp"]
 

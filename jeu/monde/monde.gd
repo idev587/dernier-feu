@@ -1,8 +1,10 @@
 extends Node3D
 ## Le monde : une île, un soleil, un ciel. La carte elle-même est dans monde/carte/.
 
-const COULEUR_BRUME := Color(0.50, 0.66, 0.86)
-const ARRIVEE := deg_to_rad(168.0)      # vers où on regarde au début : la rivière et la montagne
+const COULEUR_BRUME := Color(0.47, 0.58, 0.76)
+const EXPOSITION := 0.72               # réglage de l'appareil photo, en plein soleil
+const CLARTE := 0.95                   # lumière du ciel dans les ombres
+const ARRIVEE := deg_to_rad(163.0)      # vers où on regarde au début : la rivière et le volcan
 
 
 var terrain: Terrain
@@ -10,6 +12,7 @@ var eau: Eau
 var herbe: Herbe
 var vegetation: Vegetation
 var flocons: Flocons
+var volcan: Volcan
 
 @onready var personnage: Personnage = $Personnage
 
@@ -34,6 +37,8 @@ func _ready() -> void:
 	flocons = Flocons.new()
 	flocons.name = "Flocons"
 	add_child(flocons)
+	volcan = Volcan.new()
+	add_child(volcan)
 	personnage.global_position = Carte.arrivee + Vector3.UP * 0.1
 
 	# La caméra est à sa place dès la toute première image.
@@ -57,6 +62,7 @@ func _ready() -> void:
 	Sons.prepare()
 	Effets.prepare(self, vue.camera.global_position - vue.camera.global_basis.z * 12.0 + Vector3.DOWN * 4.0)
 
+	add_child(Teintes.new())
 	add_child(Pause.new())
 	add_child(Fluidite.new())
 
@@ -70,15 +76,26 @@ func _process(delta: float) -> void:
 	herbe.suis(yeux)
 	vegetation.suis(yeux)
 	flocons.suis(yeux, delta)
+	volcan.surveille(personnage)
 	air_du_biome(yeux, delta)
 
 
-## L'air est clair dans la plaine, et chargé d'humidité dans la jungle et sous les séquoias.
+## L'air est clair dans la plaine, et chargé d'humidité dans la jungle, sous les séquoias et dans le marais.
 func air_du_biome(yeux: Vector3, delta: float) -> void:
-	var voulu := lerpf(0.0009, 0.0068, Carte.sous_bois(yeux.x, yeux.z))
+	var voulu := lerpf(0.0004, 0.0068, Carte.sous_bois(yeux.x, yeux.z))
+	voulu = lerpf(voulu, 0.0105, Carte.lieu(yeux.x, yeux.z, 0))          # le marais fume
 	var reglages: Environment = $Ciel.environment
 	var k := 1.0 if delta <= 0.0 else 1.0 - exp(-0.6 * delta)
 	reglages.volumetric_fog_density = lerpf(reglages.volumetric_fog_density, voulu, k)
+
+	# Sous les arbres, l'œil s'habitue : on y voit clair, et les trouées de ciel éblouissent.
+	var ombre := 0.0
+	for p: Vector2 in [Vector2.ZERO, Vector2(7, 0), Vector2(-7, 0), Vector2(0, 7), Vector2(0, -7)]:
+		ombre += Carte.sous_les_arbres(yeux.x + p.x, yeux.z + p.y) / 5.0
+	var dedans := smoothstep(0.15, 0.70, ombre) * Carte.sous_bois(yeux.x, yeux.z)
+	k = 1.0 if delta <= 0.0 else 1.0 - exp(-0.9 * delta)
+	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * lerpf(1.0, 1.65, dedans), k)
+	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * lerpf(1.0, 1.9, dedans), k)
 
 
 func fait_le_soleil() -> void:
@@ -87,15 +104,15 @@ func fait_le_soleil() -> void:
 	var soleil := une_lumiere("Soleil")
 	soleil.light_cull_mask = 1
 	soleil.shadow_caster_mask = 1
-	soleil.light_energy = 3.45
-	soleil.light_volumetric_fog_energy = 1.6
+	soleil.light_energy = 3.2
+	soleil.light_volumetric_fog_energy = 0.7
 	soleil.directional_shadow_max_distance = 85.0
 	soleil.directional_shadow_blend_splits = true
 
 	# Lumière renvoyée par l'herbe, et clarté du ciel du côté opposé au soleil :
 	# douces, sans ombre, pour que les troncs et les rochers à l'ombre ne soient pas noirs. Les mains n'y ont pas droit.
-	remplissage("RenvoiDeLHerbe", Vector3(62, -52, 0), Color(1.0, 0.96, 0.72), 0.30)
-	remplissage("ClarteDuCiel", Vector3(-30, -52, 0), Color(0.72, 0.86, 1.0), 0.46)
+	remplissage("RenvoiDeLHerbe", Vector3(62, 124, 0), Color(1.0, 0.92, 0.70), 0.12)
+	remplissage("ClarteDuCiel", Vector3(-28, 108, 0), Color(0.66, 0.78, 1.0), 0.34)
 
 	var pour_les_bras := une_lumiere("SoleilDesBras")
 	pour_les_bras.light_cull_mask = 2
@@ -122,7 +139,7 @@ func une_lumiere(nom: String) -> DirectionalLight3D:
 	var l := DirectionalLight3D.new()
 	l.name = nom
 	l.rotation_degrees = Nuages.SOLEIL
-	l.light_color = Color(1.0, 0.945, 0.86)
+	l.light_color = Color(1.0, 0.915, 0.79)
 	l.light_energy = 1.75
 	l.shadow_enabled = true
 	l.shadow_bias = 0.03
@@ -147,40 +164,41 @@ func fait_le_ciel() -> void:
 	reglages.background_mode = Environment.BG_SKY
 	reglages.sky = ciel
 	reglages.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	reglages.ambient_light_energy = 0.55
+	reglages.ambient_light_energy = CLARTE
+	reglages.ambient_light_color = Color(0.60, 0.62, 0.50)          # la lumière renvoyée par la terre et les feuilles
+	reglages.ambient_light_sky_contribution = 0.45
 	reglages.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	reglages.tonemap_mode = Environment.TONE_MAPPER_ACES
-	reglages.tonemap_exposure = 0.78
+	reglages.tonemap_exposure = EXPOSITION
 	reglages.tonemap_white = 7.0
 	reglages.adjustment_enabled = true
-	reglages.adjustment_contrast = 1.09
-	reglages.adjustment_saturation = 1.0
+	reglages.adjustment_color_correction = Teintes.table()
 
 	reglages.ssao_enabled = true
-	reglages.ssao_radius = 0.35
-	reglages.ssao_intensity = 2.2
+	reglages.ssao_radius = 0.9
+	reglages.ssao_intensity = 3.2
 	reglages.ssil_enabled = true
 	reglages.ssil_radius = 1.2
-	reglages.ssil_intensity = 0.9
+	reglages.ssil_intensity = 0.6
 
 	reglages.glow_enabled = true
 	reglages.glow_intensity = 0.62
-	reglages.glow_bloom = 0.09
-	reglages.glow_hdr_threshold = 1.1
+	reglages.glow_bloom = 0.05
+	reglages.glow_hdr_threshold = 1.15
 
 	# L'air bleuit ce qui est loin : la montagne et l'horizon semblent vraiment lointains.
 	reglages.fog_enabled = true
 	reglages.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	reglages.fog_light_color = COULEUR_BRUME
-	reglages.fog_light_energy = 0.9
-	reglages.fog_density = 0.00062
-	reglages.fog_aerial_perspective = 0.35
+	reglages.fog_light_energy = 0.90
+	reglages.fog_density = 0.00050
+	reglages.fog_aerial_perspective = 0.22
 	reglages.fog_sky_affect = 0.0
 
 	# Un air un peu chargé tout près : dans la forêt, on voit les rayons du soleil passer entre les arbres.
 	reglages.volumetric_fog_enabled = true
-	reglages.volumetric_fog_density = 0.0009            # plus dense sous les arbres, voir air_du_biome()
+	reglages.volumetric_fog_density = 0.0004            # plus dense sous les arbres, voir air_du_biome()
 	reglages.volumetric_fog_albedo = Color(0.86, 0.93, 1.0)
 	reglages.volumetric_fog_anisotropy = 0.62
 	reglages.volumetric_fog_length = 96.0

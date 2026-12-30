@@ -9,7 +9,7 @@ global uniform vec3 oeil;
 global uniform vec4 nuages_heures;
 global uniform vec4 nuages_parts;
 
-uniform int genre = 0;                      // 0 : mer, 1 : lac, 2 : rivière
+uniform int genre = 0;                      // 0 : mer, 1 : lac, 2 : rivière, 3 : marais
 uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D fond : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D vagues : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -63,6 +63,36 @@ vec3 lis_l_ecran(vec2 uv, float flou, vec3 sinon) {
 
 vec3 relief(vec2 p, float e) { return (texture(vagues, p).xyz * 2.0 - 1.0) * vec3(e, e, 1.0); }
 
+// Le tapis d'algues du marais : de grandes plaques, trouées, faites de milliers de petites feuilles rondes.
+float des(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float doux_(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(des(i), des(i + vec2(1.0, 0.0)), f.x), mix(des(i + vec2(0.0, 1.0)), des(i + vec2(1.0)), f.x), f.y);
+}
+// renvoie : la plaque (0 à 1), le hasard de la feuille, sa hauteur
+vec3 algues(vec2 p, float creux, float loin) {
+	float plaque = doux_(p * 0.045 + 3.0) * 0.55 + doux_(p * 0.17 + 20.0) * 0.30 + doux_(p * 0.62) * 0.15;
+	plaque += 0.10 * (1.0 - smoothstep(0.1, 0.7, creux));
+	// le fond du tapis : une mousse fine et continue, effilochée sur les bords
+	float fin_ = doux_(p * 5.3) * 0.5 + doux_(p * 13.7 + 4.0) * 0.5;
+	float tapis = smoothstep(0.50, 0.58, plaque + (fin_ - 0.5) * 0.16);
+	vec3 r = vec3(tapis * 0.94, fin_ * 0.75, 0.35 + fin_ * 0.55);
+	// par-dessus, et tout autour, de petites feuilles rondes posées au hasard
+	for (int k = 0; k < 3; k++) {
+		float t = k == 0 ? 0.050 : k == 1 ? 0.075 : 0.130;
+		float an = float(k) * 1.1 + 0.4;
+		vec2 q = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * p / t + float(k) * 17.0;
+		vec2 i = floor(q);
+		vec2 c = fract(q) - 0.5 - (vec2(des(i + 5.3), des(i.yx + 91.7)) - 0.5) * 0.62;
+		float la = step(des(i + 1.7), smoothstep(0.40, 0.60, plaque) * (k == 2 ? 0.30 : 0.55));
+		float f = la * (1.0 - smoothstep(0.17 + 0.15 * des(i + 3.1), 0.24 + 0.15 * des(i + 3.1), length(c)));
+		if (f > 0.3) r = vec3(max(f, r.x), des(i + 2.0), 0.75 + 0.35 * des(i + 8.0));
+	}
+	return mix(r, vec3(smoothstep(0.46, 0.60, plaque) * 0.9, 0.5, 0.7), smoothstep(9.0, 28.0, loin));
+}
+
 float recul(sampler2D f, vec2 uv, mat4 inverse_projection) {
 	float z = textureLod(f, uv, 0.0).r;
 	vec4 v = inverse_projection * vec4(uv * 2.0 - 1.0, z, 1.0);
@@ -90,7 +120,7 @@ void fragment() {
 		float tache = bruit_doux(p * 0.55 + TIME * 0.2) * 0.5 + 0.5;
 		brassee = COLOR.r * mix(m1, m2, k) * mix(0.45, 1.15, tache);
 	} else {
-		float grand = genre == 0 ? 1.0 : 0.42;
+		float grand = genre == 0 ? 1.0 : genre == 3 ? 0.14 : 0.42;
 		n = relief(p / 23.0 + TIME * vec2(0.012, 0.008), 0.32 * grand) + relief(p / 9.0 - TIME * vec2(0.014, -0.019), 0.30 * grand) + relief(p / 3.1 + TIME * vec2(0.036, 0.024), 0.24 * grand) + relief(p.yx / 1.3 - TIME * vec2(0.05, 0.07), 0.12);
 	}
 	float calme = mix(1.0, 0.30, smoothstep(30.0, 500.0, loin));
@@ -105,8 +135,12 @@ void fragment() {
 	float z2 = recul(fond, uv, INV_PROJECTION_MATRIX);
 	if (z2 > VERTEX.z) { uv = SCREEN_UV; z2 = zf; }                 // ce point est devant l'eau : on ne le tord pas
 	epais = max(VERTEX.z - z2, 0.0) / max(-V.z, 0.05);
-	vec3 boit = genre == 0 ? vec3(0.34, 0.075, 0.055) : vec3(0.40, 0.095, 0.100);
-	vec3 teinte = genre == 0 ? vec3(0.010, 0.120, 0.165) : vec3(0.018, 0.145, 0.145);
+	vec3 boit = genre == 0 ? vec3(0.34, 0.095, 0.075) : vec3(0.34, 0.150, 0.160);
+	vec3 teinte = genre == 0 ? vec3(0.008, 0.070, 0.105) : vec3(0.020, 0.062, 0.060);
+	if (genre == 3) {                              // une eau brune et trouble
+		boit = vec3(0.95, 1.05, 1.75);
+		teinte = vec3(0.040, 0.044, 0.016);
+	}
 	vec3 sous = lis_l_ecran(uv, clamp(epais * 0.22, 0.0, 2.5), teinte);
 	vec3 passe = exp(-epais * boit * 1.55);
 	vec3 dedans = sous * passe + teinte * (1.0 - passe) * 1.15;
@@ -139,7 +173,7 @@ void fragment() {
 			}
 			if (zs - q.z < pas * 2.2 + 1.5) {
 				vec2 m = smoothstep(vec2(0.0), vec2(0.10), s) * (1.0 - smoothstep(vec2(0.90), vec2(1.0), s));
-				reflet = mix(reflet, lis_l_ecran(s, 1.5, vec3(0.085, 0.130, 0.040)), m.x * m.y);
+				reflet = mix(reflet, lis_l_ecran(s, 1.5, vec3(0.040, 0.055, 0.016)), m.x * m.y);
 			}
 			break;
 		}
@@ -153,11 +187,11 @@ void fragment() {
 	float dentelle = texture(ecume, p / 3.6 + TIME * vec2(0.010, 0.006)).r * 0.6 + texture(ecume, p / 1.7 - TIME * vec2(0.012, 0.009)).r * 0.5;
 	float bord = 1.0 - smoothstep(0.0, genre == 0 ? 0.42 : 0.10, creux);
 	float vague = genre == 0 ? 0.5 + 0.5 * sin(creux * 5.5 - TIME * 1.1 + bruit_doux(p * 0.08) * 6.0) : 0.0;
-	float blanc = genre == 0 ? bord * smoothstep(0.30, 0.75, dentelle + bord * 0.45) * 0.85 + (1.0 - smoothstep(0.3, 1.5, creux)) * smoothstep(0.80, 1.0, vague) * smoothstep(0.35, 0.8, dentelle) * 0.55 : bord * dentelle * 0.35;
+	float blanc = genre == 0 ? bord * smoothstep(0.30, 0.75, dentelle + bord * 0.30) * 0.60 + (1.0 - smoothstep(0.3, 1.5, creux)) * smoothstep(0.80, 1.0, vague) * smoothstep(0.35, 0.8, dentelle) * 0.55 : bord * dentelle * 0.35;
 	blanc = clamp(blanc + smoothstep(0.22, 0.85, brassee) * 0.72, 0.0, 1.0) * (1.0 - smoothstep(120.0, 400.0, loin));
 
 	float ombre = mix(0.45, 1.0, texture(carte_lumiere, sur_la_carte(p)).r);
-	EMISSION = mix(mix(dedans, reflet, fresnel), vec3(0.80, 0.85, 0.88) * ombre, blanc);
+	EMISSION = mix(mix(dedans, reflet, fresnel), vec3(0.58, 0.62, 0.64) * ombre, blanc);
 	// tout au bord, l'eau devient transparente : pas de ligne dure sur le sable
 	EMISSION = mix(lis_l_ecran(SCREEN_UV, 0.0, teinte), EMISSION, smoothstep(0.0, 0.10, epais));
 	ALBEDO = vec3(0.0);
@@ -165,6 +199,17 @@ void fragment() {
 	ROUGHNESS = mix(0.17, 0.28, smoothstep(20.0, 400.0, loin));      // plus lisse, un seul reflet du soleil peut devenir infini (point noir)
 	SPECULAR = 0.5 * (1.0 - blanc) * ombre;
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
+	if (genre == 3 && epais > 0.02) {
+		vec3 al = algues(p, creux, loin);
+		vec3 vert = mix(vec3(0.095, 0.150, 0.014), vec3(0.235, 0.260, 0.026), al.y) * mix(0.6, 1.05, al.z);
+		vert = mix(vert, vec3(0.230, 0.125, 0.020), step(0.90, al.y) * 0.8);          // quelques feuilles rousses
+		float al_ = al.x * smoothstep(0.02, 0.06, epais);
+		ALBEDO = vert * al_;
+		EMISSION = mix(EMISSION, vert * vec3(0.30, 0.34, 0.36) * ombre, al_);
+		ROUGHNESS = mix(ROUGHNESS, 0.62, al_);
+		SPECULAR = mix(SPECULAR, 0.25, al_);
+		NORMAL = normalize((VIEW_MATRIX * vec4(mix(N, vec3(0.0, 1.0, 0.0), al_), 0.0)).xyz);
+	}
 	if (oeil.y < monde.y - 0.02) {
 		// vue d'en dessous
 		EMISSION = sous * 0.75 + teinte * 0.4;

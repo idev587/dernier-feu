@@ -39,10 +39,10 @@ void fragment() {
 	ALPHA_TEXTURE_COORDINATE = place * vec2(textureSize(photos, 0));
 	float ao = mix(0.45, 1.0, smoothstep(0.0, 0.6, haut));
 	vec3 vert = c.rgb * mix(0.84, 1.16, ici.z);
-	vert = mix(vert, BLANC_NEIGE, neige_posee(ici.x * 0.75, haut * 0.6 + 0.2, ici.z) * 0.8) * mix(0.42, 1.0, ici.y);
+	vert = mix(vert, BLANC_NEIGE, neige_posee(ici.x * 0.75, haut * 0.6 + 0.2, ici.z) * 0.8) * mix(0.56, 1.0, ici.y);
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);      // éclairées comme le sol, des deux côtés
 	ALBEDO = vert * ao;
-	BACKLIGHT = vert * vec3(1.1, 1.2, 0.6) * 0.45 * ao;
+	BACKLIGHT = vert * vec3(1.15, 1.10, 0.45) * 0.80 * ao * (0.35 + contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz));
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.12;
 	AO = ao;

@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/ecorce.gdshader" id="1_toa7r"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/ecorce_jungle.webp" id="2_ply6u"]
+[ext_resource type="Texture2D" path="res://monde/mousse_couleur.png" id="3_ql5y8"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/ecorce_jungle_orm.webp" id="4_j3m3r"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/ecorce_jungle_relief.png" id="5_0cq0q"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_toa7r")
+shader_parameter/tronc = null
+shader_parameter/tronc_points = null
+shader_parameter/agite = null
+shader_parameter/couleur = ExtResource("2_ply6u")
+shader_parameter/relief = ExtResource("5_0cq0q")
+shader_parameter/orm = ExtResource("4_j3m3r")
+shader_parameter/mousse = ExtResource("3_ql5y8")
+shader_parameter/force_mousse = 0.45
+shader_parameter/haut_mousse = 1.2
+shader_parameter/teinte_mousse = null
+shader_parameter/bois_nu = null

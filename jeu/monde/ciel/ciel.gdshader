@@ -25,6 +25,7 @@ void sky() {
 
 	float s = dot(d, soleil);
 	if (!AT_CUBEMAP_PASS) {
+		c += eblouit(d, soleil);
 		c += vec3(1.0, 0.93, 0.80) * smoothstep(0.99984, 0.99994, s) * 22.0;
 	}
 

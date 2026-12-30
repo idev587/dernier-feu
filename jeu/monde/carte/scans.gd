@@ -6,7 +6,9 @@ extends Node3D
 ## que près du joueur.
 
 const NOMS := ["mousse_a", "mousse_b", "paroi_a", "paroi_b", "paroi_c", "falaise_ocre", "bloc_ocre", "bloc_ocre_b", "tronc_mort", "branche", "souche_a", "souche_b",
-	"rond_a", "rond_b", "rond_c", "rond_d", "amas"]
+	"rond_a", "rond_b", "rond_c", "rond_d", "amas",
+	"arche_geante", "surplomb", "croupe", "aiguille"]
+const GEANTS := ["arche_geante", "surplomb", "croupe", "aiguille"]
 const ROCS := ["rond_a", "rond_b", "rond_c", "rond_d", "amas"]
 const CASE := 32
 
@@ -23,7 +25,7 @@ static func fichiers() -> Array[String]:
 	var l: Array[String] = []
 	for nom: String in NOMS:
 		var k := 0
-		var dossier := "rocs" if nom in ROCS else "falaises"
+		var dossier := "rocs" if nom in ROCS else "geants" if nom in GEANTS else "falaises"
 		while ResourceLoader.exists("res://decor/%s/%s_%d.scn" % [dossier, nom, k]):
 			l.append("res://decor/%s/%s_%d.scn" % [dossier, nom, k])
 			k += 1
@@ -32,6 +34,9 @@ static func fichiers() -> Array[String]:
 
 func _ready() -> void:
 	name = "Scans"
+	var pierre: ShaderMaterial = load("res://monde/matieres/pierre_geante.tres")
+	pierre.set_shader_parameter("couleurs", load("res://sols/sols_couleur.webp"))
+	pierre.set_shader_parameter("reliefs", load("res://sols/sols_relief.webp"))
 	var monde := get_world_3d().scenario
 	for c in fichiers():
 		var nom := c.get_file().get_basename()

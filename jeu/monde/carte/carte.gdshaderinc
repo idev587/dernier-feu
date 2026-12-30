@@ -4,6 +4,7 @@ global uniform sampler2D carte_hauteurs : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D carte_biomes : filter_linear_mipmap, repeat_disable;     // sable, roche, forêt, herbe
 global uniform sampler2D carte_teintes : filter_linear_mipmap, repeat_disable;    // séquoias, hautes terres, arbres roux, humide
 global uniform sampler2D carte_lumiere : filter_linear_mipmap, repeat_disable;    // soleil, creux, ombre des arbres, neige
+global uniform sampler2D carte_lieux : filter_linear_mipmap, repeat_disable;      // marais, volcan, pic rouge, sentiers
 
 vec2 sur_la_carte(vec2 p) { return (p + 1408.5) / 2816.0; }
 
@@ -21,4 +22,8 @@ vec3 normale_du_sol(vec2 p, float e) {
 
 // La neige se pose sur ce qui regarde vers le haut. haut : la pente (1 = à plat), n : un bruit entre 0 et 1.
 float neige_posee(float neige, float haut, float n) { return smoothstep(0.42, 0.62, neige * (0.32 + 0.88 * smoothstep(0.15, 0.75, haut)) + (n - 0.5) * 0.35); }
+const vec3 VERS_LE_SOLEIL = vec3(-0.6873, 0.5592, 0.4636);      // le même que dans nuages.gd
+
+// Une feuille ne laisse passer la lumière que si on la regarde à contre-jour. regard : du point vers les yeux, dans le monde.
+float contre_jour(vec3 regard) { return 0.46 + 0.62 * pow(max(dot(-regard, VERS_LE_SOLEIL), 0.0), 4.0); }
 const vec3 BLANC_NEIGE = vec3(0.42, 0.480, 0.565);

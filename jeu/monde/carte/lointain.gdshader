@@ -8,9 +8,9 @@ global uniform vec3 oeil;
 
 uniform sampler2DArray photos : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray pentes : filter_linear_mipmap, repeat_disable;
-uniform vec4 formats[24];                    // centre et rayon de chaque espèce
+uniform vec4 formats[28];                    // centre et rayon de chaque espèce
 uniform vec2 debut = vec2(48.0, 55.0);       // il apparaît petit à petit entre ces distances
-uniform float plus_loin[24];                 // les plus hauts arbres deviennent une photo plus loin que les autres
+uniform float plus_loin[28];                 // les plus hauts arbres deviennent une photo plus loin que les autres
 uniform vec2 fin = vec2(100000.0, 100001.0);
 uniform vec3 soleil = vec3(0.0, 1.0, 0.0);
 
@@ -122,16 +122,19 @@ void fragment() {
 	n = vec3(tourne.x * n.x - tourne.y * n.z, n.y, tourne.y * n.x + tourne.x * n.z);
 	float creux = n4.a;
 
-	float ombre = mix(0.42, 1.0, infos.w);
+	float ombre = mix(0.50, 1.0, infos.w);
 	couleur *= mix(vec3(0.90, 0.92, 0.94), vec3(1.10, 1.06, 0.98), infos.z) * ombre;
 	float blanc = neige_posee(neige * 0.74, n.y * 0.75 + 0.20, fract(infos.z * 7.0) * 0.3 + creux * 0.6) * 0.86;
 	couleur = mix(couleur, BLANC_NEIGE * ombre, blanc);
-	ALBEDO = couleur * mix(0.40, 0.92, smoothstep(0.1, 0.95, creux));
-	BACKLIGHT = couleur * vec3(1.15, 1.25, 0.55) * 0.34 * creux;
+	// au loin, une forêt est plus sombre qu'un arbre seul : les couronnes se font de l'ombre entre elles
+	float masse = smoothstep(90.0, 380.0, -VERTEX.z) * (1.0 - blanc);
+	couleur *= mix(vec3(1.0), vec3(0.60, 0.70, 0.74), masse);
+	ALBEDO = couleur * mix(0.28, 0.84, smoothstep(0.1, 0.95, creux));
+	BACKLIGHT = couleur * vec3(1.15, 1.10, 0.42) * 0.55 * creux * (1.0 - 0.6 * masse) * contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	vec3 nv = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	NORMAL = dot(nv, nv) > 0.01 ? normalize(nv) : vec3(0.0, 0.0, 1.0);
 	ROUGHNESS = 0.72;
-	SPECULAR = 0.18 * creux;
+	SPECULAR = 0.26 * creux;
 	AO = creux;
-	AO_LIGHT_AFFECT = 0.55;
+	AO_LIGHT_AFFECT = 0.70;
 }

@@ -1,6 +1,6 @@
 class_name Eau
 extends Node3D
-## La mer, le lac, les étangs, la rivière et sa cascade.
+## La mer, le lac, les étangs, le marais, la rivière et sa cascade.
 
 var mer: MeshInstance3D
 var matieres: Array[ShaderMaterial] = []
@@ -13,6 +13,7 @@ func _ready() -> void:
 	pose("Lac", nappe(Carte.infos.lac), 1)
 	for e: Dictionary in Carte.infos.etangs:
 		pose("Etang", nappe(e), 1)
+	pose("Marais", nappe(Carte.infos.marais), 3)
 	var i := 0
 	for brin: Array in Carte.infos.riviere:
 		pose("Riviere%d" % i, ruban(brin, i == 1, 8.5 if i == 2 else 2.4), 2)
