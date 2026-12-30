@@ -12,6 +12,7 @@ import json, os, sys, time
 import numpy as np
 from numba import njit, prange
 from scipy.ndimage import gaussian_filter, map_coordinates, distance_transform_edt, zoom
+from scipy.spatial import cKDTree as cKDTree_
 
 N = 2816
 E = 1.3125
@@ -130,10 +131,11 @@ def relief():
     massif *= 1 - .55 * np.exp(-((XD - 40) / 70) ** 2 - ((ZD - 400) / 120) ** 2)          # la vallée d'où sort la rivière
     B['montagne'] = doux(20, 78, massif)
     B['neige'] = np.maximum(bosse(-475, 575, 345, 245, .1, .30), doux(118, 150, massif * (.75 + .4 * cretes(400, 51, 3, .5, x2, z2))))
-    B['savane'] = bosse(560, -440, 265, 215, -.4)
+    B['sequoia'] = bosse(560, -440, 265, 215, -.4)
     B['foret'] = bosse(610, 110, 270, 270, .3)
-    B['rose'] = bosse(-600, 130, 240, 210, .2)
-    B['automne'] = bosse(-560, -440, 275, 235, .4)
+    B['rocaille'] = bosse(-600, 130, 240, 210, .2)
+    B['sud'] = bosse(-560, -440, 275, 235, .4)
+    B['dore'] = np.clip(bosse(-470, 500, 470, 330, .1, .35) - B['neige'] * 1.2, 0, 1) * (1 - np.clip(massif / 60, 0, 1))      # une bande d'arbres roux, juste avant la neige
     B['plaine'] = np.maximum(bosse(120, -150, 330, 260, .3), bosse(-140, -420, 210, 260, 0.))
 
     # le plateau de neige : plus haut que le reste, avec de grandes congères rondes
@@ -141,8 +143,8 @@ def relief():
 
     # collines rondes dans les bosquets et la forêt, presque plat dans les plaines
     coll = np.clip(somme(230, 21, 3, .42) + .25, 0, None) ** 1.25
-    H += coll * 34 * np.clip(B['rose'] * 1.15 + B['foret'] * .75 + B['automne'] * .9 + .32, 0, 1.2) * doux(30, 260, cote) * (1 - .66 * B['plaine'])
-    H += np.clip(somme(180, 31, 3) + .1, 0, None) * 16 * B['savane'] * doux(40, 200, cote)
+    H += coll * 34 * np.clip(B['rocaille'] * 1.15 + B['foret'] * .75 + B['sud'] * .9 + .32, 0, 1.2) * doux(30, 260, cote) * (1 - .66 * B['plaine'])
+    H += np.clip(somme(180, 31, 3) + .1, 0, None) * 16 * B['sequoia'] * doux(40, 200, cote)
     B['raide'] = np.zeros_like(H)
     # quelques buttes de pierre dans la savane, comme des îlots
     for x, z, ra, ha in ((640, -385, 72, 44), (450, -570, 52, 32), (720, -260, 44, 28)):
@@ -150,7 +152,7 @@ def relief():
     for x, z, ra, ha in AIGUILLES:
         d = np.hypot(X - x * E, Z - z * E) / ra + somme(44, 95, 4) * .34; k = 1 - doux(.66, 1.0, d); H = H * (1 - k) + (np.maximum(H, -3.) + ha * (1 + .10 * somme(24, 96, 3))) * k; B['raide'] = np.maximum(B['raide'], 1 - doux(1.1, 1.6, d))
     # des falaises : le terrain se casse le long de longues lignes, et on trouve toujours un passage en pente douce à côté
-    ligne = somme(430, 161, 3, .42) + somme(60, 164, 3) * .055; marche = doux(-.012, .012, ligne - .10) * doux(.02, .30, somme(330, 171, 2) + .10) * doux(70, 200, cote) * (1 - B['montagne']) * (1 - .55 * B['savane'])
+    ligne = somme(430, 161, 3, .42) + somme(60, 164, 3) * .055; marche = doux(-.012, .012, ligne - .10) * doux(.02, .30, somme(330, 171, 2) + .10) * doux(70, 200, cote) * (1 - B['montagne']) * (1 - .55 * B['sequoia'])
     pres_du_depart = np.hypot(XD + 317, ZD + 62); pres_du_lac = np.hypot(XD + 214, ZD - 34); marche = marche * doux(120, 210, pres_du_depart) * doux(130, 210, pres_du_lac)
     H += marche * 15; B['raide'] = np.maximum(B['raide'], np.exp(-((ligne - .10) / .035) ** 2) * doux(.1, .4, marche + gaussian_filter(np.float32(marche), 8)))
 
@@ -164,8 +166,8 @@ def relief():
 
     # le bord de mer : plage en pente douce, falaises au nord et à l'est, fond marin
     falaise = np.clip(doux(-.05, .5, np.sin(an - .35)) * .9 + somme(300, 71, 2) * .7, 0, 1) ; falaise *= doux(.35, .75, falaise)
-    plage = np.clip(cote / 46., 0, 1); bas = 3.1 * plage ** 1.2
-    H = np.where(cote > 0, mele(np.minimum(H, bas + np.clip(cote - 26, 0, None) * .42), H * doux(-4, 14, cote), falaise), 0)
+    plage = np.clip(cote / 66., 0, 1); bas = 3.3 * plage ** 1.15
+    H = np.where(cote > 0, mele(np.minimum(H, bas + np.clip(cote - 44, 0, None) * .30), H * doux(-4, 14, cote), falaise), 0)
     fond = np.where(cote < 0, -np.clip(-cote, 0, None) * mele(.060, .30, falaise), 0); H = H + np.maximum(fond, -34 + somme(120, 73, 3) * 2)
     return H.astype(np.float32), cote.astype(np.float32), {k: v.astype(np.float32) for k, v in B.items()}, falaise.astype(np.float32)
 
@@ -229,25 +231,27 @@ def creuse_l_eau(H, cote):
     h = h + HAUT_CASCADE * (np.arange(len(h)) < kc) * np.clip(np.arange(len(h)) / 40, 0, 1)      # la marche, d'un coup
     b = np.minimum(lire(bas) - 1.0, NIVEAU_LAC); b[0] = NIVEAU_LAC; b = np.minimum.accumulate(b); b = np.clip(b, .0, None); b = np.minimum.accumulate(gaussian_filter(b, 6, mode='nearest')); b = np.minimum(b, NIVEAU_LAC); k = int(np.argmax(map_coordinates(cote, [bas[:, 1] + N // 2, bas[:, 0] + N // 2], order=1) < 30)) or len(b); b = np.maximum(b * doux(len(b), k - 40, np.arange(len(b))), 0.)
     b = np.minimum.accumulate(b)
-    lh = np.linspace(3.2, 6.6, len(haut)) * np.clip(.25 + np.arange(len(haut)) / 12, 0, 1); lb = np.linspace(6.4, 9.5, len(bas)); lb[-40:] = np.linspace(lb[-40], 17, 40)          # largeur (m)
-    lh = lh * (1 + .16 * np.sin(np.arange(len(haut)) * .13)); lh[kc:kc + 7] = np.maximum(lh[kc:kc + 7], [15, 16, 15, 13, 11, 9, 7.5]); lb = lb * (1 + .18 * np.sin(np.arange(len(bas)) * .11 + 1))
+    lh = np.linspace(4.5, 13., len(haut)) * np.clip(.25 + np.arange(len(haut)) / 12, 0, 1); lb = np.linspace(15., 24., len(bas)); lb[-40:] = np.linspace(lb[-40], 44, 40)          # largeur (m)
+    lh = lh * (1 + .16 * np.sin(np.arange(len(haut)) * .13)); lh[kc:kc + 7] = np.maximum(lh[kc:kc + 7], [15, 16, 15, 13, 11, 9, 7.5]); lb = lb * (1 + .24 * np.sin(np.arange(len(bas)) * .11 + 1) + .10 * np.sin(np.arange(len(bas)) * .047))
     P = np.vstack([haut, bas]); niv = np.r_[h, b]; larg = np.r_[lh, lb]; brin = np.r_[np.zeros(len(haut)), np.ones(len(bas))]
     # pour chaque case : le point de rivière le plus proche
     lit = np.ones((N, N), bool); id_ = np.zeros((N, N), np.int32); fin = 2
     for q in range(len(P)):
         i, j = int(round(P[q, 0])) + N // 2, int(round(P[q, 1])) + N // 2; lit[j, i] = False; id_[j, i] = q
     from scipy.spatial import cKDTree
-    pres = distance_transform_edt(lit) < 70; J, I = np.nonzero(pres); d, k = cKDTree(P).query(np.c_[X[J, I], Z[J, I]], k=4); w = 1 / (d ** 2 + .3); w /= w.sum(1, keepdims=True); nv = (niv[k] * w).sum(1); lg = (larg[k] * w).sum(1); d = d[:, 0]
-    d = d + somme(26, 81, 3)[J, I] * 1.6 * doux(1, 6, d)
-    b = lg / 2; prof = 1.05
+    pres = distance_transform_edt(lit) < 100; J, I = np.nonzero(pres); d, k = cKDTree(P).query(np.c_[X[J, I], Z[J, I]], k=4); w = 1 / (d ** 2 + .3); w /= w.sum(1, keepdims=True); nv = (niv[k] * w).sum(1); lg = (larg[k] * w).sum(1); d = d[:, 0]
+    d = d + somme(26, 81, 3)[J, I] * 1.6 * doux(1, 6, d) + somme(70, 84, 2)[J, I] * 4.5 * doux(3, 10, d) * brin[k[:, 0]]
+    b = lg / 2; prof = 1.05 + .75 * brin[k[:, 0]]
     fond = nv - prof * (1 - (np.clip(d / b, 0, 1)) ** 2) - .05
-    berge = nv + .22 * doux(b, b + 2.5, d) + np.clip(d - b - 2.0, 0, None) * .16 + (np.clip(d - b - 9, 0, None) / 13) ** 1.7 * 2.2
+    raide = nv + .22 * doux(b, b + 2.5, d) + np.clip(d - b - 2.0, 0, None) * .16 + (np.clip(d - b - 9, 0, None) / 13) ** 1.7 * 2.2
+    plate = nv + .10 * doux(b, b + 2.5, d) + np.clip(d - b - 1.0, 0, None) * .062 + (np.clip(d - b - 17, 0, None) / 15) ** 1.7 * 2.4          # en aval : de larges bancs de sable
+    berge = mele(raide, plate, brin[k[:, 0]])
     cible = np.where(d < b, fond, np.minimum(berge, np.maximum(H[J, I], nv + .25)))
-    k = (1 - doux(b + 9, b + 46, d)) * doux(-4, 30, cote[J, I]); v = H[J, I]; cible = np.where(cote[J, I] < 8, np.minimum(cible, np.maximum(v, -.9)), cible); H[J, I] = np.where(d < b + 1, cible, mele(v, np.minimum(v, cible) if False else np.where(v > cible, mele(v, cible, k), np.maximum(v, cible * k + v * (1 - k))), 1))
+    k = (1 - doux(b + 9 + 12 * brin[k[:, 0]], b + 46 + 26 * brin[k[:, 0]], d)) * doux(-4, 30, cote[J, I]); v = H[J, I]; cible = np.where(cote[J, I] < 8, np.minimum(cible, np.maximum(v, -.9)), cible); H[J, I] = np.where(d < b + 1, cible, mele(v, np.minimum(v, cible) if False else np.where(v > cible, mele(v, cible, k), np.maximum(v, cible * k + v * (1 - k))), 1))
     # le mini-lac : une cuvette, avec une rive en pente douce
     dl = lac_distance(X, Z); bord = (dl - 1) * 66
-    cuve = NIVEAU_LAC - 5.2 * (1 - np.clip(dl, 0, 1) ** 2.2) - .06; rive = NIVEAU_LAC + .10 + np.clip(bord, 0, None) * .085 + (np.clip(bord - 14, 0, None) / 20) ** 1.6 * 2.
-    k = 1 - doux(16, 62, bord); H2 = np.where(dl < 1, np.minimum(cuve, NIVEAU_LAC - .06), mele(H, np.where(H > rive, rive, np.maximum(H, rive)), k))
+    cuve = NIVEAU_LAC - 5.2 * (1 - np.clip(dl, 0, 1) ** 2.2) - .06; rive = NIVEAU_LAC + .08 + np.clip(bord, 0, None) * .060 + (np.clip(bord - 22, 0, None) / 20) ** 1.6 * 2.
+    k = 1 - doux(24, 76, bord); H2 = np.where(dl < 1, np.minimum(cuve, NIVEAU_LAC - .06), mele(H, np.where(H > rive, rive, np.maximum(H, rive)), k))
     # l'entrée et la sortie de la rivière restent ouvertes
     lit_d = np.full((N, N), 1e3, np.float32); lit_d[J, I] = d - b; ouvre = (lit_d < 1.) & (dl > 1); H2[ouvre] = np.minimum(H2[ouvre], H[ouvre])
     niveau = np.full((N, N), -100., np.float32); m = d < b + 5; niveau[J[m], I[m]] = nv[m]; niveau[dl < 1.10] = NIVEAU_LAC; niveau[(cote < 45) & (H2 < 2)] = np.maximum(niveau[(cote < 45) & (H2 < 2)], 0.)
@@ -318,10 +322,10 @@ def pentes(H, s=1.):
 if __name__ == '__main__' and '--plan' not in sys.argv:                       # --plan : refaire seulement la végétation
     H, cote, B, falaise = relief()
     if not VITE:
-        dis('la pluie'); dur = np.clip(.05 + B['montagne'] * .95 + (B['rose'] + B['foret'] + B['automne']) * .10, .01, 1.).astype(np.float32)
+        dis('la pluie'); dur = np.clip(.05 + B['montagne'] * .95 + (B['rocaille'] + B['foret'] + B['sud']) * .10, .01, 1.).astype(np.float32)
         H = pluie(H, dur, int(3_400_000 * E * E), 3); dis('éboulis')
     talus = (np.clip(.52 + .85 * B['montagne'] + .8 * falaise, .4, 1.5) + B['raide'] * 5.).astype(np.float32); H = eboule(H, talus, 30 if VITE else 60)
-    H = mele(H, gaussian_filter(H, 5), np.clip(B['plaine'] * .9 + B['savane'] * .4 + B['neige'] * (1 - B['montagne']) * .5, 0, .95) * (cote > 0) * (1 - B['raide'])); H = mele(H, gaussian_filter(H, 3.2), (1 - B['montagne']) * (1 - falaise * .7) * (1 - B['raide'])); H = mele(H, gaussian_filter(H, 1.1), .6 * (1 - .5 * B['raide']))
+    H = mele(H, gaussian_filter(H, 5), np.clip(B['plaine'] * .9 + B['sequoia'] * .4 + B['neige'] * (1 - B['montagne']) * .5, 0, .95) * (cote > 0) * (1 - B['raide'])); H = mele(H, gaussian_filter(H, 3.2), (1 - B['montagne']) * (1 - falaise * .7) * (1 - B['raide'])); H = mele(H, gaussian_filter(H, 1.1), .6 * (1 - .5 * B['raide']))
     dis('la rivière et le lac'); H, niveau, lit_d, dl, riv = creuse_l_eau(H, cote)
     H, etangs = creuse_les_etangs(H, niveau, lit_d)
     H = np.where(np.minimum(np.minimum(lit_d, (dl - 1) * 66), 99) > 14, H, gaussian_filter(H, .8)).astype(np.float32)
@@ -333,11 +337,15 @@ if __name__ == '__main__' and '--plan' not in sys.argv:                       # 
 
 
 # ---------------------------------------------------------------- ce qui pousse où
-ARBRES = 'chene erable bouleau saule cerisier pommier vieux dore hetre jacaranda acacia palmier_1 palmier_2 aride'.split()
+ARBRES = 'geant sequoia jungle_1 jungle_2 elance arborescente_1 arborescente_2 cycas_1 cycas_2 cocotier_1 cocotier_2 chene hetre vieux erable dore bouleau saule aride'.split()
 ROCHERS = 'moussu bloc dalles dressee galets fleuri arche piton'.split()
-DIVERS = 'cactus buisson hibiscus roseaux'.split()
-SCANS = [f'mousse_a_{k}' for k in range(6)] + [f'mousse_b_{k}' for k in range(7)] + 'paroi_a_0 paroi_b_0 paroi_c_0 falaise_ocre_0 bloc_ocre_0 bloc_ocre_b_0 tronc_mort_0 branche_0 souche_a_0 souche_b_0'.split()
-ARRIVEE = (317. * E, -62. * E)            # là où commence le joueur : une butte au-dessus du lac, face à la montagne
+DIVERS = 'cycas_bas fougere_geante bananier buisson roseaux'.split()
+RONDS = 'rond_a_0 rond_b_0 rond_c_0 rond_c_1 rond_d_0'.split()
+SCANS = [f'mousse_a_{k}' for k in range(6)] + [f'mousse_b_{k}' for k in range(7)] + 'paroi_a_0 paroi_b_0 paroi_c_0 falaise_ocre_0 bloc_ocre_0 bloc_ocre_b_0 tronc_mort_0 branche_0 souche_a_0 souche_b_0 amas_0'.split() + RONDS
+ARRIVEE = (96., -352.)                    # là où commence le joueur : une berge de sable au bord de la rivière, face à la montagne
+
+# Les arbres dessinés pour les versions d'avant sont agrandis : dans ARK, une forêt fait 15 à 20 m de haut.
+GRANDIT = dict(chene=1.55, hetre=1.42, vieux=1.5, erable=1.5, dore=1.5, bouleau=1.4, saule=1.3, aride=1.3, cocotier_1=1.15, cocotier_2=1.15)
 
 
 @njit(cache=True)
@@ -362,77 +370,133 @@ def semis(cx, cz, chance, rayon, essais, graine, case=4.):
 
 def cartes(D):
     """Les images que le jeu lit pour peindre le sol et choisir l'herbe."""
-    H = D['H']; B = {k[2:]: D[k] for k in D.files if k.startswith('b_')}; p, gx, gz = pentes(H, .8); n1 = somme(38, 201, 4); n2 = somme(9, 211, 3); eau = D['niveau'] - H; bord = np.minimum(D['lit_d'], (D['dl'] - 1) * 66)
-    neige = doux(.34, .62, B['neige'] + n1 * .16 + n2 * .05) * doux(2.5, 6, H); sable = (1 - doux(2.5, 3.7, H + n1 * .5)) * (1 - .9 * D['falaise'] * (p > .55))
+    H = D['H']; B = {k[2:]: D[k] for k in D.files if k.startswith('b_')}; p, gx, gz = pentes(H, .8)
+    n1 = somme(38, 201, 4); n2 = somme(9, 211, 3); eau = D['niveau'] - H; bord = np.minimum(D['lit_d'], (D['dl'] - 1) * 66)
+
+    neige = doux(.34, .62, B['neige'] + n1 * .16 + n2 * .05) * doux(2.5, 6, H)
+    # le sable : les plages, et de larges berges le long de la rivière, du lac et des étangs
+    plage = (1 - doux(3.0, 4.6, H + n1 * .7)) * (1 - .9 * D['falaise'] * (p > .55))
+    berge = (1 - doux(7, 17, bord + n1 * 9 + n2 * 2)) * (1 - doux(.22, .42, p)) * (1 - doux(.15, .5, B['montagne'])) * (H > .3)
+    sable = np.maximum(plage, berge) * (1 - neige)
     haut = doux(120, 185, H + n1 * 16) * .75; roche = np.clip(np.maximum(doux(.60, .92, p + n2 * .10), haut * doux(.18, .5, p + n1 * .15)), 0, 1)
-    foret = np.clip(B['foret'] + B['automne'] * .8 + doux(.25, .6, B['montagne']) * .25, 0, 1); foret = foret * doux(-.35, .35, n1 + foret - .35) * (1 - neige * .85)
-    humide = (1 - doux(.4, 3.2, bord + n2 * .8)) * (H > .6); humide = np.maximum(humide, (eau > 0) & (H > .3))
-    herbe = np.clip((1 - sable) * (1 - roche) * (1 - .62 * foret) * (1 - humide), 0, 1); herbe *= (H > 1.8) * (1 - .97 * neige); sec = np.clip(B['savane'] * 1.1, 0, 1) * (1 - sable)
+
+    # la jungle : à l'est et au sud-ouest ; les séquoias : au sud-est
+    foret = np.clip(np.maximum(B['foret'], B['sud']) + doux(.25, .6, B['montagne']) * .25, 0, 1); foret = foret * doux(-.35, .35, n1 + foret - .35) * (1 - neige * .85) * (1 - sable)
+    rouge = np.clip(B['sequoia'] * 1.15, 0, 1) * (1 - sable) * (1 - neige)
+    humide = np.maximum((eau > 0) & (H > .3), (1 - doux(.0, 1.3, bord + n2 * .8)) * (H > .6))
+
+    # l'herbe : seulement des plaques, et presque seulement dans les plaines
+    libre = np.clip(1 - B['foret'] - B['sud'] - B['sequoia'] - B['neige'] - B['montagne'], 0, 1)
+    plaque = doux(.16, .34, somme(64, 401, 3) + n2 * .10)
+    herbe = plaque * np.clip(B['plaine'] * 1.0 + libre * .45, 0, 1) * (1 - sable) * (1 - roche) * (1 - .9 * foret) * (1 - rouge) * (1 - humide) * (1 - doux(.20, .42, p)) * (H > 1.8) * (1 - .97 * neige)
     T = lambda a, b, c, d: np.uint8(np.clip(np.dstack([a, b, c, d]), 0, 1) * 255 + .5)
-    return dict(sable=sable, roche=roche, foret=foret, herbe=herbe, sec=sec, rose=np.clip(np.maximum(B['rose'], .85 * (1 - doux(22, 46, np.hypot(X - ARRIVEE[0], Z - ARRIVEE[1]) + n1 * 26))), 0, 1) * (1 - neige), automne=np.clip(B['automne'], 0, 1) * (1 - neige), humide=humide, neige=neige, pente=p, bord=bord, eau=eau, n1=n1, T=T)
+    return dict(sable=sable, roche=roche, foret=foret, herbe=herbe, rouge=rouge, rocaille=np.clip(B['rocaille'], 0, 1) * (1 - neige), dore=np.clip(B['dore'], 0, 1) * (1 - neige), humide=humide, neige=neige, pente=p, bord=bord, eau=eau, n1=n1, libre=libre, T=T)
 
 
 def plante(D, C):
     H = D['H']; cote_ = D['cote']; B = {k[2:]: D[k] for k in D.files if k.startswith('b_')}; p = C['pente']; n1 = C['n1']; bosq = somme(95, 301, 3); g = np.random.default_rng(5)
-    seche = (C['eau'] < -.12) & (H > 1.2); mont = B['montagne']; libre = np.clip(1 - B['foret'] - B['rose'] - B['automne'] - B['savane'] - B['neige'], 0, 1); froid = C['neige']; pas_raide = 1 - doux(.45, .75, p)
+    seche = (C['eau'] < -.12) & (H > 1.2); mont = B['montagne']; froid = C['neige']; pas_raide = 1 - doux(.45, .75, p); jungle = np.maximum(B['foret'], B['sud']); libre = C['libre']; bord = C['bord']
+    au_sec = 1 - C['sable']                                   # les grands arbres s'arrêtent où le sable commence
+    S = {a: [] for a in ARBRES + ROCHERS + DIVERS + SCANS}; h = lambda a, b: float(map_coordinates(H, [[b + N // 2], [a + N // 2]], order=1)[0]); R = lambda a, b: map_coordinates(H, [np.asarray(b) + N // 2, np.asarray(a) + N // 2], order=1)
+    def lis(m, x, z): return m[(np.asarray(z) + N // 2).astype(int), (np.asarray(x) + N // 2).astype(int)]
+    def seme(chance, rayon, essais, graine): return semis(0, 0, chance.astype(np.float32), np.full((N, N), rayon, np.float32) if np.isscalar(rayon) else rayon.astype(np.float32), int(essais * E * E), graine)
+
     # une vue dégagée sur le lac et la montagne depuis l'arrivée
-    ax, az = ARRIVEE; u = X - ax; v = Z - az; d = np.hypot(u, v); an = np.degrees(np.arctan2(u, v)); vue = 1 - .92 * (1 - doux(13, 25, np.abs(an + 25))) * (1 - doux(220, 430, d)); vue = np.minimum(vue, doux(5, 12, d))
+    ax, az = ARRIVEE; u = X - ax; v = Z - az; d = np.hypot(u, v); an = np.degrees(np.arctan2(u, v)); vue = 1 - .80 * (1 - doux(6, 15, np.abs(an + 12))) * (1 - doux(260, 480, d)); vue = np.minimum(vue, doux(4, 9, d))
+
+    # ---------------- les grands arbres
     ch, ra = np.zeros((N, N), np.float32), np.full((N, N), 7., np.float32)
     def zone(k, chance, rayon): nonlocal ch, ra; ch = np.maximum(ch, k * chance); ra = np.where(k * chance >= ch - 1e-6, rayon, ra)
-    zone(libre * (1 - mont), .010 + .75 * doux(.30, .70, bosq), 7.0); zone(doux(.2, .55, B['foret']), .95, 5.0); zone(doux(.2, .55, B['rose']), .30 + .5 * doux(-.2, .5, bosq), 7.4); zone(doux(.2, .5, B['automne']), .75, 5.4)
-    zone(doux(.25, .6, B['savane']), .10 + .22 * doux(.1, .6, bosq), 13.); zone(doux(.35, .65, B['neige']) * (1 - doux(70, 115, H) * mont), .10 + .55 * doux(.05, .6, bosq), 6.6); zone(doux(.1, .5, mont) * (1 - doux(70, 125, H)), .55 * doux(-.15, .35, bosq), 6.0)
-    plage = (1 - doux(4.2, 6.5, H)) * (H > 1.7) * (1 - D['falaise'] * .7) * (1 - doux(.15, .4, B['neige'])); zone(plage, .55 * doux(-.05, .5, somme(70, 311, 3)), 4.6); rive = (C['bord'] > 1.8) * (1 - doux(9, 15, C['bord'])) * (H > 5) * (1 - froid) * (1 - B['savane'] * .8); zone(rive, .28 * doux(-.2, .4, somme(40, 313, 2)), 8.)
-    ch *= seche * pas_raide * vue * (1 - doux(.5, .9, C['roche'])); ch = np.where(C['bord'] < 1.6, 0, ch); x, z = semis(0, 0, ch.astype(np.float32), ra.astype(np.float32), int(900_000 * E * E), 11); I = lambda m: m[(z + N // 2).astype(int), (x + N // 2).astype(int)]
-    dis('arbres', len(x)); esp = np.empty(len(x), object); melange = lambda **k: (list(k), np.array(list(k.values())) / sum(k.values()))
-    M = dict(libre=melange(chene=.30, erable=.18, pommier=.16, hetre=.14, cerisier=.08, bouleau=.14), foret=melange(hetre=.42, chene=.20, erable=.17, vieux=.11, bouleau=.10), rose=melange(cerisier=.52, jacaranda=.34, pommier=.14), automne=melange(dore=.78, bouleau=.14, erable=.08), savane=melange(acacia=.88, aride=.12), neige=melange(bouleau=.44, hetre=.20, aride=.24, vieux=.12), montagne=melange(bouleau=.34, hetre=.36, vieux=.18, erable=.12), plage=melange(palmier_1=.55, palmier_2=.45), rive=melange(saule=.72, bouleau=.28))
-    P = dict(libre=I(libre) * .8, foret=I(B['foret']) * 1.3, rose=I(B['rose']) * 1.3, automne=I(B['automne']) * 1.4, savane=I(B['savane']) * 1.3, neige=I(froid) * 3., montagne=I(mont) * 1.1, plage=I(plage) * 4., rive=I(rive.astype(np.float32)) * 2.2); K = list(P); W = np.array([P[k] for k in K]) ** 3 + 1e-9; W /= W.sum(0); cu = np.cumsum(W, 0); q = np.argmax(cu > g.random(len(x)), 0)
+    bois = doux(.08, .28, bosq)                               # dans les plaines : des bois bien serrés, et de grands vides entre eux
+    zone(libre, .004 + .80 * bois, 5.2); zone(doux(.2, .5, jungle), .80 * doux(-.55, -.15, bosq), 6.4); zone(doux(.2, .5, B['sequoia']), .55, 10.5); zone(doux(.25, .6, B['dore']), .60 * doux(-.25, .2, bosq), 6.8)
+    zone(doux(.35, .65, B['neige']) * (1 - doux(70, 115, H) * mont), .06 + .50 * doux(.05, .5, bosq), 7.2); zone(doux(.1, .5, mont) * (1 - doux(70, 125, H)), .45 * doux(-.15, .35, bosq), 7.0)
+    ch *= seche * pas_raide * vue * (1 - doux(.5, .9, C['roche'])) * au_sec; ch = np.where(bord < 3, 0, ch); x, z = seme(ch, ra, 900_000, 11); dis('arbres', len(x))
+    M = dict(libre=dict(elance=.66, chene=.16, hetre=.18), jungle=dict(jungle_1=.36, jungle_2=.30, hetre=.14, chene=.10, elance=.10), sequoia=dict(geant=.46, sequoia=.54), dore=dict(dore=.80, erable=.20), neige=dict(bouleau=.42, aride=.34, hetre=.24), montagne=dict(hetre=.44, elance=.32, vieux=.24))
+    P = dict(libre=lis(libre, x, z) * .8, jungle=lis(jungle, x, z) * 1.3, sequoia=lis(B['sequoia'], x, z) * 1.4, dore=lis(B['dore'], x, z) * 1.2, neige=lis(froid, x, z) * 3., montagne=lis(mont, x, z) * 1.1)
+    K = list(P); W = np.array([P[k] for k in K]) ** 3 + 1e-9; W /= W.sum(0); q = np.argmax(np.cumsum(W, 0) > g.random(len(x)), 0)
     # les espèces poussent par familles : le même bruit choisit la même espèce entre voisins
-    fam = np.clip(.5 + .62 * _vagues(np.float32(x)[None], np.float32(z)[None], 34., 321)[0] + g.normal(0, .17, len(x)), 0, .9999)
-    for i in range(len(x)): l, w = M[K[q[i]]]; esp[i] = l[int(np.searchsorted(np.cumsum(w), fam[i] * .999999))]
-    S = {a: [] for a in ARBRES + ROCHERS + DIVERS + SCANS}; h = lambda a, b: float(map_coordinates(H, [[b + N // 2], [a + N // 2]], order=1)[0]); R = lambda a, b: map_coordinates(H, [np.asarray(b) + N // 2, np.asarray(a) + N // 2], order=1)
-    y = R(x, z); t = np.clip(g.normal(1., .10, len(x)), .80, 1.24)
-    for e in ARBRES: m = esp == e; S[e] = np.c_[x[m], y[m] - .04 - I(p)[m] * .10, z[m], g.random(m.sum()) * 360, t[m]]
-    # rochers : petits et moyens un peu partout, de gros blocs sur les pentes de la montagne
-    ch = .10 + .9 * C['roche'] * mont + .25 * doux(.2, .6, mont) + .30 * B['savane'] * doux(0, .5, n1) + .18 * plage + .75 * (np.abs(C['bord'] - .5) < 3.5) + .12 * B['foret'] + .06 * B['rose']; ch *= (H > .4) * (C['eau'] < .5) * doux(8, 16, d)
-    ch = ch * np.clip(.35 + 1.2 * somme(60, 331, 3), .06, 1) * .9; ch = ch * (1 - .9 * doux(130, 190, H)); rx, rz = semis(0, 0, ch.astype(np.float32), np.full((N, N), 10., np.float32), int(42_000 * E * E), 13); I2 = lambda m: m[(rz + N // 2).astype(int), (rx + N // 2).astype(int)]; pr = np.c_[I2(C['pente'])]; dis('rochers', len(rx))
-    for i in range(len(rx)):
-        a, b = rx[i], rz[i]; m_, e_, s_, f_, ri = (float(k[int(b) + N // 2, int(a) + N // 2]) for k in (mont, B['foret'] + B['automne'], B['savane'] + plage, B['rose'] + libre * .5, 1. * (C['bord'] < 4.)))
-        c = [('moussu', e_ * 1.4 + ri * .5 + .1), ('bloc', m_ + .25), ('dalles', s_ + .06), ('dressee', m_ * .8 + f_ * .3), ('galets', ri * 2.5 + float(plage[int(b) + N // 2, int(a) + N // 2])), ('fleuri', f_ * .9 + .05), ('arche', s_ * .10 + .01), ('piton', m_ * .7 + s_ * .15)]; w = np.array([k for _, k in c]); e = c[g.choice(8, p=w / w.sum())][0]
-        t = float(np.exp(g.normal(.02, .32))) * (1 + 1.1 * m_ * (g.random() < .5)); t = float(np.clip(t, .5, 3.2)); t = min(t, 1.1) if e == 'galets' else t; pe = float(C['pente'][int(b) + N // 2, int(a) + N // 2]); S[e].append([a, h(a, b) - .07 * t - pe * .55 * t, b, g.random() * 360, t])
-    dessus = H - gaussian_filter(H, 14); gros = (C['roche'] * mont * (H > 40) * (H < 190) * (p < 1.3) * (dessus < 1.)).astype(np.float32) * .4; bx, bz = semis(0, 0, gros, np.full((N, N), 26., np.float32), int(6000 * E * E), 17); dis('gros blocs', len(bx))
-    for a, b in zip(bx, bz): e = ('bloc', 'piton', 'dressee', 'dalles')[g.integers(4)]; t = float(g.uniform(3.2, 6.8)); S[e].append([a, h(a, b) - .75 * t, b, g.random() * 360, t])
+    fam = np.clip(.5 + .62 * _vagues(np.float32(x)[None], np.float32(z)[None], 34., 321)[0] + g.normal(0, .17, len(x)), 0, .9999); esp = np.empty(len(x), object)
+    for i in range(len(x)):
+        m = M[K[q[i]]]; l, w = list(m), np.array(list(m.values())); hasard = g.random() if K[q[i]] in ('sequoia', 'jungle') else fam[i]; esp[i] = l[int(np.searchsorted(np.cumsum(w / w.sum()), hasard * .999999))]
+    y = R(x, z); t = np.clip(g.normal(1., .12, len(x)), .78, 1.28); pe = lis(p, x, z)
+    for e in ARBRES: m = esp == e; f = GRANDIT.get(e, 1.); S[e] = [np.c_[x[m], y[m] - (.04 + pe[m] * .10) * f - (.30 + pe[m] * 2.4 if e == 'geant' else 0.), z[m], g.random(m.sum()) * 360, t[m] * f]]
+    grands = cKDTree_(np.c_[x, z])
+
+    # ---------------- les plantes préhistoriques, entre les grands arbres et sur les berges
+    plage = (1 - doux(4.2, 7.0, H)) * (H > 1.5) * (1 - D['falaise'] * .7) * (1 - doux(.15, .4, B['neige'])); berge = C['sable'] * (H > 1.5) * (bord > 1.5); chaud = (1 - doux(.05, .3, froid)) * (1 - doux(40, 90, H))
+    def petits(chance, rayon, essais, graine, choix, ecart, tailles):
+        """Sème des arbres plus petits, à bonne distance des gros troncs. choix : espèce → part."""
+        a, b = seme(chance * seche * pas_raide * chaud * doux(7, 12, d) * (.10 + .90 * vue), rayon, essais, graine); ok = grands.query(np.c_[a, b])[0] > ecart; a, b = a[ok], b[ok]; e_ = g.choice(list(choix), len(a), p=np.array(list(choix.values())) / sum(choix.values()))
+        for e in choix: m = e_ == e; S[e].append(np.c_[a[m], R(a[m], b[m]) - .06, b[m], g.random(m.sum()) * 360, g.uniform(*tailles, m.sum()) * GRANDIT.get(e, 1.)])
+        return len(a)
+    f1 = somme(70, 311, 3); f2 = somme(34, 313, 3)
+    dis('palmiers', petits(plage * .60 * doux(.0, .45, f1) + berge * .16 * doux(.05, .4, f1), 4.2, 700_000, 61, dict(cocotier_1=.42, cocotier_2=.34, cycas_2=.24), 2.5, (.80, 1.25)))
+    dis('cycas', petits((berge * .55 + plage * .35 + .10 * libre * doux(4, 9, bord) * (1 - doux(16, 40, bord))) * doux(.02, .35, f2), 3.0, 700_000, 63, dict(cycas_1=.62, cycas_2=.38), 1.8, (.70, 1.25)))
+    dis('fougères arborescentes', petits(jungle * .42 * doux(-.25, .25, f2) + B['sequoia'] * .07 + libre * bois * .10, 4.4, 500_000, 65, dict(arborescente_1=.58, arborescente_2=.42), 2.2, (.75, 1.25)))
+    # quelques saules au bord du lac et près de la cascade
+    a, b = seme((bord > 5) * (1 - doux(12, 20, bord)) * (H > 12) * seche * (1 - froid) * doux(.15, .4, f1) * .05 * vue, 16., 200_000, 67); S['saule'].append(np.c_[a, R(a, b) - .06, b, g.random(len(a)) * 360, g.uniform(.9, 1.2, len(a)) * 1.3])
+    for e in ARBRES: S[e] = np.concatenate(S[e])
+
+    def basses(nom, chance, rayon, essais, graine, tailles):
+        a, b = seme(chance * seche * pas_raide * doux(4, 8, d) * (.35 + .65 * vue), rayon, essais, graine); S[nom] = np.c_[a, R(a, b) - .05, b, g.random(len(a)) * 360, g.uniform(*tailles, len(a))]; dis(nom, len(a))
+    f3 = somme(26, 341, 3); f4 = somme(30, 351, 3)
+    basses('cycas_bas', chaud * (berge * .50 * doux(-.02, .30, f3) + plage * .35 * doux(.05, .35, f3) + jungle * .16 * doux(.1, .4, f3) + libre * .10 * doux(.22, .42, f3)), 1.7, 900_000, 19, (.65, 1.35))
+    basses('fougere_geante', chaud * (jungle * .60 * doux(-.05, .30, f4) + B['sequoia'] * .32 * doux(.0, .32, f4) + libre * bois * .22 * doux(.05, .3, f4)), 1.8, 900_000, 23, (.65, 1.40))
+    basses('bananier', chaud * (jungle * .16 * doux(.12, .38, -f3) + berge * .16 * doux(.15, .4, -f3) + plage * .16 * doux(.12, .35, -f3)), 2.4, 500_000, 29, (.70, 1.45))
+    basses('buisson', (jungle * .16 + B['sequoia'] * .20 + .08 * libre * bois + .10 * B['dore'] + .16 * doux(.1, .5, mont) * (H < 130)) * (1 - .75 * froid) * doux(.0, .4, somme(42, 353, 3)) * au_sec, 2.8, 500_000, 31, (.75, 1.6))
+    c = ((C['eau'] > -.10) & (C['eau'] < .42) & (H > 3)) * doux(.10, .40, somme(24, 371, 2)) * (1 - froid); a, b = seme(c, .85, 2_000_000, 33); S['roseaux'] = np.c_[a, R(a, b) - .04, b, g.random(len(a)) * 360, g.uniform(.7, 1.15, len(a))]
+
+    # ---------------- les gros rochers gris, en famille : un énorme, et des plus petits serrés autour
+    def pose(nom, a, b, enfonce, angle, t):
+        if abs(a) < N / 2 - 9 and abs(b) < N / 2 - 9: S[nom].append([a, h(a, b) - enfonce, b, angle % 360, t])
+    TAILLE = dict(rond_a_0=(3.6, .54), rond_b_0=(3.9, .65), rond_c_0=(7.4, .25), rond_c_1=(7.4, .21), rond_d_0=(2.1, .88))       # pour un rocher d'environ 4 m : agrandissement, hauteur du modèle
+    def rond(a, b, grosseur, enfonce=.18): nom = RONDS[g.integers(5)]; f, ht = TAILLE[nom]; t = f * grosseur; pose(nom, a, b, enfonce * ht * t + .15 * G(p, a, b) * t * ht * 2, g.random() * 360, t)
+    G = lambda m, a, b: float(m[min(max(int(b) + N // 2, 0), N - 1), min(max(int(a) + N // 2, 0), N - 1)])
+    rivage = (H > -.9) * (H < 5.) * (1 - doux(.15, .4, B['neige']));      # la plage, jusqu'au bord de l'eau
+    bancs = berge * (bord > 0) * (bord < 16); pied = doux(.14, .30, gaussian_filter(p, 6)) * (p < .45)
+    c = (bancs * .60 + rivage * .75 + libre * .10 + .55 * B['rocaille'] * doux(-.1, .3, n1) + .10 * jungle + .16 * B['sequoia'] + .30 * pied + .16 * froid) * (H > -.9) * (C['eau'] < .3) * (H < 150) * doux(9, 16, d) * (.35 + .65 * vue) * doux(-.10, .25, somme(80, 331, 3)); a_, b_ = seme(c, 21., 40_000, 41); dis('familles de rochers', len(a_))
+    for a, b in zip(a_, b_):
+        G0 = float(np.exp(g.normal(-.12, .42))); G0 = min(G0, 1.9); rond(a, b, G0)
+        for k in range(g.integers(2, 8)):
+            w = g.random() * 6.283; r_ = G0 * g.uniform(1.3, 3.4) + .6; rond(a + r_ * np.cos(w), b + r_ * np.sin(w), G0 * g.uniform(.16, .62), .12)
+    c = (.05 * libre + .35 * bancs + .45 * rivage + .12 * jungle + .25 * B['rocaille'] + .20 * pied) * (H > -.6) * (C['eau'] < .5) * doux(5, 9, d); a_, b_ = seme(c, 6., 60_000, 43); dis('rochers isolés', len(a_))
+    for a, b in zip(a_, b_): rond(a, b, float(np.clip(np.exp(g.normal(-1.55, .45)), .08, .7)), .14)
+    # quelques-uns dans la rivière et les étangs, à moitié dans l'eau
+    c = np.float32((C['eau'] > .15) & (C['eau'] < 1.6) & (H > .5)) * .5; a_, b_ = seme(c, 12., 30_000, 45); dis('rochers dans la rivière', len(a_))
+    for a, b in zip(a_, b_): rond(a, b, float(np.clip(np.exp(g.normal(-.75, .5)), .2, 1.3)), .10)
+    # de grands amas empilés dans les hautes terres et au pied de la montagne
+    L = gaussian_filter(H, 2.5); gz, gx = np.gradient(L); pl = np.hypot(gx, gz); vers = lambda a, b: np.degrees(np.arctan2(-G(gx, a, b), -G(gz, a, b)))
+    c = (.6 * B['rocaille'] + .5 * pied + .18 * libre + .25 * B['sequoia']) * (p > .10) * (p < .5) * (H > 6) * (H < 160) * doux(40, 60, d) * (bord > 14); a_, b_ = seme(c, 46., 9_000, 47); dis('amas', len(a_))
+    for a, b in zip(a_, b_): t = float(g.uniform(.55, 1.5)); pose('amas_0', a, b, 1.3 * t, vers(a, b) + g.normal(0, 14), t); [rond(a + g.normal(0, 5) * t, b + g.normal(0, 5) * t, t * g.uniform(.25, .8), .12) for _ in range(5)]
+
+    # ---------------- les anciens rochers sculptés : surtout en montagne
+    ch = (.03 + .9 * C['roche'] * mont + .25 * doux(.2, .6, mont) + .05 * jungle + .10 * B['rocaille']) * (H > .4) * (C['eau'] < .5) * doux(8, 16, d) * np.clip(.35 + 1.2 * somme(60, 333, 3), .06, 1) * .8 * (1 - .9 * doux(130, 190, H)); rx, rz = seme(ch, 11., 42_000, 13); dis('rochers', len(rx))
+    for a, b in zip(rx, rz): e = ('moussu', 'bloc', 'piton')[g.choice(3, p=(.40, .42, .18))]; m_ = G(mont, a, b); t = float(np.clip(np.exp(g.normal(.1, .32)) * (1 + 1.1 * m_ * (g.random() < .5)), .6, 3.2)); S[e].append([a, h(a, b) - .07 * t - G(p, a, b) * .55 * t, b, g.random() * 360, t])
+    dessus = H - gaussian_filter(H, 14); gros = (C['roche'] * mont * (H > 40) * (H < 190) * (p < 1.3) * (dessus < 1.)).astype(np.float32) * .4; bx, bz = seme(gros, 26., 6000, 17); dis('gros blocs', len(bx))
+    for a, b in zip(bx, bz): e = ('bloc', 'piton')[g.integers(2)]; t = float(g.uniform(3.2, 6.8)); S[e].append([a, h(a, b) - .75 * t, b, g.random() * 360, t])
     for a, b, t, r_ in ((-500 * E, -335 * E, 2.6, 30), (450 * E, -310 * E, 2.2, 110), (20 * E, -800 * E, 1.7, 60)): S['arche'].append([a, h(a, b) - .2, b, r_, t])          # trois arches qu'on repère de loin
-    # les scans : pans de roche appuyés contre les falaises, affleurements sur les pentes, îlots dans la mer, bois mort en forêt
-    L = gaussian_filter(H, 2.5); gz, gx = np.gradient(L); pl = np.hypot(gx, gz); G = lambda m, a, b: float(m[min(max(int(b) + N // 2, 0), N - 1), min(max(int(a) + N // 2, 0), N - 1)]); vers = lambda a, b: np.degrees(np.arctan2(-G(gx, a, b), -G(gz, a, b)))
-    from scipy.ndimage import maximum_filter, minimum_filter; denivele = maximum_filter(H, 15) - minimum_filter(H, 15); sec_ = B['savane'] > .45
-    def pose(nom, a, b, enfonce, angle, t): S[nom].append([a, h(a, b) - enfonce, b, angle % 360, t])
-    c = np.float32((pl > .85) & (H > 1.5) & (H < 210) & (D['lit_d'] > 2)) * .9; a_, b_ = semis(0, 0, c, np.full((N, N), 7.5, np.float32), int(130_000 * E * E), 37); dis('pans de falaise', len(a_))
+
+    # ---------------- les scans : pans de roche contre les falaises, rochers moussus en forêt, îlots, bois mort
+    from scipy.ndimage import maximum_filter, minimum_filter; denivele = maximum_filter(H, 15) - minimum_filter(H, 15); sec_ = B['sequoia'] > .45
+    c = np.float32((pl > .85) & (H > 1.5) & (H < 210) & (D['lit_d'] > 2)) * .9; a_, b_ = seme(c, 7.5, 130_000, 37); dis('pans de falaise', len(a_))
     for a, b in zip(a_, b_):
-        dh = G(denivele, a, b); an = vers(a, b) + g.normal(0, 9); u = np.radians(an); q = g.random()
+        dh = G(denivele, a, b); an = vers(a, b) + g.normal(0, 9); u_ = np.radians(an); q = g.random()
         if G(sec_, a, b): nom, hh, pr = ('falaise_ocre_0', 7.2, 6.6) if q < .45 and dh > 9 else ('bloc_ocre_0', 1.9, 2.5)
-        else: nom, hh, pr = ('paroi_c_0', 10.5, 5.2) if q < .34 and dh > 9 else ('paroi_a_0', 3.56, 3.8) if q < .78 else ('paroi_b_0', 2.47, 2.1)
-        t = float(np.clip(dh / hh * g.uniform(.72, .98), .8, 3.1)); r_ = pr * t * .08; a2, b2 = a - np.sin(u) * r_, b - np.cos(u) * r_; y = min(h(a, b), G(L, a, b)) - hh * t * .60; S[nom].append([a2, y, b2, an % 360, t])
-    c = (.05 + .5 * doux(.10, .30, p) + .25 * B['foret'] + .22 * mont) * (H > 2.5) * (C['bord'] > 5) * (H < 170) * doux(18, 30, d) * (.3 + .7 * vue); a_, b_ = semis(0, 0, c.astype(np.float32), np.full((N, N), 44., np.float32), int(9000 * E * E), 41); dis('affleurements', len(a_))
-    for a, b in zip(a_, b_):                                                  # un gros rocher, et sa famille autour
-        s_ = G(sec_, a, b); gros_ = g.uniform(1.3, 2.7)
-        for k in range(g.integers(4, 9)):
-            r_ = 0 if k == 0 else gros_ * g.uniform(1.4, 4.2); w = g.random() * 6.283; a2, b2 = a + r_ * np.cos(w), b + r_ * np.sin(w); t = gros_ * (1 if k == 0 else g.uniform(.25, .72)); nom = ('bloc_ocre_0', 'bloc_ocre_b_0')[g.integers(2)] if s_ else f'mousse_a_{g.integers(6)}' if k < 3 else f'mousse_b_{g.integers(7)}'
-            if abs(a2) < N / 2 - 9 and abs(b2) < N / 2 - 9: pose(nom, a2, b2, .30 * t, g.random() * 360, t)
-    c = np.float32((H < -1.2) & (H > -7) & (cote_ > -75)) * .22; a_, b_ = semis(0, 0, c, np.full((N, N), 46., np.float32), int(9000 * E * E), 43); dis('îlots', len(a_))
+        else: nom, hh, pr = ('paroi_c_0', 10.5, 5.2) if q < .30 and dh > 9 else ('amas_0', 4.6, 3.6) if q < .48 else ('paroi_a_0', 3.56, 3.8) if q < .82 else ('paroi_b_0', 2.47, 2.1)
+        t = float(np.clip(dh / hh * g.uniform(.72, .98), .8, 3.1)); r_ = pr * t * .08; a2, b2 = a - np.sin(u_) * r_, b - np.cos(u_) * r_; S[nom].append([a2, min(h(a, b), G(L, a, b)) - hh * t * .60, b2, an % 360, t])
+    c = (.30 * jungle + .20 * B['sequoia'] + .22 * mont) * (H > 2.5) * (bord > 5) * (H < 170) * doux(18, 30, d) * (.3 + .7 * vue); a_, b_ = seme(c, 40., 9000, 49); dis('rochers moussus', len(a_))
     for a, b in zip(a_, b_):
-        t = g.uniform(1.5, 2.9); an = g.random() * 360; q = g.integers(3)
-        for k in range(3): pose('paroi_c_0' if q == 0 and k < 2 else f'mousse_a_{g.integers(6)}', a + g.normal(0, 1.6) * t * (k > 0), b + g.normal(0, 1.6) * t * (k > 0), 1.1 * t if q == 0 and k < 2 else -.2, an + 180 * k + g.normal(0, 20), t * (.62 if q == 0 and k < 2 else g.uniform(.8, 1.5)))
-    c = (B['foret'] * .55 + B['automne'] * .40 + .05 * libre + .18 * doux(.2, .5, mont) + .10 * B['neige']) * seche * (1 - doux(.25, .4, p)) * (C['bord'] > 3) * doux(9, 14, d); a_, b_ = semis(0, 0, c.astype(np.float32), np.full((N, N), 15., np.float32), int(30_000 * E * E), 47); dis('bois mort', len(a_))
-    for a, b in zip(a_, b_): q = g.random(); nom, e_ = ('tronc_mort_0', .22) if q < .32 else ('branche_0', .06) if q < .60 else ('souche_a_0', .10) if q < .80 else ('souche_b_0', .10); pose(nom, a, b, e_, g.random() * 360, float(g.uniform(.8, 1.5)))
-    # autour de la cascade et le long de la rivière : de gros rochers moussus
+        gros_ = g.uniform(1.3, 2.7)
+        for k in range(g.integers(3, 7)): r_ = 0 if k == 0 else gros_ * g.uniform(1.4, 4.2); w = g.random() * 6.283; t = gros_ * (1 if k == 0 else g.uniform(.25, .72)); pose(f'mousse_a_{g.integers(6)}' if k < 3 else f'mousse_b_{g.integers(7)}', a + r_ * np.cos(w), b + r_ * np.sin(w), .30 * t, g.random() * 360, t)
+    c = np.float32((H < -1.2) & (H > -7) & (cote_ > -75)) * .22; a_, b_ = seme(c, 46., 9000, 53); dis('îlots', len(a_))
+    for a, b in zip(a_, b_):
+        t = g.uniform(1.2, 2.6)
+        for k in range(4): rond(a + g.normal(0, 2.6) * t * (k > 0), b + g.normal(0, 2.6) * t * (k > 0), t * (1 if k == 0 else g.uniform(.3, .7)), .05)
+    c = (jungle * .50 + B['sequoia'] * .50 + B['dore'] * .3 + .10 * libre * bois + .18 * doux(.2, .5, mont) + .10 * B['neige'] + .22 * berge + .40 * rivage) * seche * (1 - doux(.25, .4, p)) * (bord > 2) * doux(9, 14, d); a_, b_ = seme(c, 14., 30_000, 55); dis('bois mort', len(a_))
+    for a, b in zip(a_, b_): q = g.random(); sur_sable = G(C['sable'], a, b) > .5; nom, e_ = ('branche_0', .06) if sur_sable else ('tronc_mort_0', .22) if q < .36 else ('branche_0', .06) if q < .62 else ('souche_a_0', .10) if q < .81 else ('souche_b_0', .10); pose(nom, a, b, e_, g.random() * 360, float(g.uniform(.8, 1.7)))
+    # autour de la cascade : de gros rochers mouillés
     ca = json.load(open(BROUILLON + 'eau.json'))['cascade']; cx, cz = ca['place']; sx, sz = ca['sens']
-    for k in range(26):
-        w = g.uniform(3.5, 13) * (1 if k % 2 else -1); av = g.uniform(1.5, 15); t = g.uniform(.6, 1.7); a, b = cx + sx * av - sz * w, cz + sz * av + sx * w; pose(f'mousse_a_{g.integers(6)}' if t > 1 else f'mousse_b_{g.integers(7)}', a, b, .30 * t, g.random() * 360, t)
-    # cactus, buissons, roseaux
-    c = np.where(B['savane'] > .55, .40, 0) * (1 - doux(.2, .45, p)) * doux(0., .5, somme(80, 341, 2)) * (C['bord'] > 6); a, b = semis(0, 0, c.astype(np.float32), np.full((N, N), 15., np.float32), int(60_000 * E * E), 19); S['cactus'] = np.c_[a, R(a, b) - .05, b, g.random(len(a)) * 360, g.uniform(.65, 1.25, len(a))]
-    c = (.10 * libre + .55 * B['foret'] + .42 * B['automne'] + .20 * B['rose'] + .10 * B['savane'] + .35 * doux(.1, .5, mont) * (H < 130)) * (1 - .75 * froid) * doux(-.1, .5, somme(42, 351, 3)) * seche * pas_raide * (C['bord'] > 1) * (1 - C['sable']) * doux(9, 14, d) * (.25 + .75 * vue); a, b = semis(0, 0, c.astype(np.float32), np.full((N, N), 2.6, np.float32), int(500_000 * E * E), 23); S['buisson'] = np.c_[a, R(a, b) - .05, b, g.random(len(a)) * 360, g.uniform(.65, 1.35, len(a))]
-    c = (.30 * B['rose'] + .16 * libre + .5 * (1 - doux(5.5, 9., H)) * (H > 3.2)) * (1 - froid) * doux(.15, .55, somme(36, 361, 3)) * seche * pas_raide * (C['bord'] > 2) * doux(9, 14, d) * (.25 + .75 * vue); a, b = semis(0, 0, c.astype(np.float32), np.full((N, N), 2.8, np.float32), int(300_000 * E * E), 29); S['hibiscus'] = np.c_[a, R(a, b) - .05, b, g.random(len(a)) * 360, g.uniform(.6, 1.2, len(a))]
-    c = ((C['eau'] > -.10) & (C['eau'] < .42) & (H > 3)) * doux(-.15, .30, somme(24, 371, 2)) * (1 - froid); a, b = semis(0, 0, c.astype(np.float32), np.full((N, N), .85, np.float32), int(3_000_000 * E * E), 31); S['roseaux'] = np.c_[a, R(a, b) - .04, b, g.random(len(a)) * 360, g.uniform(.7, 1.15, len(a))]
+    for k in range(30): w = g.uniform(4.5, 15) * (1 if k % 2 else -1); av = g.uniform(1.5, 17); rond(cx + sx * av - sz * w, cz + sz * av + sx * w, float(g.uniform(.25, .95)), .15)
     return {k: np.asarray(v, np.float32).reshape(-1, 5) for k, v in S.items()}
 
 
@@ -440,11 +504,11 @@ def ecrit(D):
     """Tout ce que le jeu lira : hauteurs, images des biomes, plan des arbres et des rochers."""
     import cv2
     H = D['H']; C = cartes(D); dis('ombres'); om = ombres(np.maximum(H, 0), *SOLEIL.astype(np.float64)); ao = creux(np.maximum(H, D['niveau'] - .2), np.array([2., 5, 11, 22, 45, 80])); S = plante(D, C)
-    can = np.zeros((N, N), np.float32); r_ = dict(palmier_1=1.6, palmier_2=1.8, aride=1., bouleau=1.5, pommier=2., hetre=2.7)
+    can = np.zeros((N, N), np.float32); r_ = dict(cocotier_1=1.6, cocotier_2=1.8, aride=1., bouleau=1.5, hetre=2.7, geant=4.6, sequoia=2.0, jungle_1=4.6, jungle_2=4.5, elance=1.5, arborescente_1=1.8, arborescente_2=2.0, cycas_1=1.0, cycas_2=1.2)
     for e in ARBRES:
         for a, _, b, _, t in S[e]: i, j, r = int(a - .4) + N // 2, int(b + .5) + N // 2, r_.get(e, 3.) * t; cv2.circle(can, (i + 1, j + 2), int(r + .5), 1., -1, cv2.LINE_AA)
     can = gaussian_filter(can, 1.2); q = lambda a: cv2.resize(np.float32(a), (N // 2, N // 2), interpolation=cv2.INTER_AREA); T = C['T']
-    for nom, im in (('biomes', T(*(q(C[k]) for k in ('sable', 'roche', 'foret', 'herbe')))), ('teintes', T(*(q(C[k]) for k in ('sec', 'rose', 'automne', 'humide')))), ('lumiere', T(q(om), q(ao), q(can), q(C['neige'])))): cv2.imwrite(SORTIE + nom + '.png', im[..., [2, 1, 0, 3]])
+    for nom, im in (('biomes', T(*(q(C[k]) for k in ('sable', 'roche', 'foret', 'herbe')))), ('teintes', T(*(q(C[k]) for k in ('rouge', 'rocaille', 'dore', 'humide')))), ('lumiere', T(q(om), q(ao), q(can), q(C['neige'])))): cv2.imwrite(SORTIE + nom + '.png', im[..., [2, 1, 0, 3]])
     (np.round(H * 128) / 128).astype('<f4').tofile(BROUILLON + 'hauteurs.f32'); cv2.resize(D['niveau'], (N // 2, N // 2), interpolation=cv2.INTER_NEAREST).astype('<f4').tofile(BROUILLON + 'niveaux.f32')
     plan = {}; o = 0; f = open(BROUILLON + 'plan.f32', 'wb')
     for k, v in S.items(): f.write(v.astype('<f4').tobytes()); plan[k] = [o, len(v)]; o += len(v)

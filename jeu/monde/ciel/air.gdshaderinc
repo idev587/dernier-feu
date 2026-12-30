@@ -3,17 +3,17 @@
 
 const float RAYON = 3200.0;                 // la Terre, un peu plus petite que la vraie : les nuages plongent joliment vers l'horizon
 const vec2 VENT = vec2(0.0129, 0.0077);     // km par seconde, même direction que le vent dans les arbres
-const vec3 HORIZON = vec3(0.345, 0.468, 0.612);
+const vec3 HORIZON = vec3(0.490, 0.620, 0.740);
 
 // Le ciel sans nuages. d : où on regarde, s : où est le soleil.
 vec3 air(vec3 d, vec3 s) {
 	float h = max(d.y, 0.0);
 	float mu = dot(d, s);
 
-	vec3 c = vec3(0.018, 0.088, 0.315);                                    // tout en haut : bleu profond
-	c = mix(c, vec3(0.056, 0.215, 0.590), exp(-h * 1.9));
-	c = mix(c, vec3(0.165, 0.375, 0.760), exp(-h * 5.2));
-	c = mix(c, vec3(0.400, 0.560, 0.730), exp(-h * 17.0));                 // en bas : l'air lointain, plus pâle
+	vec3 c = vec3(0.026, 0.112, 0.350);                                    // tout en haut : bleu profond
+	c = mix(c, vec3(0.078, 0.262, 0.610), exp(-h * 1.7));
+	c = mix(c, vec3(0.235, 0.455, 0.750), exp(-h * 4.2));
+	c = mix(c, vec3(0.500, 0.640, 0.760), exp(-h * 11.0));                 // en bas : l'air chargé d'humidité, presque blanc
 	c *= 0.93 + 0.13 * mu;
 
 	// lumière du soleil diffusée par l'air

@@ -19,6 +19,18 @@ const ARB := {
 	"buisson": {"e": "hetre", "f": "hetre", "m": .0, "h": .1, "t": Color(.86, .92, .86), "t2": Color(1.0, .97, .80)},
 	"hibiscus": {"e": "hetre", "f": "hibiscus", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .86)},
 	"roseaux": {"e": "hetre", "f": "roseau", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .96, .76)},
+	"geant": {"e": "sequoia", "f": "sequoia", "m": .20, "h": 1.6, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80), "tr": .45},
+	"sequoia": {"e": "sequoia", "f": "sequoia", "m": .10, "h": .6, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80), "tr": .45},
+	"jungle_1": {"e": "jungle", "f": "jungle", "m": .45, "h": 2.6, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80)},
+	"jungle_2": {"e": "jungle", "f": "jungle", "m": .55, "h": 3.0, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80)},
+	"elance": {"e": "elance", "f": "elance", "m": .30, "h": 1.0, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .78)},
+	"arborescente_1": {"e": "fibre", "f": "fronde", "m": .20, "h": 1.0, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80)},
+	"arborescente_2": {"e": "fibre", "f": "fronde", "m": .20, "h": 1.0, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80)},
+	"cycas_1": {"e": "fibre", "f": "cycas", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80), "tr": .45},
+	"cycas_2": {"e": "fibre", "f": "cycas", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80), "tr": .45},
+	"cycas_bas": {"e": "fibre", "f": "cycas", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80), "tr": .45},
+	"fougere_geante": {"e": "fibre", "f": "fronde", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80)},
+	"bananier": {"e": "jungle", "f": "banane", "m": .0, "h": .1, "t": Color(.75, 1.0, .6), "t2": Color(1.0, .97, .80), "tr": .70},
 	"dore": {"e": "erable", "f": "dore", "m": .34, "h": .9, "t": Color(1, 1, 1), "t2": Color(1.0, .88, .80), "tr": .6},
 }
 const ROC := {
@@ -88,7 +100,12 @@ func modele(nom: String) -> Mesh:
 			me.surface_set_material(i, fm)
 			continue
 		else:
-			m = matiere_feuilles("mort" if n == "mort" else d.f, d if n != "mort" else {"t": Color(.95, .92, .86), "t2": Color(.75, .72, .68)})
+			if n == "lianes":
+				m = matiere_feuilles("liane", {"t": Color.WHITE, "t2": Color(1.0, .97, .80)})
+			elif n == "seches":
+				m = matiere_feuilles(d.f, {"t": Color(1.55, .86, .62), "t2": Color(1.35, .92, .70), "tr": .3})
+			else:
+				m = matiere_feuilles("mort" if n == "mort" else d.f, d if n != "mort" else {"t": Color(.95, .92, .86), "t2": Color(.75, .72, .68)})
 		me.surface_set_material(i, m)
 	modeles[nom] = me
 	return me

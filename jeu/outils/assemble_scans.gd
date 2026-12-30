@@ -7,6 +7,7 @@ const S := "res://sources/scans/"
 const PIERRES := {
 	"mousse_a": [Color(1.0, 1.0, 1.0), 0.35], "mousse_b": [Color(1.0, 1.0, 1.0), 0.35], "paroi_a": [Color(1.0, 0.98, 0.94), 0.45], "paroi_b": [Color(1.0, 0.98, 0.94), 0.45],
 	"paroi_c": [Color(1.05, 1.02, 0.98), 0.30], "falaise_ocre": [Color(1.10, 1.0, 0.92), 0.0], "bloc_ocre": [Color(1, 1, 1), 0.0], "bloc_ocre_b": [Color(1, 1, 1), 0.0],
+	"rond_a": [Color(1.0, 1.0, 1.0), 0.10], "rond_b": [Color(1.0, 1.0, 1.0), 0.10], "rond_c": [Color(1.0, 1.0, 1.0), 0.10], "rond_d": [Color(1.0, 1.0, 1.0), 0.10], "amas": [Color(0.94, 0.94, 0.94), 0.20],
 	"tronc_mort": [Color(1.05, 1.0, 0.95), 0.45], "branche": [Color(1.0, 1.0, 1.0), 0.2], "souche_a": [Color(1, 1, 1), 0.5], "souche_b": [Color(1, 1, 1), 0.5],
 }
 
@@ -14,14 +15,17 @@ const PIERRES := {
 func _initialize() -> void:
 	var infos: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(S + "infos.json"))
 	DirAccess.make_dir_recursive_absolute("res://monde/matieres")
+	var seulement := OS.get_cmdline_user_args()
 	for nom: String in infos:
+		if not seulement.is_empty() and not nom in seulement:
+			continue
 		var i: Dictionary = infos[nom]
 		for k in int(i.variantes):
 			var forme := lis("%s_%d" % [nom, k])
 			if i.groupe == "flore" or not PIERRES.has(nom):
 				print(nom, " ", k, " ", ResourceSaver.save(forme, "res://decor/%s/%s_%d.res" % [i.groupe, nom, k], ResourceSaver.FLAG_COMPRESS))
 				continue
-			forme.surface_set_material(0, pierre(nom))
+			forme.surface_set_material(0, pierre(nom, i.groupe))
 			var racine := StaticBody3D.new()
 			racine.name = nom.capitalize().replace(" ", "")
 			racine.set_meta("espece", nom)
@@ -39,19 +43,20 @@ func _initialize() -> void:
 			c.owner = racine
 			var p := PackedScene.new()
 			p.pack(racine)
-			print(nom, " ", k, " ", ResourceSaver.save(p, "res://decor/falaises/%s_%d.scn" % [nom, k], ResourceSaver.FLAG_COMPRESS))
+			print(nom, " ", k, " ", ResourceSaver.save(p, "res://decor/%s/%s_%d.scn" % [i.groupe, nom, k], ResourceSaver.FLAG_COMPRESS))
 			racine.free()
 	quit()
 
 
-func pierre(nom: String) -> ShaderMaterial:
+func pierre(nom: String, groupe: String) -> ShaderMaterial:
 	var c := "res://monde/matieres/scan_%s.tres" % nom
 	var m := ShaderMaterial.new()
 	m.shader = load("res://monde/scan.gdshader")
-	m.set_shader_parameter("couleur", load("res://decor/falaises/%s_couleur.webp" % nom))
-	m.set_shader_parameter("relief", load("res://decor/falaises/%s_relief.webp" % nom))
+	m.set_shader_parameter("couleur", load("res://decor/%s/%s_couleur.webp" % [groupe, nom]))
+	m.set_shader_parameter("relief", load("res://decor/%s/%s_relief.webp" % [groupe, nom]))
 	m.set_shader_parameter("teinte", PIERRES[nom][0])
 	m.set_shader_parameter("mousse", PIERRES[nom][1])
+	m.set_shader_parameter("coulures", 1.0 if groupe == "prehisto" else 0.0)
 	ResourceSaver.save(m, c)
 	return load(c)
 

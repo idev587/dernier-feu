@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/feuillage.gdshader" id="1_jj2if"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/cycas_couleur.webp" id="2_jj2if"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/cycas_relief.png" id="3_ugxg5"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_jj2if")
+shader_parameter/couleur = ExtResource("2_jj2if")
+shader_parameter/relief = ExtResource("3_ugxg5")
+shader_parameter/teinte = Color(1.55, 0.86, 0.62, 1)
+shader_parameter/teinte2 = Color(1.35, 0.92, 0.7, 1)
+shader_parameter/eclat = null
+shader_parameter/traverse = 0.3
+shader_parameter/seuil = 0.4
+shader_parameter/lustre = null
+shader_parameter/souple = 0.0
+shader_parameter/attache = 1.0
+shader_parameter/distances = Vector4(42, 52, 1000, 1001)

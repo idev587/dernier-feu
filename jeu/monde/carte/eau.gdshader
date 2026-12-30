@@ -105,8 +105,8 @@ void fragment() {
 	float z2 = recul(fond, uv, INV_PROJECTION_MATRIX);
 	if (z2 > VERTEX.z) { uv = SCREEN_UV; z2 = zf; }                 // ce point est devant l'eau : on ne le tord pas
 	epais = max(VERTEX.z - z2, 0.0) / max(-V.z, 0.05);
-	vec3 boit = genre == 0 ? vec3(0.34, 0.075, 0.055) : vec3(0.42, 0.135, 0.150);
-	vec3 teinte = genre == 0 ? vec3(0.010, 0.120, 0.165) : vec3(0.014, 0.085, 0.080);
+	vec3 boit = genre == 0 ? vec3(0.34, 0.075, 0.055) : vec3(0.40, 0.095, 0.100);
+	vec3 teinte = genre == 0 ? vec3(0.010, 0.120, 0.165) : vec3(0.018, 0.145, 0.145);
 	vec3 sous = lis_l_ecran(uv, clamp(epais * 0.22, 0.0, 2.5), teinte);
 	vec3 passe = exp(-epais * boit * 1.55);
 	vec3 dedans = sous * passe + teinte * (1.0 - passe) * 1.15;

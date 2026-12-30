@@ -2,9 +2,10 @@ class_name Lointains
 extends Node3D
 ## Les arbres vus de loin : un carré par arbre, avec sa photo prise sous le bon angle (outils/lointains.gd les photographie).
 
-const ESPECES := ["chene", "erable", "bouleau", "saule", "cerisier", "pommier", "vieux", "dore",
-	"hetre", "jacaranda", "acacia", "palmier_1", "palmier_2", "aride", "cactus", "buisson", "hibiscus"]
-const PETITS := ["buisson", "hibiscus"]
+const ESPECES := ["geant", "sequoia", "jungle_1", "jungle_2", "elance", "arborescente_1", "arborescente_2", "cycas_1", "cycas_2",
+	"cocotier_1", "cocotier_2", "chene", "hetre", "vieux", "erable", "dore", "bouleau", "saule", "aride",
+	"buisson", "cycas_bas", "fougere_geante", "bananier"]
+const PETITS := ["buisson", "cycas_bas", "fougere_geante", "bananier"]
 const PARCELLE := 128.0
 
 var _vegetation: Vegetation
@@ -27,7 +28,6 @@ func _ready() -> void:
 	var arbres := {}                        # parcelle → liste de [espèce, transformation, plant]
 	for p in _vegetation.plants:
 		range_dans(arbres, p.espece, p.place, p.angle, p.taille, p)
-	ajoute(arbres, "cactus")
 	pose(arbres, grands, 0.0)
 
 	var buissons := {}
@@ -39,10 +39,14 @@ func _ready() -> void:
 func matiere(formats: Array[Vector4], debut: Vector2, fin: Vector2) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://monde/carte/lointain.gdshader")
-	m.set_shader_parameter("photos", load("res://decor/nature/loin_couleur.webp"))
-	m.set_shader_parameter("pentes", load("res://decor/nature/loin_pentes.webp"))
+	m.set_shader_parameter("photos", load("res://decor/prehisto/loin_couleur.webp"))
+	m.set_shader_parameter("pentes", load("res://decor/prehisto/loin_pentes.webp"))
 	m.set_shader_parameter("formats", formats)
 	m.set_shader_parameter("debut", debut)
+	var plus_loin: Array[float] = []
+	for e: String in ESPECES:
+		plus_loin.append(Vegetation.PLUS_LOIN.get(e, 1.0))
+	m.set_shader_parameter("plus_loin", plus_loin)
 	m.set_shader_parameter("fin", fin)
 	m.set_shader_parameter("soleil", Nuages.vers_le_soleil())
 	return m
@@ -84,7 +88,7 @@ func pose(parcelles: Dictionary, m: ShaderMaterial, portee: float) -> void:
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = m
-		n.custom_aabb = AABB(boite.position - Vector3(8, 2, 8), boite.size + Vector3(16, 16, 16))
+		n.custom_aabb = AABB(boite.position - Vector3(9, 2, 9), boite.size + Vector3(18, 48, 18))
 		n.visibility_range_end = portee
 		add_child(n)
 

@@ -1,6 +1,6 @@
 class_name Herbe
 extends Node3D
-## L'herbe autour du joueur, posée sur le relief (c'est la carte graphique qui lit la hauteur du sol). Le pré est découpé en carreaux ; ceux qu'on laisse derrière passent devant.
+## L'herbe : seulement quelques plaques dans les plaines, comme dans ARK. Autour du joueur, posée sur le relief (c'est la carte graphique qui lit la hauteur du sol). Le pré est découpé en carreaux ; ceux qu'on laisse derrière passent devant.
 ## Deux couches : une herbe fine et serrée tout près, une herbe plus large et clairsemée plus loin.
 
 const CARREAU := 7.0
@@ -10,8 +10,8 @@ var _couches: Array[Dictionary] = []
 
 func _ready() -> void:
 	#            portée, début, touffes au m², brins, segments, largeur, hauteur
-	couche(11.5, -10.0, 62.0, 8, 3, 0.0060, 0.185)
-	couche(40.0, 6.0, 11.0, 6, 2, 0.0165, 0.200)
+	couche(13.0, -10.0, 26.0, 6, 3, 0.0110, 0.310)
+	couche(46.0, 7.0, 7.0, 6, 2, 0.0230, 0.330)
 
 
 func suis(yeux: Vector3) -> void:

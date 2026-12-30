@@ -8,8 +8,9 @@ global uniform vec3 oeil;
 
 uniform sampler2DArray photos : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray pentes : filter_linear_mipmap, repeat_disable;
-uniform vec4 formats[17];                    // centre et rayon de chaque espèce
+uniform vec4 formats[24];                    // centre et rayon de chaque espèce
 uniform vec2 debut = vec2(48.0, 55.0);       // il apparaît petit à petit entre ces distances
+uniform float plus_loin[24];                 // les plus hauts arbres deviennent une photo plus loin que les autres
 uniform vec2 fin = vec2(100000.0, 100001.0);
 uniform vec3 soleil = vec3(0.0, 1.0, 0.0);
 
@@ -56,7 +57,7 @@ void vertex() {
 	float rayon = f.w * taille;
 
 	float loin = distance(oeil, pied);
-	float v = smoothstep(debut.x, debut.y, loin) * (1.0 - smoothstep(fin.x, fin.y, loin));
+	float v = smoothstep(debut.x * plus_loin[e], debut.y * plus_loin[e], loin) * (1.0 - smoothstep(fin.x, fin.y, loin));
 	vec3 vers = IN_SHADOW_PASS ? soleil : normalize(oeil - centre);
 	vec3 x;
 	vec3 y;

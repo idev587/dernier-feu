@@ -34,6 +34,12 @@ func espece() -> String:
 func recoit_un_coup(point: Vector3, direction: Vector3) -> int:
 	if coups_restants <= 0:
 		return 0
+
+	# Un séquoia géant est bien trop gros pour des poings : quelques éclats d'écorce, et c'est tout (comme dans ARK).
+	if has_meta("incassable"):
+		Effets.eclats(get_parent(), point, -Vector3(direction.x, 0, direction.z).normalized(), espece())
+		Sons.joue(self, "coup_%d" % randi_range(1, 5), point, -4.0, randf_range(0.74, 0.82))
+		return 0
 	coups_restants -= 1
 
 	var place := surface(to_local(point))

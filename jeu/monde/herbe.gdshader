@@ -30,11 +30,12 @@ void vertex() {
 	taille *= 1.0 - smoothstep(0.35, 0.75, terre_nue(pied.xz)) * (1.0 - biome.b);
 	// là où l'herbe se fait rare (sable, roche, sous-bois), des touffes manquent et les autres sont plus basses
 	float a = alea(floor(pied.xz * 37.0) * 0.173);
-	taille *= smoothstep(a - 0.10, a + 0.15, biome.a * 1.15) * mix(0.55, 1.0, biome.a) * mix(1.0, 1.35, t.r);
+	taille *= smoothstep(a - 0.10, a + 0.15, biome.a * 1.15) * mix(0.45, 1.0, biome.a);
 	taille *= smoothstep(0.55, 1.05, pied.y);
 	teinte = couleur_du_biome(pied.xz, t, biome.b);
 	float plaque = bruit(pied.xz * 0.021 + 40.0) * 0.6 + bruit(pied.xz * 0.055 + 71.0) * 0.4;
 	teinte *= mix(vec3(0.72, 0.80, 0.80), vec3(1.16, 1.08, 0.92), smoothstep(0.25, 0.75, plaque));
+	teinte *= mix(vec3(1.0), vec3(1.55, 1.30, 0.72), step(0.86, bruit(pied.xz * 1.3 + 20.0)) * 0.8);      // des touffes toutes jaunes
 	ombre = mix(0.42, 1.0, textureLod(carte_lumiere, uv, 0.0).r);
 
 	float f = rafale(pied.xz, TIME);

@@ -33,6 +33,7 @@ void sky() {
 	if (nuages_parts.y > 0.0) n += texture(carte_1, place(d, nuages_heures.y)) * nuages_parts.y;
 	if (nuages_parts.z > 0.0) n += texture(carte_2, place(d, nuages_heures.z)) * nuages_parts.z;
 	c = c * n.a + n.rgb;
+	c = mix(c, HORIZON * 1.05, exp(-d.y * 26.0) * 0.62);        // les nuages aussi se noient dans la brume, tout en bas
 
 	if (AT_CUBEMAP_PASS) {
 		c = mix(c, terre, smoothstep(0.0, -0.12, EYEDIR.y));

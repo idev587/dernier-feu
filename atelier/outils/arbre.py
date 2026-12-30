@@ -30,11 +30,11 @@ def lit(im, u, v):
 
 class Arbre:
     def __init__(s, graine, ecorce, tuile=1.1):
-        s.r = np.random.default_rng(graine); s.ecorce, s.tuile = ecorce, tuile; s.m = {'bois': [], 'feuilles': [], 'mort': [], 'fruits': []}
+        s.r = np.random.default_rng(graine); s.ecorce, s.tuile = ecorce, tuile; s.m = {'bois': [], 'feuilles': [], 'mort': [], 'fruits': []}; s.palmes = False
 
     def _pose(s, ou, P, N, T, U, C, F, g=9.):
         """g : grosseur du bois en mètres, ou nombre de colonnes d'une carte de feuillage (sert aux versions allégées)."""
-        s.m[ou].append((P, N, T, U, C, F, g))
+        s.m.setdefault(ou, []).append((P, N, T, U, C, F, g))
 
     # ---------------------------------------------------------------- bois
     def tube(s, L, R, k=8, lobes=None, saillie=0., ao=None, v0=0., rep=None, bout=False, cassure=0.):
@@ -174,22 +174,26 @@ class Arbre:
     def ecrit_jeu(s, nom):
         """Trois versions pour le jeu : de près, à moyenne distance, au loin. Moins de rameaux, mais plus grands."""
         r = np.random.default_rng(1); n = {}
-        for v, (garde, grandit, bois) in enumerate([(1., 1., 0.), (.62, 1.25, .014), (.30, 1.75, 0.)]):
+        # une couronne de palmes a peu de feuilles : on les garde presque toutes, sinon elle paraît déplumée de loin
+        versions = [(1., 1., 0.), (.62, 1.25, .014), (.30, 1.75, 0.)] if not s.palmes else [(1., 1., 0.), (.92, 1.05, 0.), (.72, 1.20, 0.)]
+        for v, (garde, grandit, bois) in enumerate(versions):
             if v < 2: n[f'bois_{v}'] = {'bois': [k for k in s.m['bois'] if k[6] >= bois]}   # au loin, le moteur simplifie tout seul
             m = n[f'feuilles_{v}'] = {}
             for ou in ('feuilles', 'mort'):
-                m[ou] = [k if v == 0 else carte(k, grandit, v == 2) for k in s.m.get(ou, []) if v == 0 or (r.random() < garde and (ou != 'mort' or v == 1))]
+                m[ou] = [k if v == 0 else carte(k, grandit, v == 2, s.palmes) for k in s.m.get(ou, []) if v == 0 or (r.random() < garde and (ou != 'mort' or v == 1))]
+            for ou in ('lianes', 'seches'):                  # elles pendent : si on les agrandissait, elles toucheraient le sol
+                if s.m.get(ou): m[ou] = [k if v == 0 else carte(k, 1., v == 2) for k in s.m[ou] if v == 0 or r.random() < (.75, .45)[v - 1]]
             if not m.get('feuilles') and not m.get('mort'): del n[f'feuilles_{v}']
             if n.get(f'bois_{v}') and not n[f'bois_{v}']['bois']: del n[f'bois_{v}']                # une plante sans bois
             if s.m.get('fruits'): n[f'fruits_{v}'] = {'fruits': s.m['fruits'] if v < 2 else [k for k in s.m['fruits'] if r.random() < .6]}
         glb(ICI + f'pour_le_jeu/{nom}.glb', n); json.dump({'axe': [[round(float(x), 3) for x in a] for a in s.axe]}, open(ICI + f'pour_le_jeu/{nom}.json', 'w'))
 
 
-def carte(k, e, simple):
-    """Agrandit une carte de feuillage autour de son attache ; simple : seulement ses quatre coins."""
+def carte(k, e, simple, palme=False):
+    """Agrandit une carte de feuillage autour de son attache ; simple : seulement ses quatre coins (une palme garde sa courbe)."""
     P, N, T, U, C, F, col = k; n = len(P) // col; Q = P.reshape(n, col, 3)
     Q = Q[0].mean(0) + (Q - Q[0].mean(0)) * e if col == 3 else Q.mean(1, keepdims=True) + (Q - Q.mean(1, keepdims=True)) * e
-    li = np.arange(n) if not simple else np.array([0, n - 1]) if col == 3 else np.array([0, n // 2, n - 1]); co = np.array([0, col - 1]) if simple or col == 2 else np.arange(col); g = lambda x: x.reshape(n, col, -1)[li][:, co].reshape(len(li) * len(co), -1); i = np.arange(len(li) * len(co)).reshape(len(li), len(co))
+    li = np.arange(n) if not simple else np.unique(np.linspace(0, n - 1, 4).astype(int)) if palme else np.array([0, n - 1]) if col == 3 else np.array([0, n // 2, n - 1]); co = np.array([0, col - 1]) if simple or col == 2 else np.arange(col); g = lambda x: x.reshape(n, col, -1)[li][:, co].reshape(len(li) * len(co), -1); i = np.arange(len(li) * len(co)).reshape(len(li), len(co))
     return Q[li][:, co].reshape(-1, 3), g(N), g(T), g(U), g(C), np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], 2).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], 2).reshape(-1, 3)]), col
 
 

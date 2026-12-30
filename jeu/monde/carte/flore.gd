@@ -1,6 +1,7 @@
 class_name Flore
 extends Node3D
-## Tout le petit monde végétal autour du joueur : fougères, orties, fleurs, arbustes, hautes herbes, cailloux, branches mortes.
+## Tout le petit monde végétal autour du joueur : fougères, grandes feuilles, tapis de trèfles, cailloux, branches mortes.
+## Comme dans ARK, le sol reste nu presque partout : ça pousse par taches.
 ##
 ## L'île est découpée en carreaux de 8 m. Un calcul en arrière-plan décide ce qui pousse dans chaque carreau (selon le biome,
 ## l'ombre des arbres, l'eau, la neige). Tout près : les vraies plantes. Un peu plus loin : leurs photos croisées.
@@ -352,44 +353,42 @@ static func espece_ici(x: float, z: float, de: float, choix: float) -> String:
 	var roche := Carte._biomes[k + 1] / 255.0
 	var foret := Carte._biomes[k + 2] / 255.0
 	var herbe := Carte._biomes[k + 3] / 255.0
-	var sec := Carte._teintes[k] / 255.0
-	var rose := Carte._teintes[k + 1] / 255.0
-	var automne := Carte._teintes[k + 2] / 255.0
+	var rouge := Carte._teintes[k] / 255.0            # sous les séquoias
+	var rocaille := Carte._teintes[k + 1] / 255.0     # les hautes terres
+	var dore := Carte._teintes[k + 2] / 255.0
 	var rive := Carte._teintes[k + 3] / 255.0
 	var neige := Carte._lumiere[k + 3] / 255.0
 	var ombre := Carte._lumiere[k + 2] / 255.0
 
-	# des taches : les plantes poussent par familles, avec des vides entre elles
+	# Des taches : les plantes poussent par familles, avec beaucoup de sol nu entre elles.
 	var t1 := _bruit.get_noise_2d(x * 0.055, z * 0.055) * 0.5 + 0.5
 	var t2 := _bruit.get_noise_2d(x * 0.16 + 300.0, z * 0.16) * 0.5 + 0.5
 	var t3 := _bruit.get_noise_2d(x * 0.028 + 900.0, z * 0.028 + 70.0) * 0.5 + 0.5
-	var pre := herbe * (1.0 - foret) * (1.0 - sec) * (1.0 - automne * 0.6)
+	var pre := (1.0 - foret) * (1.0 - rouge) * (1.0 - roche)
 	var bord := smoothstep(0.02, 0.5, rive) * (1.0 - smoothstep(0.65, 0.95, rive))
-	var dunes := smoothstep(2.6, 3.6, y) * (1.0 - smoothstep(6.0, 9.0, y))
 	var w := {
-		"fougere": foret * smoothstep(0.35, 0.65, t1) * 0.55 + automne * 0.14 * t2 + bord * 0.10,
-		"ortie": foret * smoothstep(0.55, 0.75, t2) * 0.22 + bord * 0.12 + pre * 0.02,
-		"oseille": pre * 0.07 + bord * 0.22 + foret * 0.06 + automne * 0.05,
-		"pervenche": foret * smoothstep(0.55, 0.72, 1.0 - t1) * 0.30 + rose * 0.10,
-		"pissenlit": pre * smoothstep(0.45, 0.70, t2) * 0.14 + rose * 0.05,
-		"ficaire": (foret * 0.16 + pre * 0.09) * smoothstep(0.40, 0.65, 1.0 - t2) + bord * 0.08,
-		"arbuste": pre * smoothstep(0.62, 0.82, t1) * 0.045 + foret * 0.05 + rose * 0.02 + automne * 0.03,
-		"buisson_gris": (pre * 0.030 + sec * 0.018 + dunes * 0.03) * smoothstep(0.50, 0.70, t3),
-		"herbe_haute": pre * (0.10 + 0.55 * smoothstep(0.50, 0.68, t3)) + rose * 0.12 + automne * 0.16 + bord * 0.20 + foret * 0.06,
-		"herbe_seche": sec * (0.16 + 0.50 * smoothstep(0.40, 0.65, t1)) + dunes * 0.12 + pre * 0.04 + automne * 0.10 + neige * 0.03,
-		"marguerite": rose * smoothstep(0.45, 0.65, t1) * 0.28 + pre * smoothstep(0.58, 0.76, 1.0 - t1) * 0.26 + sec * 0.04,
-		"jonquille": rose * smoothstep(0.45, 0.65, 1.0 - t1) * 0.25 + pre * smoothstep(0.66, 0.80, t2) * 0.12,
-		"grande_feuille": foret * smoothstep(0.52, 0.72, t3) * 0.16 + bord * 0.14 * (1.0 - sec) + dunes * 0.05,
-		"calathea": foret * smoothstep(0.55, 0.75, 1.0 - t3) * 0.12,
-		"branches": foret * 0.035 + automne * 0.030 + ombre * 0.020,
-		"ecorces": foret * 0.018 + ombre * 0.012,
-		"cailloux": 0.012 + roche * 0.10 + smoothstep(0.3, 0.8, rive) * 0.16 + sec * 0.04 + (1.0 - herbe) * 0.03 * (1.0 - sable),
+		"fougere": foret * smoothstep(0.42, 0.66, t1) * 0.40 + rouge * smoothstep(0.40, 0.62, t1) * 0.46 + dore * 0.06 * t2,
+		"ortie": foret * smoothstep(0.60, 0.78, t2) * 0.10,
+		"oseille": rouge * smoothstep(0.42, 0.62, t2) * 0.34 + foret * 0.05 + pre * 0.010,
+		"pervenche": foret * smoothstep(0.55, 0.72, 1.0 - t1) * 0.24 + rouge * 0.05,
+		"pissenlit": pre * smoothstep(0.62, 0.80, t2) * 0.035,
+		"ficaire": (foret * 0.12 + rouge * 0.12) * smoothstep(0.42, 0.65, 1.0 - t2),
+		"arbuste": pre * smoothstep(0.60, 0.80, t1) * 0.012,
+		"buisson_gris": (pre * 0.010 + rocaille * 0.030) * smoothstep(0.50, 0.70, t3),
+		"herbe_haute": herbe * 0.07,
+		"herbe_seche": rocaille * smoothstep(0.52, 0.72, t1) * 0.07 + herbe * 0.03 + neige * 0.03,
+		"marguerite": pre * smoothstep(0.74, 0.86, 1.0 - t1) * 0.06,
+		"grande_feuille": foret * smoothstep(0.50, 0.70, t3) * 0.20 + bord * 0.05,
+		"calathea": foret * smoothstep(0.50, 0.72, 1.0 - t3) * 0.16,
+		"branches": 0.010 + foret * 0.028 + rouge * 0.034 + dore * 0.02 + ombre * 0.012 + sable * 0.024,
+		"ecorces": rouge * 0.030 + foret * 0.014 + ombre * 0.010,
+		"cailloux": 0.016 + rocaille * 0.050 + roche * 0.09 + smoothstep(0.3, 0.8, rive) * 0.10 + sable * 0.045,
 	}
 	var froid := 1.0 - neige * 0.93
 	var somme := 0.0
 	for e: String in w:
 		if e != "cailloux" and e != "branches":
-			w[e] *= froid * (1.0 - sable * (0.0 if e == "herbe_seche" or e == "grande_feuille" else 0.95)) * (1.0 - roche * 0.85)
+			w[e] *= froid * (1.0 - sable * 0.97) * (1.0 - roche * 0.85)
 		somme += w[e]
 	if de > somme:
 		return ""

@@ -2,7 +2,7 @@
 
 global uniform sampler2D carte_hauteurs : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D carte_biomes : filter_linear_mipmap, repeat_disable;     // sable, roche, forêt, herbe
-global uniform sampler2D carte_teintes : filter_linear_mipmap, repeat_disable;    // sec, rose, automne, humide
+global uniform sampler2D carte_teintes : filter_linear_mipmap, repeat_disable;    // séquoias, hautes terres, arbres roux, humide
 global uniform sampler2D carte_lumiere : filter_linear_mipmap, repeat_disable;    // soleil, creux, ombre des arbres, neige
 
 vec2 sur_la_carte(vec2 p) { return (p + 1408.5) / 2816.0; }
@@ -21,4 +21,4 @@ vec3 normale_du_sol(vec2 p, float e) {
 
 // La neige se pose sur ce qui regarde vers le haut. haut : la pente (1 = à plat), n : un bruit entre 0 et 1.
 float neige_posee(float neige, float haut, float n) { return smoothstep(0.42, 0.62, neige * (0.55 + 0.65 * smoothstep(0.15, 0.75, haut)) + (n - 0.5) * 0.35); }
-const vec3 BLANC_NEIGE = vec3(0.58, 0.645, 0.74);
+const vec3 BLANC_NEIGE = vec3(0.42, 0.480, 0.565);

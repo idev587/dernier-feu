@@ -3,6 +3,7 @@ class_name Decor
 
 const ARBRES := ["chene", "erable", "bouleau", "saule", "cerisier", "pommier", "vieux", "dore"]
 const NATURE := ["hetre", "jacaranda", "acacia", "palmier_1", "palmier_2", "aride", "cactus"]
+const PREHISTO := ["geant", "sequoia", "jungle_1", "jungle_2", "elance", "arborescente_1", "arborescente_2", "cycas_1", "cycas_2", "cocotier_1", "cocotier_2"]
 const ROCHERS := ["moussu", "bloc", "dalles", "dressee", "galets", "fleuri", "arche", "piton"]
 
 # Les bouleaux poussent par trois : trois arbres séparés, qu'on abat un par un.
@@ -27,6 +28,8 @@ static func chemin(espece: String) -> String:
 		return "res://decor/arbres/%s.scn" % espece
 	if espece in NATURE:
 		return "res://decor/nature/%s.scn" % espece
+	if espece in PREHISTO:
+		return "res://decor/prehisto/%s.scn" % espece
 	return "res://decor/rochers/%s.scn" % espece
 
 

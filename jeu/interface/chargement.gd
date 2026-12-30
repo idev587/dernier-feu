@@ -3,7 +3,7 @@ extends Control
 ## Les gros fichiers sont à part : une petite mise à jour ne les retélécharge pas.
 
 const IMAGES := ["res://carte/carte.res", "res://carte/biomes.png", "res://carte/teintes.png", "res://carte/lumiere.png",
-	"res://decor/nature/loin_couleur.webp", "res://decor/nature/loin_pentes.webp",
+	"res://decor/prehisto/loin_couleur.webp", "res://decor/prehisto/loin_pentes.webp",
 	"res://sols/sols_couleur.webp", "res://sols/sols_relief.webp"]
 
 static var _images: Array[Resource] = []       # gardées, pour que le monde les retrouve déjà chargées
@@ -19,7 +19,7 @@ func _ready() -> void:
 
 	# Tout se charge en même temps, en arrière-plan ; la barre avance à chaque fichier prêt.
 	var fichiers := {}
-	for e: String in Decor.fichiers(Decor.ARBRES + Decor.NATURE + Decor.ROCHERS):
+	for e: String in Decor.fichiers(Vegetation.ARBRES + Vegetation.rochers_presents()):
 		fichiers[Decor.chemin(e)] = e
 	for c: String in Scans.fichiers():
 		fichiers[c] = ""

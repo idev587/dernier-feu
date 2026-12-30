@@ -91,9 +91,9 @@ func travaille() -> void:
 
 
 func remplis(modele: Node3D, nom: String) -> void:
-	if nom in ["buisson", "hibiscus"]:
+	if nom in Lointains.PETITS:
 		var n := MeshInstance3D.new()
-		n.mesh = load("res://decor/nature/%s_1.res" % nom)
+		n.mesh = load("res://decor/%s/%s_1.res" % ["nature" if nom == "buisson" else "prehisto", nom])
 		modele.add_child(n)
 		habille(n)
 		return
@@ -102,7 +102,7 @@ func remplis(modele: Node3D, nom: String) -> void:
 		if nom == "bouleau":
 			a.position = Decor.TOUFFE_DE_BOULEAUX[morceau]
 		for n in a.get_children():
-			if n is MeshInstance3D and (n.name.ends_with("1") or nom == "cactus"):
+			if n is MeshInstance3D and (n.name.ends_with("1")):
 				n.visibility_range_begin = 0
 				n.visibility_range_end = 0
 				habille(n)

@@ -3,16 +3,16 @@ import sys, json
 import numpy as np, cv2
 from numba import njit, prange
 from scipy.ndimage import gaussian_filter
-from carte import N, E as AGRANDI, X, Z, BROUILLON, SOLEIL, doux, mele, pentes, somme
+from carte import N, E as AGRANDI, X, Z, BROUILLON, SOLEIL, SORTIE, cartes, doux, mele, pentes, somme
 C = lambda *v: np.array(v, np.float32) / 255
 
 
 def couleurs(D):
-    H = D['H']; p, _, _ = pentes(H, 1); B = {k[2:]: D[k] for k in D.files if k.startswith('b_')}
-    c = np.ones((N, N, 3), np.float32) * C(104, 138, 58); n = somme(60, 3, 4)[..., None]; c = c * (1 + .12 * n)
+    """Les mêmes cartes que le jeu, plus la couronne des arbres."""
+    c0 = cartes(D); H = D['H']; n = somme(60, 3, 4)[..., None]; c = np.ones((N, N, 3), np.float32) * C(122, 126, 66) * (1 + .12 * n)
     def met(col, k): nonlocal c; c = c * (1 - k[..., None]) + C(*col) * (1 + .10 * n) * k[..., None]
-    met((60, 98, 42), np.clip(B['foret'], 0, 1)); met((172, 156, 84), np.clip(B['savane'], 0, 1)); met((196, 140, 158), np.clip(B['rose'], 0, 1) * .55); met((178, 122, 48), np.clip(B['automne'], 0, 1) * .8)
-    met((228, 208, 160), (1 - doux(2.2, 3.6, H)) * (H > -3)); met((128, 122, 114), doux(.62, .95, p)); met((128, 122, 114), doux(150, 215, H) * .7); met((236, 242, 250), doux(.34, .62, B['neige'] + somme(38, 201, 4) * .16) * (H > 3) * (1 - doux(.75, 1.05, p)))
+    met((150, 150, 74), c0['herbe']); met((66, 82, 38), c0['foret'] * .8); met((104, 72, 50), c0['rouge'] * .8); met((206, 164, 112), c0['sable']); met((128, 122, 114), c0['roche']); met((236, 242, 250), c0['neige'] * (1 - doux(.75, 1.05, c0['pente'])))
+    can = cv2.resize(cv2.imread(SORTIE + 'lumiere.png', -1)[..., 0].astype(np.float32) / 255, (N, N)); vert = c0['dore'][..., None]; met((0, 0, 0), can * 0); feuille = C(52, 74, 30) * (1 - vert) + C(190, 120, 36) * vert; c = c * (1 - can[..., None] * .85) + feuille * (1 + .25 * n) * can[..., None] * .85
     return c
 
 
@@ -66,7 +66,7 @@ def avec_noms(entree, sortie):
     """Ajoute le nom des endroits sur la vue du ciel."""
     from PIL import Image, ImageDraw, ImageFont
     im = Image.open(entree).convert('RGB'); W = im.width; d = ImageDraw.Draw(im); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', W // 46)
-    for nom, x, z in (('Montagne', 130, 610), ('Neige', -480, 590), ('Collines en fleurs', -590, 150), ('Lac', -214, 34), ('Grande forêt', 620, 130), ('Plaines', 130, -160), ('Bois d\'automne', -560, -450), ('Savane', 560, -450), ('Rivière', 10, -330), ('Départ', -317, -62)):
+    for nom, x, z in (('Montagne', 130, 610), ('Neige', -480, 590), ('Hautes terres', -590, 150), ('Lac', -214, 34), ('Jungle de l\'est', 620, 130), ('Plaines', 130, -160), ('Jungle du sud', -560, -450), ('Séquoias géants', 560, -450), ('Rivière', 10, -330), ('Départ', -74, -268)):
         x, z = x * AGRANDI, z * AGRANDI
         p = ((x + N // 2) / N * W, (N // 2 - z) / N * W); d.text(p, nom, font=f, anchor='mm', fill=(255, 255, 255), stroke_width=W // 380, stroke_fill=(20, 30, 36))
     im.save(sortie, quality=92)

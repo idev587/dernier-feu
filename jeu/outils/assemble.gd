@@ -3,6 +3,7 @@ extends SceneTree
 ## gdl /jeu -s res://outils/assemble.gd                (après atelier/outils/vers_jeu.py et --import)
 ## gdl /jeu -s res://outils/assemble.gd -- nature      seulement les espèces des biomes (vers_jeu_nature.py) :
 ##                                                     les anciens fichiers ne bougent pas, Ilyass ne les retélécharge pas
+## gdl /jeu -s res://outils/assemble.gd -- prehisto    seulement les espèces façon ARK (vers_jeu_prehisto.py)
 ##
 ## Un arbre = un corps solide (tronc) + trois versions du bois et des feuilles : de près, à moyenne distance, au loin.
 
@@ -10,6 +11,7 @@ const MATIERES := "res://monde/matieres/"
 const ARBRES := "res://decor/arbres/"
 const ROCHERS := "res://decor/rochers/"
 const NATURE := "res://decor/nature/"
+const PREHISTO := "res://decor/prehisto/"
 
 # e : écorce · r : relief de l'écorce · m, h : force et hauteur de la mousse · t2 : deuxième teinte des feuilles
 # tr : lumière qui traverse les feuilles · so : souplesse
@@ -45,6 +47,26 @@ const REGLAGES_PLANTES := {
 	"hautes": {"f": "herbes", "fou": ROCHERS, "t": Color(1.55, 1.15, 0.80), "t2": Color(1.0, 0.92, 0.74), "tr": 0.50, "so": 0.08},
 }
 
+# Les espèces préhistoriques, dans decor/prehisto/. incassable : trop gros pour être abattu à mains nues.
+const REGLAGES_PREHISTO := {
+	"geant": {"e": "sequoia", "r": "sequoia", "f": "sequoia", "m": 0.24, "h": 2.2, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45, "incassable": true},
+	"sequoia": {"e": "sequoia", "r": "sequoia", "f": "sequoia", "m": 0.16, "h": 1.0, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45},
+	"jungle_1": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.50, "h": 3.2, "t2": Color(1.0, 0.96, 0.78)},
+	"jungle_2": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.50, "h": 3.2, "t2": Color(1.0, 0.96, 0.78)},
+	"elance": {"e": "elance", "r": "elance", "f": "elance", "m": 0.30, "h": 1.0, "t2": Color(1.0, 0.96, 0.76)},
+	"arborescente_1": {"e": "fibre", "r": "fibre", "f": "fronde", "m": 0.20, "h": 1.0, "t2": Color(1.0, 0.96, 0.78), "so": 0.06},
+	"arborescente_2": {"e": "fibre", "r": "fibre", "f": "fronde", "m": 0.20, "h": 1.0, "t2": Color(1.0, 0.96, 0.78), "so": 0.06},
+	"cocotier_1": {"e": "palmier", "r": "palmier", "f": "palme", "m": 0.0, "h": 0.1, "t2": Color(1.0, 0.97, 0.80), "so": 0.05, "fruit": "noix"},
+	"cocotier_2": {"e": "palmier", "r": "palmier", "f": "palme", "m": 0.0, "h": 0.1, "t2": Color(1.0, 0.97, 0.80), "so": 0.05, "fruit": "noix"},
+	"cycas_1": {"e": "fibre", "r": "fibre", "f": "cycas", "m": 0.0, "h": 0.1, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45, "so": 0.03},
+	"cycas_2": {"e": "fibre", "r": "fibre", "f": "cycas", "m": 0.0, "h": 0.1, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45, "so": 0.03},
+}
+const PLANTES_PREHISTO := {
+	"cycas_bas": {"f": "cycas", "fou": PREHISTO, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45, "so": 0.03},
+	"fougere_geante": {"f": "fronde", "fou": PREHISTO, "t2": Color(1.0, 0.96, 0.78), "so": 0.06},
+	"bananier": {"f": "banane", "fou": PREHISTO, "t2": Color(1.0, 0.96, 0.78), "tr": 0.70, "so": 0.05},
+}
+
 # t, t2 : teintes · s : 0 granit, 1 pierre en couches · l : lichen · v : chaque caillou sa couleur · ec : taille du grain
 const REGLAGES_ROCHERS := {
 	"moussu": {"t": Color(0.60, 0.60, 0.58), "t2": Color(0.70, 0.66, 0.58), "l": 0.45},
@@ -72,6 +94,13 @@ func _initialize() -> void:
 		cactus()
 		quit()
 		return
+	if "prehisto" in OS.get_cmdline_user_args():
+		for nom: String in REGLAGES_PREHISTO:
+			arbre(nom, REGLAGES_PREHISTO[nom], PREHISTO, "prehisto")
+		for nom: String in PLANTES_PREHISTO:
+			plante(nom, PLANTES_PREHISTO[nom], PREHISTO, "prehisto")
+		quit()
+		return
 	for nom: String in REGLAGES_ARBRES:
 		arbre(nom, REGLAGES_ARBRES[nom])
 	for nom: String in REGLAGES_ROCHERS:
@@ -87,6 +116,8 @@ func arbre(nom: String, r: Dictionary, ou := ARBRES, debut_du_nom := "arbre") ->
 	racine.add_to_group("arbres", true)
 	var espece := nom.get_slice("_", 0)        # bouleau_2 → bouleau
 	racine.set_meta("espece", espece)
+	if r.has("incassable"):
+		racine.set_meta("incassable", true)
 
 	var image: String = r.get("f", espece)
 	var bois := ecorce(espece, r, ou)
@@ -100,6 +131,8 @@ func arbre(nom: String, r: Dictionary, ou := ARBRES, debut_du_nom := "arbre") ->
 		var f := ajoute(racine, modele, "feuilles_%d" % v, {
 			"feuilles": feuillage(espece, image, v, r, r.get("fou", ou)),
 			"mort": feuillage("mort", "mort", v, {"t2": Color(0.75, 0.72, 0.68), "t": Color(0.95, 0.92, 0.86), "tr": 0.0, "seuil": 0.25}, ARBRES),
+			"lianes": feuillage("lianes", "liane", v, {"t2": Color(1.0, 0.96, 0.80), "tr": 0.5, "so": 0.10}, PREHISTO) if ou == PREHISTO else null,
+			"seches": feuillage("seches", image, v, {"t": Color(1.55, 0.86, 0.62), "t2": Color(1.35, 0.92, 0.70), "tr": 0.3}, PREHISTO) if ou == PREHISTO else null,
 		}, maxf(debut - 3.0, 0.0), fin + 3.0 if fin > 0.0 else 0.0)
 		f.lod_bias = 100.0                 # les cartes de feuilles ne se simplifient pas toutes seules
 
@@ -204,8 +237,8 @@ func noix() -> StandardMaterial3D:
 
 # ---------------------------------------------------------------- plantes des biomes
 ## Trois formes seules (près, moyen, loin), sans corps solide : le jeu en pose des milliers d'un coup.
-func plante(nom: String, r: Dictionary) -> void:
-	var modele: Node = load("res://sources/nature_%s.glb" % nom).instantiate()
+func plante(nom: String, r: Dictionary, ou := NATURE, debut_du_nom := "nature") -> void:
+	var modele: Node = load("res://sources/%s_%s.glb" % [debut_du_nom, nom]).instantiate()
 	for v in 3:
 		var source := (modele.get_node("feuilles_%d" % v) as MeshInstance3D).mesh as ArrayMesh
 		var forme := ArrayMesh.new()
@@ -216,8 +249,8 @@ func plante(nom: String, r: Dictionary) -> void:
 		if v == 0 and modele.has_node("bois_0"):
 			var bois := (modele.get_node("bois_0") as MeshInstance3D).mesh
 			forme.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bois.surface_get_arrays(0))
-			forme.surface_set_material(forme.get_surface_count() - 1, load(MATIERES + "ecorce_hetre.tres"))
-		var c := NATURE + "%s_%d.res" % [nom, v]
+			forme.surface_set_material(forme.get_surface_count() - 1, load(MATIERES + ("ecorce_hetre.tres" if ou == NATURE else "ecorce_cycas.tres" if nom != "bananier" else "ecorce_jungle.tres")))
+		var c := ou + "%s_%d.res" % [nom, v]
 		print(c, " ", ResourceSaver.save(forme, c, ResourceSaver.FLAG_COMPRESS), " ", forme.surface_get_array_index_len(0) / 3, " triangles")
 	modele.free()
 

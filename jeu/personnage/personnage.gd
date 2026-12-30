@@ -33,6 +33,7 @@ var glisse := Vector3.ZERO    # petit déplacement à faire tout seul (se rappro
 var _repit := 0.0
 var _saut_demande := 0.0
 var _vitesse_chute := 0.0
+var _coince := 0.0            # depuis combien de temps il est coincé entre deux rochers, les pieds dans le vide
 
 
 func _ready() -> void:
@@ -70,10 +71,20 @@ func _physics_process(delta: float) -> void:
 	var pas := glisse * (1.0 - exp(-13.0 * delta))
 	glisse = Vector3.ZERO if glisse.length() < 0.01 or touches.y > 0.1 else glisse - pas
 	velocity += pas / delta
+	var avant_de_bouger := global_position
 	move_and_slide()
 	velocity -= pas / delta
 
-	var touche := is_on_floor()
+	# Coincé entre deux rochers : il ne touche pas vraiment le sol, mais il a de quoi prendre appui. Il peut donc sauter pour sortir.
+	if is_on_floor() or nage or global_position.distance_to(avant_de_bouger) > 0.5 * delta:
+		_coince = 0.0
+	else:
+		_coince += delta
+	if _coince > 0.15:
+		_repit = REPIT
+		velocity.y = 0.0
+
+	var touche := is_on_floor() or _coince > 0.15
 	if touche and not au_sol and _vitesse_chute < -1.0:
 		atterri.emit(-_vitesse_chute)
 	au_sol = touche

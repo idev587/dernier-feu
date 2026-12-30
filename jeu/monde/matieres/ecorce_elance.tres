@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/ecorce.gdshader" id="1_rgk13"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/ecorce_elance.webp" id="2_2uon3"]
+[ext_resource type="Texture2D" path="res://monde/mousse_couleur.png" id="3_hm0kk"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/ecorce_elance_orm.webp" id="4_wbr2v"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/ecorce_elance_relief.png" id="5_belga"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_rgk13")
+shader_parameter/tronc = null
+shader_parameter/tronc_points = null
+shader_parameter/agite = null
+shader_parameter/couleur = ExtResource("2_2uon3")
+shader_parameter/relief = ExtResource("5_belga")
+shader_parameter/orm = ExtResource("4_wbr2v")
+shader_parameter/mousse = ExtResource("3_hm0kk")
+shader_parameter/force_mousse = 0.3
+shader_parameter/haut_mousse = 1.0
+shader_parameter/teinte_mousse = null
+shader_parameter/bois_nu = null

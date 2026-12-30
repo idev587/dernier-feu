@@ -5,11 +5,14 @@ extends Node3D
 ## Près du joueur : de vrais arbres, solides, qu'on peut abattre. Au loin : des photos (lointains.gd).
 ## Les arbres apparaissent et disparaissent un par un en marchant ; ceux qu'on a entamés ou coupés ne sont jamais oubliés.
 
-const ARBRES := ["chene", "erable", "bouleau", "saule", "cerisier", "pommier", "vieux", "dore",
-	"hetre", "jacaranda", "acacia", "palmier_1", "palmier_2", "aride"]
-const BUISSONS := ["buisson", "hibiscus", "roseaux"]
+const ARBRES := ["geant", "sequoia", "jungle_1", "jungle_2", "elance", "arborescente_1", "arborescente_2", "cycas_1", "cycas_2",
+	"cocotier_1", "cocotier_2", "chene", "hetre", "vieux", "erable", "dore", "bouleau", "saule", "aride"]
+const BUISSONS := ["cycas_bas", "fougere_geante", "bananier", "buisson", "roseaux"]
 
-const PRES := 63.0                      # en mètres : un arbre devient un vrai arbre
+# Les plus hauts arbres restent de vrais arbres plus loin que les autres, sinon on verrait leur photo de trop près.
+const PLUS_LOIN := {"geant": 2.0, "sequoia": 1.35, "jungle_1": 1.30, "jungle_2": 1.30, "elance": 1.30, "hetre": 1.20, "chene": 1.15, "vieux": 1.15}
+
+const PRES := 63.0                      # en mètres : un arbre devient un vrai arbre (à multiplier par PLUS_LOIN)
 const OUBLI := 71.0                     # et redevient une photo
 const CASE := 32                        # les arbres sont rangés dans des cases, pour trouver vite les plus proches
 const RESERVE := 14                     # par espèce : combien d'arbres on garde de côté pour les replanter plus loin
@@ -21,6 +24,7 @@ const FONDUS_BUISSONS := [Vector4(-2, -1, 12, 17), Vector4(12, 17, 28, 36), Vect
 
 class Plant:
 	var espece: String
+	var loin := 1.0                     # voir PLUS_LOIN
 	var place: Vector3
 	var angle: float
 	var taille: float
@@ -40,7 +44,6 @@ var _dernier := Vector3.INF
 var _buissons := {}                     # case → morceau de buissons déjà posé
 var _plan_buissons := {}                # espèce → case → transformations
 var _formes := {}
-var _touffes: Array[Touffes] = []
 var flore: Flore
 var scans: Scans
 
@@ -52,9 +55,6 @@ func _ready() -> void:
 	range_les_buissons()
 	pose_les_rochers()
 	add_child(Lointains.new(self))
-	for t in Touffes.toutes():
-		_touffes.append(t)
-		add_child(t)
 
 	scans = Scans.new()
 	add_child(scans)
@@ -70,8 +70,6 @@ func _ready() -> void:
 
 
 func suis(yeux: Vector3) -> void:
-	for t in _touffes:
-		t.suis(yeux)
 	flore.suis(yeux)
 	scans.suis(yeux)
 	if yeux.distance_to(_dernier) > 3.0:
@@ -88,6 +86,7 @@ func range_les_arbres() -> void:
 		for i in range(0, o.size(), 5):
 			var p := Plant.new()
 			p.espece = e
+			p.loin = PLUS_LOIN.get(e, 1.0)
 			p.place = Vector3(o[i], o[i + 1], o[i + 2])
 			p.angle = deg_to_rad(o[i + 3])
 			p.taille = o[i + 4]
@@ -110,19 +109,21 @@ func a_plat(a: Vector3, b: Vector3) -> float:
 func cherche(yeux: Vector3) -> void:
 	_dernier = yeux
 	for p: Plant in _presents.keys():
-		if a_plat(p.place, yeux) > OUBLI:
+		if a_plat(p.place, yeux) > OUBLI * p.loin:
 			retire(p)
 
 	_a_planter.clear()
 	var ici := case(yeux)
 	var n := ceili(PRES / CASE)
-	for j in range(-n, n + 1):
-		for i in range(-n, n + 1):
+	var m := ceili(PRES * 2.0 / CASE)
+	for j in range(-m, m + 1):
+		for i in range(-m, m + 1):
 			var c := ici + Vector2i(i, j)
 			for p: Plant in _cases.get(c, []):
-				if not p.coupe and p.noeuds.is_empty() and a_plat(p.place, yeux) < PRES:
+				if not p.coupe and p.noeuds.is_empty() and a_plat(p.place, yeux) < PRES * p.loin:
 					_a_planter.append(p)
-			pose_les_buissons(c, yeux)
+			if absi(i) <= n and absi(j) <= n:
+				pose_les_buissons(c, yeux)
 	_a_planter.sort_custom(func(a: Plant, b: Plant) -> bool: return a_plat(a.place, yeux) > a_plat(b.place, yeux))
 	for c: Vector2i in _buissons.keys():
 		if absi(c.x - ici.x) > n + 1 or absi(c.y - ici.y) > n + 1:
@@ -152,14 +153,15 @@ func plante(p: Plant) -> void:
 func fabrique(fichier: String) -> Arbre:
 	var a: Arbre = Decor.cree(fichier)
 	a.set_meta("fichier", fichier)
+	var k: float = PLUS_LOIN.get(fichier, 1.0)
 	for n in a.get_children():
 		if n is MeshInstance3D:
 			var v := int(String(n.name).right(1))
-			var f: Vector4 = FONDUS[v]
+			var f: Vector4 = FONDUS[v] * k
 			if n.name.begins_with("Bois"):
 				n.lod_bias = 0.6
 				n.visibility_range_begin = 0.0 if v == 0 else (f.x + f.y) / 2.0
-				n.visibility_range_end = (f.z + f.w) / 2.0 if v == 0 else FONDUS[2].w
+				n.visibility_range_end = (f.z + f.w) / 2.0 if v == 0 else FONDUS[2].w * k
 			else:
 				n.visibility_range_begin = maxf(f.x - 3.0, 0.0)
 				n.visibility_range_end = f.w + 3.0
@@ -176,12 +178,12 @@ func fabrique(fichier: String) -> Arbre:
 		ombre.lod_bias = 100.0
 		ombre.extra_cull_margin = 0.5
 		ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		ombre.visibility_range_end = 62.0
+		ombre.visibility_range_end = 62.0 * k
 		for s in ombre.mesh.get_surface_count():
 			var m := ombre.mesh.surface_get_material(s)
 			if not _ombres.has(m):
 				_ombres[m] = m.duplicate()
-				_ombres[m].set_shader_parameter("distances", Vector4(-2, -1, 52, 58))
+				_ombres[m].set_shader_parameter("distances", Vector4(-2, -1, 52 * k, 58 * k))
 			ombre.set_surface_override_material(s, _ombres[m])
 		a.add_child(ombre)
 	return a
@@ -226,7 +228,7 @@ func regle_les_distances() -> void:
 			if n is MeshInstance3D and n.name.begins_with("Feuilles"):
 				for s in n.mesh.get_surface_count():
 					var m := n.get_active_material(s) as ShaderMaterial
-					m.set_shader_parameter("distances", FONDUS[int(String(n.name).right(1))])
+					m.set_shader_parameter("distances", FONDUS[int(String(n.name).right(1))] * float(PLUS_LOIN.get(f, 1.0)))
 
 
 func _exit_tree() -> void:
@@ -251,7 +253,7 @@ func range_les_buissons() -> void:
 
 		_formes[e] = []
 		for v in 3:
-			var forme: ArrayMesh = load("res://decor/nature/%s_%d.res" % [e, v])
+			var forme: ArrayMesh = load("res://decor/%s/%s_%d.res" % ["nature" if e in ["buisson", "roseaux"] else "prehisto", e, v])
 			var m := forme.surface_get_material(0).duplicate() as ShaderMaterial
 			m.set_shader_parameter("distances", FONDUS_BUISSONS[v] if e != "roseaux" else FONDUS_BUISSONS[v] * 1.3)
 			forme.surface_set_material(0, m)
@@ -292,17 +294,19 @@ func pose_les_buissons(c: Vector2i, _yeux: Vector3) -> void:
 
 
 # ---------------------------------------------------------------- les rochers
+## Les rochers sculptés dont la carte se sert vraiment (les autres restent en réserve, on ne les charge pas).
+static func rochers_presents() -> Array:
+	return ["moussu", "bloc", "arche", "piton"]
+
+
 func pose_les_rochers() -> void:
-	for e: String in Decor.ROCHERS + ["cactus"]:
+	for e: String in rochers_presents():
 		var o := Carte.objets(e)
 		for i in range(0, o.size(), 5):
 			var r := Decor.cree(e)
 			r.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(o[i + 3])).scaled(Vector3.ONE * o[i + 4]), Vector3(o[i], o[i + 1], o[i + 2]))
-			if e == "cactus":
-				(r.get_node("Cactus") as MeshInstance3D).visibility_range_end = 56.0
-			else:
-				# un petit caillou ne se voit pas de loin, un grand rocher se voit de partout
-				var pierre: MeshInstance3D = r.get_node("Pierre")
-				var gros := pierre.mesh.get_aabb().size.length() * o[i + 4]
-				pierre.visibility_range_end = clampf(gros * 90.0, 90.0, 4000.0)
+			# un petit caillou ne se voit pas de loin, un grand rocher se voit de partout
+			var pierre: MeshInstance3D = r.get_node("Pierre")
+			var gros := pierre.mesh.get_aabb().size.length() * o[i + 4]
+			pierre.visibility_range_end = clampf(gros * 90.0, 90.0, 4000.0)
 			add_child(r)

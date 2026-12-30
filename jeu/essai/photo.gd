@@ -5,6 +5,7 @@ func _initialize() -> void:
 	joue()
 
 func joue() -> void:
+	allege_les_shaders('res://monde')
 	# Le ciel d'abord (il a besoin d'être vraiment dessiné), puis on le fige. CIEL=2048 pour la vraie finesse.
 	var ciel := Nuages.installe(self, 1024 if OS.get_environment('SANS').contains('fin') else 2048)
 	ciel.fige = true
@@ -12,8 +13,10 @@ func joue() -> void:
 	ciel._en_cours = -1
 	RenderingServer.render_loop_enabled = false
 	Fluidite.actif = false
+	memoire('ciel')
 	monde = load("res://monde/monde.tscn").instantiate()
 	root.add_child(monde)
+	memoire('monde')
 	await process_frame
 	root.msaa_3d = Viewport.MSAA_DISABLED
 	root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
@@ -32,12 +35,14 @@ func joue() -> void:
 			m.ao_texture = m.roughness_texture
 	images_brutes(monde.get_node('Vegetation'))
 	for fo in monde.vegetation.scans.formes.values(): images_de(fo.surface_get_material(0))
+	memoire('images')
 	var e: Environment = monde.get_node('Ciel').environment
 	for x in OS.get_environment('SANS').split(','):
 		match x:
 			'ciel': e.background_mode = Environment.BG_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(.6, .7, .9); e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 			'ssao': e.ssao_enabled = false
 			'ssil': e.ssil_enabled = false
+			'rayons': e.volumetric_fog_enabled = false
 			'glow': e.glow_enabled = false
 			'ombre': monde.get_node('Soleil').shadow_enabled = false
 			'herbe': monde.get_node('Herbe').visible = false
@@ -195,17 +200,22 @@ func images_de(m: Material) -> void:
 			var t = m.get_shader_parameter(u.name)
 			if t is CompressedTexture2D: m.set_shader_parameter(u.name, brute2(t.resource_path))
 			if t is CompressedTexture2DArray: m.set_shader_parameter(u.name, etages(t))
-		# sans carte graphique, le filtrage de luxe coûte dix fois plus cher
-		if not _simples.has(m.shader):
-			var s := Shader.new()
-			s.code = m.shader.code.replace("_anisotropic", "")
-			_simples[m.shader] = s
-		var gardes := {}
-		for u in m.shader.get_shader_uniform_list(): gardes[u.name] = m.get_shader_parameter(u.name)
-		m.shader = _simples[m.shader]
-		for u in gardes: m.set_shader_parameter(u, gardes[u])
 
-var _simples := {}
+
+## Sans carte graphique, le filtrage de luxe coûte dix fois plus cher. On l'enlève avant que le monde se charge :
+## chaque shader n'est ainsi fabriqué qu'une fois (chacun prend beaucoup de mémoire ici).
+var _shaders: Array[Shader] = []
+
+func allege_les_shaders(dossier: String) -> void:
+	for f in DirAccess.get_files_at(dossier):
+		if f.ends_with(".gdshader"):
+			var s: Shader = load(dossier + "/" + f)
+			if "_anisotropic" in s.code: s.code = s.code.replace("_anisotropic", "")
+			_shaders.append(s)
+	for d in DirAccess.get_directories_at(dossier):
+		allege_les_shaders(dossier + "/" + d)
+
+
 var _etages := {}
 func etages(t: TextureLayered) -> Texture2DArray:
 	if not _etages.has(t.resource_path):
@@ -226,6 +236,12 @@ func etages(t: TextureLayered) -> Texture2DArray:
 		r.create_from_images(l)
 		_etages[t.resource_path] = r
 	return _etages[t.resource_path]
+
+## Pour suivre la mémoire pendant un essai (cette machine n'a que 8 Go).
+func memoire(quoi: String) -> void:
+	var rs := RenderingServer
+	printerr("mémoire %s : %d Mo dans le jeu, textures %d Mo, tampons %d Mo" % [quoi, OS.get_static_memory_usage() / 1048576, rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, rs.get_rendering_info(rs.RENDERING_INFO_BUFFER_MEM_USED) / 1048576])
+
 
 func images_brutes(n: Node) -> void:
 	if n is GeometryInstance3D and n.material_override: images_de(n.material_override)

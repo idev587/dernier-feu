@@ -33,7 +33,7 @@ F
 cat > /usr/local/bin/gd <<'F'
 #!/bin/sh
 # Godot avec images (rendu logiciel, lent)
-exec chroot /opt/stonk /usr/bin/env HOME=/root SANS="$SANS" NET="$NET" ECHELLE="$ECHELLE" MESURE="$MESURE" XDG_RUNTIME_DIR=/tmp LIBGL_ALWAYS_SOFTWARE=1 MESA_SHADER_CACHE_DISABLE=true xvfb-run -a -s "-screen 0 1920x1080x24" godot --path /jeu --rendering-driver vulkan --audio-driver Dummy "$@"
+exec chroot /opt/stonk /usr/bin/env HOME=/root SANS="$SANS" NET="$NET" ECHELLE="$ECHELLE" MESURE="$MESURE" XDG_RUNTIME_DIR=/tmp MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=262144 MALLOC_MMAP_THRESHOLD_=262144 LIBGL_ALWAYS_SOFTWARE=1 MESA_SHADER_CACHE_DISABLE=true xvfb-run -a -s "-screen 0 1920x1080x24" godot --path /jeu --rendering-driver vulkan --audio-driver Dummy "$@"
 F
 cat > /usr/local/bin/joue <<'F'
 #!/bin/sh

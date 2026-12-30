@@ -11,7 +11,7 @@ static var plan: PackedFloat32Array                 # x, y, z, angle, taille pou
 static var infos: Dictionary
 static var arrivee: Vector3
 static var _biomes: PackedByteArray                 # sable, roche, forêt, herbe : une case tous les 2 m
-static var _teintes: PackedByteArray                # sec, rose, automne, humide
+static var _teintes: PackedByteArray                # séquoias, hautes terres, arbres roux, humide
 static var _lumiere: PackedByteArray                # soleil, creux, ombre des arbres, neige
 
 
@@ -89,6 +89,14 @@ static func herbe_ici(x: float, z: float) -> bool:
 			if _biomes[(b * MOITIE + a) * 4 + 3] > 18:
 				return true
 	return false
+
+
+## 1 : en pleine jungle ou sous les séquoias, 0 : à découvert.
+static func sous_bois(x: float, z: float) -> float:
+	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
+	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
+	var k := (b * MOITIE + a) * 4
+	return maxf(_biomes[k + 2], _teintes[k]) / 255.0
 
 
 ## 0 : pas de neige, 1 : tout est blanc.

@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/feuillage.gdshader" id="1_sqtlk"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/banane_couleur.webp" id="2_mxmsd"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/banane_relief.png" id="3_ta68v"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_sqtlk")
+shader_parameter/couleur = ExtResource("2_mxmsd")
+shader_parameter/relief = ExtResource("3_ta68v")
+shader_parameter/teinte = Color(1, 1, 1, 1)
+shader_parameter/teinte2 = Color(1, 0.96, 0.78, 1)
+shader_parameter/eclat = null
+shader_parameter/traverse = 0.7
+shader_parameter/seuil = 0.4
+shader_parameter/lustre = null
+shader_parameter/souple = 0.05
+shader_parameter/attache = 0.0
+shader_parameter/distances = Vector4(-2, -1, 26, 38)

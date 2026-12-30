@@ -15,7 +15,7 @@ func _ready() -> void:
 		pose("Etang", nappe(e), 1)
 	var i := 0
 	for brin: Array in Carte.infos.riviere:
-		pose("Riviere%d" % i, ruban(brin, i == 1), 2)
+		pose("Riviere%d" % i, ruban(brin, i == 1, 8.5 if i == 2 else 2.4), 2)
 		i += 1
 	fait_la_cascade(Carte.infos.cascade)
 
@@ -85,7 +85,8 @@ func nappe(lac: Dictionary) -> ArrayMesh:
 
 ## La rivière : un ruban qui suit le lit. Chaque point : x, z, niveau, largeur.
 ## apres_la_chute : l'eau est toute blanche au pied de la cascade.
-func ruban(points: Array, apres_la_chute: bool) -> ArrayMesh:
+## marge : de combien l'eau passe sous les berges (la rive zigzague, il en faut plus dans la plaine).
+func ruban(points: Array, apres_la_chute: bool, marge: float) -> ArrayMesh:
 	const TRAVERS := 7
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -101,7 +102,7 @@ func ruban(points: Array, apres_la_chute: bool) -> ArrayMesh:
 		var p: Array = points[i]
 		if i > 0:
 			parcouru += Vector3(p[0] - points[i - 1][0], p[2] - points[i - 1][2], p[1] - points[i - 1][1]).length()
-		var demi: float = p[3] / 2.0 + 2.4             # elle passe un peu sous les berges
+		var demi: float = p[3] / 2.0 + marge
 		for k in TRAVERS:
 			var u := lerpf(-demi, demi, float(k) / (TRAVERS - 1))
 			s.set_normal(Vector3(sens.x, 0, sens.y))

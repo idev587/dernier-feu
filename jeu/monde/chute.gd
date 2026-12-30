@@ -198,6 +198,12 @@ func donne_une_forme(arbre: Arbre) -> void:
 			var suivant := Vector3(p[0], p[1], p[2]) * taille
 			add_child(capsule(bas, suivant, p[3] * 0.95 * taille))
 			bas = suivant
+	# Un tout petit tronc (cycas) : on lui garantit une forme solide, sinon il traverserait le sol une fois les palmes parties.
+	if bas.y <= (hauteur + haut.w) * taille + 0.001:
+		var bout: Array = points[-1]
+		var cime := Vector3(bout[0], maxf(bout[1], hauteur + haut.w + 0.25), bout[2]) * taille
+		add_child(capsule(bas, cime, maxf(bout[3], haut.w) * 0.95 * taille))
+		bas = cime
 	_sommet = Vector4(points[-1][0], points[-1][1], points[-1][2], points[-1][3])
 	var fleche := capsule(bas, _houppier + Vector3.UP * _rayon_houppier * 0.6, 0.09)
 	add_child(fleche)

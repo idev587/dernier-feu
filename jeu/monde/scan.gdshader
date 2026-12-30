@@ -6,9 +6,11 @@ render_mode cull_disabled;                  // les pans de falaise n'ont qu'une 
 uniform sampler2D couleur : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : repeat_enable, filter_linear_mipmap_anisotropic;       // pente x, pente y, rugosité
 uniform vec3 teinte : source_color = vec3(1.0);
+uniform float coulures = 0.0;               // des traînées sombres et un pied presque noir, comme sur les rochers au bord de l'eau
 uniform float mousse = 0.0;                 // un voile de mousse sur le dessus
 varying flat vec3 ici;                      // neige, soleil, hasard
 varying vec3 nm;
+varying float haut_du_pied;                 // hauteur au-dessus du sol, en mètres
 
 float grain(vec2 p) {
 	vec2 i = floor(p);
@@ -22,6 +24,8 @@ void vertex() {
 	vec3 pied = MODEL_MATRIX[3].xyz;
 	ici = vec3(textureLod(carte_lumiere, sur_la_carte(pied.xz), 0.0).ar, fract(dot(pied.xz, vec2(0.137, 0.291))));
 	nm = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	vec3 q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	haut_du_pied = q.y - hauteur(q.xz);
 }
 
 void fragment() {
@@ -31,6 +35,14 @@ void fragment() {
 	float n = grain(p.xz * 2.3 + p.y * 1.7) * 0.6 + grain(p.xz * 7.1 - p.y * 3.0) * 0.4;
 	float haut = normalize(nm).y;
 	c *= mix(0.90, 1.08, n);
+	if (coulures > 0.0) {
+		// l'eau de pluie a noirci les creux et les côtés ; le dessus, lavé par le soleil, reste clair
+		float trainee = grain(vec2(p.x * 1.1 + p.z * 0.9, p.y * 0.16) + ici.z * 30.0) * 0.6 + grain(vec2(p.x * 3.3 - p.z * 2.9, p.y * 0.35)) * 0.4;
+		float sombre = smoothstep(0.42, 0.72, trainee) * (1.0 - smoothstep(0.55, 0.92, haut)) * 0.62;
+		sombre = max(sombre, 1.0 - smoothstep(0.02, 0.55, haut_du_pied + (n - 0.5) * 0.5));
+		c *= mix(1.0, 0.30, sombre * coulures);
+		c *= mix(1.0, 1.22, smoothstep(0.55, 0.95, haut) * coulures);
+	}
 	float m = mousse * smoothstep(0.45, 0.80, haut * 0.7 + n * 0.5);
 	c = mix(c, vec3(0.085, 0.120, 0.030) * mix(0.7, 1.4, n), m);
 	float blanc = neige_posee(ici.x, haut, n);

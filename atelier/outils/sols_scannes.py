@@ -8,9 +8,10 @@ from PIL import Image
 R = '/home/claude/zuujis-cc0/'; J = '/home/claude/depot/jeu/sols/'; os.makedirs(J, exist_ok=True)
 G, P = 'polyhaven-textures-ground-and-terrain', 'polyhaven-textures-stone'
 #         nom            dépôt                         dossier                 mètres par carreau
-SOLS = [('herbe', 'ambientcg-materials-grass', 'Grass004', 2.2), ('pre', G + '-2', 'forrest_ground_01', 2.6), ('sous_bois', G, 'brown_mud_leaves_01', 2.0), ('automne', G + '-3', 'leaves_forest_ground', 1.8),
+A = 'ambientcg-materials-ground'
+SOLS = [('mousse', A + '-2', 'Ground037', 2.8), ('pre', A, 'Ground003', 2.4), ('sous_bois', G, 'brown_mud_leaves_01', 2.0), ('sequoia', A + '-3', 'Ground048', 2.2),
         ('terre', G + '-4', 'rocks_ground_03', 2.4), ('roche', P + '-3', 'rock_face_03', 5.0), ('roche_moussue', P, 'aerial_rocks_02', 9.0), ('falaise', P, 'cliff_side', 6.0),
-        ('galets', G + '-2', 'ganges_river_pebbles', 1.6), ('sable', 'ambientcg-materials-ground-3', 'Ground061', 2.6), ('savane', G + '-2', 'dry_ground_rocks', 2.4), ('neige', 'ambientcg-materials-snow', 'Snow007C', 3.2)]
+        ('galets', G + '-2', 'ganges_river_pebbles', 1.6), ('sable', A + '-2', 'Ground026', 3.4), ('feuilles', A + '-2', 'Ground023', 2.0), ('neige', 'ambientcg-materials-snow', 'Snow007C', 3.2)]
 N = 2048
 
 

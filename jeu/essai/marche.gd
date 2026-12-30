@@ -26,7 +26,8 @@ func _initialize() -> void:
 	await cours(158.0, 40.0)
 	# un arbre en pente, de chaque espèce
 	for espece: String in Vegetation.ARBRES:
-		await abats(espece)
+		if espece != "geant":                 # celui-là ne tombe pas
+			await abats(espece)
 	quit()
 
 
@@ -86,7 +87,7 @@ func abats(espece: String) -> void:
 	await va(o[choix] + 1.2, o[choix + 2])
 	var a: Arbre = null
 	for x in monde.vegetation.get_children():
-		if x is Arbre and x.coups_restants > 0 and (a == null or x.global_position.distance_to(p.global_position) < a.global_position.distance_to(p.global_position)): a = x
+		if x is Arbre and not x.has_meta("incassable") and x.coups_restants > 0 and (a == null or x.global_position.distance_to(p.global_position) < a.global_position.distance_to(p.global_position)): a = x
 	var taille := a.global_basis.get_scale().x
 	while a.coups_restants > 0:
 		a.recoit_un_coup(a.global_position + Vector3(a.centre(1.2).w, 1.2, 0) * taille, Vector3.LEFT)

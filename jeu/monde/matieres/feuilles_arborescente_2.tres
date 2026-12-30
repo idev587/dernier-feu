@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/feuillage.gdshader" id="1_n12lj"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/fronde_couleur.webp" id="2_qrp56"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/fronde_relief.png" id="3_l8ldt"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_n12lj")
+shader_parameter/couleur = ExtResource("2_qrp56")
+shader_parameter/relief = ExtResource("3_l8ldt")
+shader_parameter/teinte = Color(1, 1, 1, 1)
+shader_parameter/teinte2 = Color(1, 0.96, 0.78, 1)
+shader_parameter/eclat = null
+shader_parameter/traverse = 0.62
+shader_parameter/seuil = 0.4
+shader_parameter/lustre = null
+shader_parameter/souple = 0.06
+shader_parameter/attache = 1.0
+shader_parameter/distances = Vector4(42, 52, 1000, 1001)

@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/scan.gdshader" id="1_ayn24"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/rond_a_couleur.webp" id="2_h5c4m"]
+[ext_resource type="Texture2D" path="res://decor/prehisto/rond_a_relief.webp" id="3_ykbaw"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ayn24")
+shader_parameter/couleur = ExtResource("2_h5c4m")
+shader_parameter/relief = ExtResource("3_ykbaw")
+shader_parameter/teinte = Color(1, 1, 1, 1)
+shader_parameter/coulures = 1.0
+shader_parameter/mousse = 0.1

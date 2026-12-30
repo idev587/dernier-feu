@@ -21,6 +21,14 @@ SOLIDES = {
     'tronc_mort': ('dead_tree_trunk_02', None, 8000, 1.15, 1024), 'branche': ('dead_tree_trunk', None, 4500, 1.2, 1024), 'souche_a': ('tree_stump_01', None, 7000, 1., 1024), 'souche_b': ('tree_stump_02', None, 7000, 1., 1024),
     'branches': ('dry_branches_medium_01', None, 900, 1.3, 1024), 'cailloux': ('namaqualand_stones_01', None, 260, 1.6, 1024), 'ecorces': ('bark_debris_01', None, 420, 1.1, 1024)}
 
+# Les gros rochers ronds, façon ARK : de vrais rochers scannés, rendus gris (le jeu ajoute les coulures sombres au pied).
+ROCS = {'rond_a': ('namaqualand_boulder_05', None, 6500, 1., 2048), 'rond_b': ('namaqualand_boulder_06', None, 6500, 1., 2048), 'rond_c': ('namaqualand_boulders_01', None, 6000, 1., 2048), 'rond_d': ('namaqualand_boulder_02', None, 8000, 1., 1024), 'amas': ('namaqualand_cliff_01', None, 18000, 1., 2048)}
+
+
+def gris(im):
+    """Une pierre grise un peu chaude, avec du contraste entre le clair et le sombre."""
+    c = (np.asarray(im).astype(np.float32) / 255) ** 2.2; g = c @ np.array([.21, .72, .07], np.float32); m = g.mean(); g2 = (g / m) ** 1.12 * .245; t = c / np.maximum(g, 1e-3)[..., None]; t = 1 + (t - 1) * .22; return Image.fromarray(np.uint8(np.clip(g2[..., None] * t * np.array([1.02, 1., .97]), 0, 1) ** (1 / 2.2) * 255 + .5))
+
 
 def gltf(modele):
     g = sorted(glob.glob(R + f'polyhaven-models-nature*/{modele}/[12]k/*.gltf'))[-1]; d = json.load(open(g)); b = open(os.path.join(os.path.dirname(g), d['buffers'][0]['uri']), 'rb').read(); T = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}; K = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
@@ -49,7 +57,7 @@ def etale(c, a):
 
 
 infos = {}
-for groupe, L in (('flore', PLANTES), ('falaises', SOLIDES)):
+for groupe, L in (('flore', PLANTES), ('falaises', SOLIDES), ('prehisto', ROCS)):
     for nom, (modele, var, cible, taille, x) in L.items():
         if len(sys.argv) > 1 and nom not in sys.argv[1:]: continue
         V, t = gltf(modele); n = 1024 if groupe == 'flore' else x; diff = image(t, 'diff', n); nor = image(t, 'nor_gl', 1024); arm = image(t, 'arm', 1024); rug = (arm.split()[1] if arm else image(t, 'rough', 1024).split()[0])
@@ -58,17 +66,18 @@ for groupe, L in (('flore', PLANTES), ('falaises', SOLIDES)):
             if x == 'noir': a = np.uint8(np.clip((c.max(2).astype(float) - 14) * 14, 0, 255)); a = np.uint8(ndimage.grey_closing(a, 3))
             if x == 'arm': a = np.uint8(np.clip((236 - np.asarray(arm)[..., 1].astype(float)) * 9, 0, 255))
             c = etale(c, a) if x != 'pleine' else c; diff = Image.merge('RGBA', (*Image.fromarray(c).split(), Image.fromarray(a)))
+        if groupe == 'prehisto': diff = gris(diff)
         diff.save(J + f'decor/{groupe}/{nom}_couleur.webp', quality=92, method=4, exact=True); r = nor.split(); Image.merge('RGB', (r[0], r[1], rug)).save(J + f'decor/{groupe}/{nom}_relief.webp', quality=94, method=4)
         res = []
         for k, v in enumerate(var or range(len(V))):
             q, i, ty = V[v]; q = q.copy(); q[:, :3] *= taille
             if groupe == 'flore': pied = q[q[:, 1] < q[:, 1].min() + .25 * np.ptp(q[:, 1]) + .01]; q[:, 0] -= np.median(pied[:, 0]); q[:, 2] -= np.median(pied[:, 2])
             else: q[:, 0] -= (q[:, 0].min() + q[:, 0].max()) / 2; q[:, 2] -= (q[:, 2].min() + q[:, 2].max()) / 2; q[:, 1] -= q[:, 1].min()
-            if nom.startswith(('paroi', 'falaise')):                       # la face scannée regarde vers +z : on peut l'appuyer contre une pente
+            if nom.startswith(('paroi', 'falaise', 'amas')):                       # la face scannée regarde vers +z : on peut l'appuyer contre une pente
                 t3 = i.reshape(-1, 3); a, b, c_ = (q[t3[:, z], :3] for z in range(3)); m = np.cross(b - a, c_ - a).sum(0); an = np.arctan2(m[0], m[2]); co, si = np.cos(-an), np.sin(-an); M = np.array([[co, 0, si], [0, 1, 0], [-si, 0, co]]); q[:, :3] = q[:, :3] @ M.T; q[:, 3:6] = q[:, 3:6] @ M.T; print('  face', np.round(m / np.linalg.norm(m), 2), 'tournée de', round(float(-np.degrees(an))))
                 q[:, 0] -= (q[:, 0].min() + q[:, 0].max()) / 2; q[:, 2] -= (q[:, 2].min() + q[:, 2].max()) / 2
             T = np.ptp(q[:, :3], axis=0); e = decime(q, i, cible, .25 if groupe == 'flore' else .06, S + f'{nom}_{k}.bin'); s = ''
-            if groupe == 'falaises' and nom not in ('branches', 'cailloux', 'ecorces'): s = decime(q, i, 420, .25, S + f'{nom}_{k}_solide.bin')
+            if groupe != 'flore' and nom not in ('branches', 'cailloux', 'ecorces'): s = decime(q, i, 420, .25, S + f'{nom}_{k}_solide.bin')
             res.append([round(float(z), 2) for z in T]); print(nom, k, e, s, res[-1], 'bas', round(float(q[:, 1].min()), 2), flush=True)
         infos[nom] = {'groupe': groupe, 'variantes': len(res), 'tailles': res}
 f = S + 'infos.json'; vieux = json.load(open(f)) if os.path.exists(f) else {}; vieux.update(infos); json.dump(vieux, open(f, 'w'), indent=1)

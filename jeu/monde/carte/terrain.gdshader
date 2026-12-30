@@ -100,44 +100,48 @@ void fragment() {
 	float plaque = bruit(p * 0.021 + 40.0) * 0.6 + bruit(p * 0.055 + 71.0) * 0.4;
 	vec3 nuance = mix(vec3(0.72, 0.80, 0.80), vec3(1.16, 1.08, 0.92), smoothstep(0.25, 0.75, plaque));
 
-	// l'herbe : la photo donne le détail, le biome donne la couleur (la même que celle des brins)
-	vec3 vert = couleur_du_biome(p, t, b.b) * nuance * mix(0.66, 0.84, smoothstep(5.0, 40.0, loin));
-	Matiere m = lis(S_HERBE, p, loin, choix);
-	m.c = vert * mix(vec3(1.0), m.c / SOL_MOYENNE[S_HERBE], 0.85);
-	// des coins plus usés : mousse, brindilles et terre qui affleure
-	float use = smoothstep(0.52, 0.72, n2 * 0.75 + choix * 0.25) * (1.0 - b.b * 0.5) * (1.0 - t.r);
+	// le sol des plaines : une mousse rase et olive, usée par endroits jusqu'à la terre
+	vec3 vert = couleur_du_biome(p, t, b.b) * nuance * mix(0.80, 0.92, smoothstep(5.0, 40.0, loin));
+	Matiere m = lis(S_MOUSSE, p, loin, choix);
+	m.c = mix(vec3(dot(m.c, vec3(0.30, 0.55, 0.15))), m.c, 0.78);
+	m.c = mix(m.c * vec3(0.36, 0.38, 0.34), vert * m.c / SOL_MOYENNE[S_MOUSSE], 0.55);
+	float use = smoothstep(0.30, 0.56, n2 * 0.70 + choix * 0.30);
 	if (use > 0.01) {
 		Matiere a = lis(S_PRE, p, loin, n1);
-		a.c = mix(a.c * vec3(0.62, 0.66, 0.50), vert * a.c / SOL_MOYENNE[S_PRE], 0.45);
-		m = mele(m, a, use * 0.85, 0.24);
-	}
-	// la savane : une terre ocre et craquelée entre les touffes d'herbe sèche
-	if (t.r > 0.02) {
-		Matiere a = lis(S_SAVANE, p, loin, choix);
-		a.c *= vec3(0.80, 0.80, 0.78);
-		m = mele(m, a, t.r * smoothstep(0.28, 0.62, n2 * 0.55 + choix * 0.45), 0.22);
+		a.c = mix(a.c * vec3(0.52, 0.47, 0.43), vert * a.c / SOL_MOYENNE[S_PRE], 0.40);
+		m = mele(m, a, use * 0.92, 0.24);
 	}
 
-	// sous les arbres : terre brune, petites feuilles et mousse
-	float feuilles = b.b * smoothstep(0.18, 0.55, l.b * 0.55 + n1 * 0.55);
-	if (feuilles > 0.01) {
-		Matiere a = lis(S_SOUS_BOIS, p, loin, choix);
-		a.c *= vec3(0.86, 0.95, 0.90);
-		m = mele(m, a, feuilles, 0.25);
+	// la jungle : une terre sombre, des feuilles mortes, et un tapis de petites feuilles par taches
+	if (b.b > 0.01) {
+		Matiere a = lis(S_FEUILLES, p, loin, choix);
+		a.c *= vec3(0.78, 0.72, 0.60);
+		Matiere d = lis(S_SOUS_BOIS, p, loin, n1);
+		d.c *= vec3(0.92, 0.98, 0.86);
+		a = mele(a, d, smoothstep(0.34, 0.62, n2 * 0.6 + n1 * 0.4), 0.22);
+		m = mele(m, a, smoothstep(0.12, 0.55, b.b * 0.8 + l.b * 0.25), 0.25);
 	}
-	float rousses = t.b * smoothstep(0.22, 0.60, l.b * 0.45 + n1 * 0.50 + choix * 0.15);
-	if (rousses > 0.01) {
-		Matiere a = lis(S_AUTOMNE, p, loin, choix);
-		a.c *= vec3(1.08, 0.92, 0.72);
-		m = mele(m, a, rousses, 0.25);
+	// sous les séquoias : un sol rouge, fait d'aiguilles et de morceaux d'écorce
+	if (t.r > 0.01) {
+		Matiere a = lis(S_SEQUOIA, p, loin, choix);
+		a.c *= vec3(1.42, 1.22, 1.02);
+		Matiere d = lis(S_SOUS_BOIS, p, loin, n1);
+		a = mele(a, d, smoothstep(0.52, 0.74, n2 * 0.7 + choix * 0.3), 0.22);
+		m = mele(m, a, smoothstep(0.15, 0.60, t.r), 0.25);
+	}
+	// sous les arbres roux
+	if (t.b > 0.01) {
+		Matiere a = lis(S_FEUILLES, p, loin, choix);
+		a.c *= vec3(1.60, 1.02, 0.50);
+		m = mele(m, a, t.b * smoothstep(0.20, 0.60, l.b * 0.45 + n1 * 0.50 + choix * 0.15), 0.25);
 	}
 
-	// terre et cailloux : par taches, au bord de l'eau, et quand ça commence à monter
-	float terre = max(terre_nue(p) * (1.0 - b.b), smoothstep(0.055, 0.12, pente + (n1 - 0.5) * 0.07) * 0.9);
-	terre = max(terre, smoothstep(0.05, 0.45, t.a) * 0.9);
+	// terre et cailloux : par taches, dans les hautes terres, et quand ça commence à monter
+	float terre = max(terre_nue(p) * (1.0 - b.b * 0.7), smoothstep(0.045, 0.11, pente + (n1 - 0.5) * 0.07) * 0.9);
+	terre = max(terre, t.g * smoothstep(0.42, 0.68, n2 * 0.6 + choix * 0.4) * 0.95);
 	if (terre > 0.01) {
 		Matiere a = lis(S_TERRE, p, loin, choix);
-		a.c *= mix(vec3(0.80, 0.76, 0.68), vec3(1.10, 0.78, 0.52), t.r);
+		a.c *= mix(vec3(0.92, 0.86, 0.76), vec3(1.10, 0.74, 0.50), t.r);
 		m = mele(m, a, terre, 0.22);
 	}
 
@@ -145,19 +149,24 @@ void fragment() {
 	float sable = max(b.r, 1.0 - smoothstep(-0.5, 1.5, monde.y));
 	if (sable > 0.01) {
 		Matiere a = lis(S_SABLE, p.yx, loin, choix * 0.6);
-		a.c *= vec3(0.86, 0.80, 0.70) * mix(0.90, 1.08, plaque);
+		a.c *= vec3(0.63, 0.66, 0.65) * mix(0.88, 1.08, plaque);
+		// des rides laissées par l'eau et le vent
+		float ride = sin(dot(p, vec2(2.9, 1.7)) + bruit(p * 0.45) * 7.0) * smoothstep(0.35, 0.65, bruit(p * 0.11 + 8.0)) * (1.0 - smoothstep(12.0, 45.0, loin));
+		a.n.xy += vec2(0.86, 0.50) * ride * 0.16;
+		a.h += ride * 0.06;
 		m = mele(m, a, sable, 0.20);
 	}
 	if (t.a > 0.01) {
 		Matiere a = lis(S_GALETS, p, loin, choix);
-		m = mele(m, a, smoothstep(0.35, 0.80, t.a + (n1 - 0.5) * 0.35), 0.18);
+		m = mele(m, a, smoothstep(0.55, 0.85, t.a * 0.62 + n1 * 0.42 + n2 * 0.20 - 0.10), 0.18);
 	}
 
 	// la roche : blocs moussus sur les pentes, puis la paroi nue quand c'est trop raide
 	float moussue = smoothstep(0.10, 0.17, pente + (n2 - 0.5) * 0.10) * (1.0 - sable * 0.9) * (1.0 - t.r);
+	moussue = max(moussue, t.g * smoothstep(0.58, 0.74, n1 * 0.55 + n2 * 0.45) * (1.0 - sable));
 	if (moussue > 0.01) {
 		Matiere a = lis(S_ROCHE_MOUSSUE, p, loin, n1);
-		a.c = mix(a.c * vec3(0.88, 0.95, 0.95), vert * a.c / SOL_MOYENNE[S_ROCHE_MOUSSUE], 0.30);
+		a.c = mix(vec3(dot(a.c, vec3(0.33))), a.c, 0.72) * vec3(0.74, 0.78, 0.86);
 		m = mele(m, a, moussue, 0.20);
 	}
 	float roche = max(b.g, smoothstep(0.19, 0.30, pente + (n1 - 0.5) * 0.10)) * (1.0 - sable * 0.9);
@@ -196,7 +205,7 @@ void fragment() {
 		float g2 = bruit(p * 0.23 + 31.0) * (1.0 - smoothstep(600.0, 1100.0, loin)) + 0.5 * smoothstep(600.0, 1100.0, loin);
 		float g3 = bruit(p * 0.075 + 54.0);
 		float g = g1 * 0.42 + g2 * 0.36 + g3 * 0.22;
-		m.c *= mix(1.0, mix(0.52, 1.42, smoothstep(0.24, 0.76, g)), grain_loin * 0.85);
+		m.c *= mix(1.0, mix(0.62, 1.34, smoothstep(0.24, 0.76, g)), grain_loin * 0.75);
 	}
 
 	// au bord de l'eau : sombre et luisant ; au fond : les reflets qui dansent
