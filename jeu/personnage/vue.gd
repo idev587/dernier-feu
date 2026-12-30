@@ -6,7 +6,8 @@ const YEUX := 1.66                      # hauteur des yeux
 const SOURIS := 0.0021                  # vitesse de la souris
 const LIMITE := deg_to_rad(86.0)
 const CHAMP := 70.0
-const CHAMP_COURSE := 79.0
+const CHAMP_COURSE := 76.0
+const SUIVI := 13.0                     # à quelle allure les yeux suivent les bosses du sol (plus petit : plus doux)
 
 var lacet := 0.0
 var tangage := 0.0
@@ -24,6 +25,8 @@ var _coup_vitesse := Vector3.ZERO
 var _temps := 0.0
 var _choc_vitesse := 0.0
 var _penche := 0.0
+var _yeux_y := 0.0                      # hauteur lissée du corps : le cou absorbe les petites bosses
+var _yeux_vitesse := 0.0
 
 @onready var joueur: Personnage = get_parent()
 @onready var camera: Camera3D = $Camera
@@ -53,9 +56,15 @@ func _process(delta: float) -> void:
 	_choc_vitesse += (-choc * 170.0 - _choc_vitesse * 21.0) * delta
 	choc += _choc_vitesse * delta
 
-	var ampleur := pas * lerpf(0.016, 0.034, course)
-	var haut := -absf(sin(phase)) * ampleur + ampleur * 0.6
-	var cote := cos(phase) * pas * lerpf(0.009, 0.017, course)
+	# La tête monte et descend à chaque pas. En marchant, c'est rond ; en courant, on décolle un peu
+	# et le bas du mouvement est plus sec : c'est le pied qui se pose.
+	var s := sin(phase)
+	var rond := s * s
+	var bond := sqrt(s * s + 0.03) - 0.17
+	var foulee := lerpf(rond, bond * 1.18, course)
+	var ampleur := pas * lerpf(0.030, 0.052, course)
+	var haut := (foulee - 0.5) * ampleur
+	var cote := cos(phase) * pas * lerpf(0.014, 0.024, course)
 
 	var corps := joueur.get_global_transform_interpolated().origin
 	global_transform = Transform3D(Basis(Vector3.UP, lacet), corps)
@@ -63,15 +72,34 @@ func _process(delta: float) -> void:
 	var marche_cote := joueur.velocity.dot(global_basis.x) / Personnage.COURSE
 	_penche = lerpf(_penche, -marche_cote * 0.022, 1.0 - exp(-7.0 * delta))
 
-	camera.position = Vector3(cote, YEUX + haut + choc, 0)
+	camera.position = Vector3(cote, YEUX + haut + choc + suit_le_sol(corps.y, delta), 0)
 	camera.rotation = Vector3(
-		tangage + choc * 0.35 + sin(phase * 2.0) * pas * lerpf(0.0010, 0.0028, course),
+		tangage + choc * 0.35 + (foulee - 0.5) * pas * lerpf(0.0030, 0.0075, course),
 		0.0,
-		_penche + cos(phase) * pas * lerpf(0.0012, 0.0045, course))
+		_penche + cos(phase) * pas * lerpf(0.0022, 0.0062, course))
 	camera.fov = lerpf(CHAMP, CHAMP_COURSE, course)
 	secoue(delta)
 
 	souris = souris.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * delta))
+
+
+## Le sol est plein de petites bosses. Les jambes et le cou en absorbent une partie : les yeux glissent
+## au-dessus au lieu de sauter à chacune. Rend l'écart à ajouter à la hauteur des yeux.
+func suit_le_sol(corps_y: float, delta: float) -> float:
+	var ecart := corps_y - _yeux_y
+	if absf(ecart) > 1.0 or delta <= 0.0:                 # téléporté : on repart de zéro
+		_yeux_y = corps_y
+		_yeux_vitesse = 0.0
+		return 0.0
+
+	if joueur.au_sol:
+		_yeux_vitesse += ecart * SUIVI * SUIVI * delta
+		_yeux_y += (_yeux_vitesse + 2.0 * SUIVI * ecart) * delta
+	else:                                                 # en l'air ou à la nage : pas de bosse à absorber
+		_yeux_vitesse = joueur.velocity.y
+		_yeux_y = corps_y - ecart * exp(-16.0 * delta)
+	_yeux_y = clampf(_yeux_y, corps_y - 0.30, corps_y + 0.30)
+	return _yeux_y - corps_y
 
 
 # ---------------------------------------------------------------- secousses
@@ -107,7 +135,7 @@ func avance_la_foulee(delta: float) -> void:
 	course = lerpf(course, veut_course, 1.0 - exp(-8.0 * delta))
 
 	# Un tour de foulée = deux pas ; les pas s'allongent quand on court.
-	var longueur := lerpf(2.5, 4.2, course)
+	var longueur := lerpf(3.3, 5.4, course)
 	phase = fmod(phase + v / longueur * TAU * delta * (1.0 if joueur.au_sol else 0.25), TAU)
 
 

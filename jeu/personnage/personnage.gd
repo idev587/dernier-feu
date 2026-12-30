@@ -5,15 +5,19 @@ extends CharacterBody3D
 signal atterri(vitesse: float)
 signal saute
 
-const MARCHE := 3.6
-const COURSE := 7.0
+# Les mêmes vitesses que dans ARK (marche 4,93, sprint 8,92, nage 3,0).
+const MARCHE := 4.93
+const COURSE := 8.92
 const RECUL := 0.8            # à reculons, on va un peu moins vite
-const ELAN := 11.0            # plus c'est grand, plus on atteint vite sa vitesse
-const ARRET := 13.0
-const ELAN_EN_L_AIR := 2.2
+const ELAN := 17.0            # vitesse gagnée par seconde jusqu'à la marche : le corps a du poids
+const ELAN_SPRINT := 8.5      # ensuite, on monte en sprint plus doucement
+const TOURNE := 7.0           # en changeant de direction, l'ancien élan s'efface à cette allure
+const FREIN := 9.0            # pour s'arrêter : un freinage constant...
+const FROTTE := 4.5           # ... plus un autre, d'autant plus fort qu'on va vite
+const ELAN_EN_L_AIR := 5.0
 const GRAVITE := 18.0
 const SAUT := 5.9             # environ 95 cm de haut
-const NAGE := 2.6             # vitesse dans l'eau profonde
+const NAGE := 3.0             # vitesse dans l'eau profonde
 const FLOTTE := 1.30          # quand il nage, ses pieds sont à cette profondeur : la tête reste dehors
 const BORD_DU_MONDE := 1345.0 # au large, on ne va pas plus loin
 const REPIT := 0.10           # petit délai pour sauter juste après avoir quitté le sol
@@ -53,13 +57,7 @@ func _physics_process(delta: float) -> void:
 	# L'eau freine de plus en plus, jusqu'à ce qu'on nage.
 	vitesse = lerpf(vitesse, NAGE * (1.35 if en_course else 1.0), smoothstep(0.25, 1.15, profondeur))
 
-	var cible := direction * vitesse
-	var plat := Vector3(velocity.x, 0, velocity.z)
-	var force := ELAN_EN_L_AIR
-	if au_sol:
-		force = ELAN if touches.length() > 0.05 else ARRET
-	plat = plat.lerp(cible, 1.0 - exp(-force * delta))
-
+	var plat := prend_de_l_elan(Vector3(velocity.x, 0, velocity.z), direction, vitesse, delta)
 	velocity.x = plat.x
 	velocity.z = plat.z
 
@@ -79,6 +77,31 @@ func _physics_process(delta: float) -> void:
 	if touche and not au_sol and _vitesse_chute < -1.0:
 		atterri.emit(-_vitesse_chute)
 	au_sol = touche
+
+
+## Le corps a un poids : il prend de la vitesse, tourne et freine en un court instant, jamais d'un coup.
+func prend_de_l_elan(plat: Vector3, direction: Vector3, vitesse: float, delta: float) -> Vector3:
+	var force := direction.length()
+	var allure := plat.length()
+
+	# Aucune touche : on freine. En l'air, on garde son élan.
+	if force < 0.05:
+		if not au_sol and not nage:
+			return plat
+		return plat.move_toward(Vector3.ZERO, (FREIN + FROTTE * allure) * delta)
+
+	if not au_sol and not nage:
+		return (plat + direction * ELAN_EN_L_AIR * delta).limit_length(maxf(allure, vitesse * 0.6))
+
+	# On tourne : la vitesse déjà prise se remet peu à peu dans la nouvelle direction.
+	plat += (direction.normalized() * allure - plat) * minf(TOURNE * delta, 1.0)
+
+	# On accélère franchement jusqu'à la marche, puis plus doucement jusqu'au sprint.
+	var gain := ELAN if allure < MARCHE else ELAN_SPRINT
+	var voulue := vitesse * force
+	if allure > voulue:
+		return plat.move_toward(plat.normalized() * voulue, (FREIN + FROTTE * (allure - voulue)) * delta)
+	return (plat + direction.normalized() * gain * delta).limit_length(voulue)
 
 
 # ---------------------------------------------------------------- dans l'eau
