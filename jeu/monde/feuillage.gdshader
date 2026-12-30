@@ -70,8 +70,8 @@ void fragment() {
 	// le dos d'une feuille ne doit pas être dans l'ombre de la feuille elle-même : la lumière la traverse
 	LIGHT_VERTEX += (VIEW_MATRIX * vec4(VERS_LE_SOLEIL, 0.0)).xyz * 0.28;
 	BACKLIGHT = alb * vec3(1.15, 1.10, 0.42) * traverse * 1.7 * ao * contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	ROUGHNESS = 0.58;
-	SPECULAR = lustre * ao;
+	ROUGHNESS = 0.66;
+	SPECULAR = lustre * 0.55 * ao;                 // une palme en plein soleil brille, elle ne devient pas blanche
 	AO = mix(0.34, 1.0, ao);
 	AO_LIGHT_AFFECT = 0.70;
 }

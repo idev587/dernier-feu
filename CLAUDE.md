@@ -30,6 +30,12 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
 - **V10** : **la lumière réglée sur de vraies captures de ARK, et le relief refait**.
   - *Lumière* : mesurée avec `atelier/outils/mesure_image.py` (clarté médiane 0,20 à 0,48 dans ARK ; la V9 était à 0,55–0,65). Soleil bas (34°) et presque en face à l'arrivée ; ciel et lumières d'appoint divisés par trois ; feuilles qui ne s'éclairent plus toutes seules (elles laissent passer le soleil seulement à contre-jour, `contre_jour()`) ; tableau de couleurs `Teintes` (verts olive, noirs profonds) ; image plus nette et coins assombris (`finition.gdshader`) ; l'œil s'habitue à l'ombre (`monde.air_du_biome`) ; eau claire gris-bleu au lieu de turquoise ; sable brun ; brume bleue.
   - *Relief* : montagnes en cônes géants avec des nervures (`montagne()`), **volcan** de 390 m avec lac de lave et fumée (tomber dedans ramène au bord), pic rouge, pic blanc, pic boisé ; **marais** au sud-ouest avec palétuviers et algues ; sept **arches**, dalles, affleurements, aiguilles en mer (`outils/pierres.py`, paquet `geants.pck`) ; **sentiers** entre les lieux et jusqu'en haut des montagnes ; cascade de 24 m refaite. Même taille de carte.
+  Avis d'Ilyass sur la V10 : graphismes « bien », mais « il y a un truc qui manque » ; des morceaux de la map mal formés ; les plantes n'apparaissent que de trop près. PC : 42 à 68 images par seconde (RTX 4060 portable, 1920 × 1200).
+- **V11** : **la map corrigée, tout se voit beaucoup plus loin, plus de détails**.
+  - *Relief* (`carte.py`) : falaises tracées à partir d'une vraie distance (`d_`), donc plus de petits bouts ni de couvercles ; vallée de la rivière et rives fondues dans le terrain ; étangs et lac sans bourrelet ; embouchure ; le pic vert n'est plus raboté par la plage ; sentiers en lacets sur un seul versant, avec talus fondus, pente limitée (`adoucit`) et virages élargis. `assieds()` passe après la plantation : aucun rocher ne flotte, ne bouche un sentier ni n'avale un arbre (dimensions dans `atelier/outils/boites.json`, refaites par `jeu/essai/boites.gd`).
+  - *Distances* (`flore.gd`, tableau en tête du fichier) : une plante garde la même place de 0 à 330 m. Cailloux et branches jusqu'à 46 m, buissons et roseaux jusqu'à 800 m, herbe jusqu'à 124 m, rochers deux fois plus loin. Photos des arbres lointains deux fois plus fines, en deux planches (`decor/loin_a`, `loin_b`, chacune son paquet).
+  - *Détails* : lianes qui pendent des falaises et des arches (`outils/rideaux.gd`), buissons à fleurs, pollen dans les rayons de soleil et feuilles qui tombent (`ambiance.gd`), ombre sous les cailloux.
+  - *Fluidité* : SSIL retiré, SSAO et ombres douces un cran plus bas pour payer les distances. `fluidite.txt` note maintenant les millisecondes (carte graphique et processeur), les dessins, les triangles et l'endroit : à lire avant la prochaine optimisation.
 - **Décidé par Ilyass pour plus tard, ne pas l'ajouter avant qu'il le demande** :
   - les arbres **ne repoussent pas** tout seuls (un joueur ou une construction pourrait être à cet endroit) : chaque arbre coupé donnera **2 graines** à planter ;
   - des **haches** qui abattent plus vite et donnent plus de matériaux ; construire avec les planches ;
@@ -107,6 +113,7 @@ Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.
 - Mémoire d'appoint pour les tests : `fallocate -l 8G f; mkswap f; swapon f` (en root) évite presque tous les arrêts.
 - `gdl /jeu --fixed-fps 60 -s res://essai/sentiers.gd` suit chaque sentier à pied et tombe dans la lave (à relancer après chaque changement du relief).
 - La direction du soleil est écrite à trois endroits qui doivent être d'accord : `Nuages.SOLEIL`, `VERS_LE_SOLEIL` (carte.gdshaderinc) et `SOLEIL` (carte.py, ombres du relief et des arbres).
+- `Nettoie` (effet du compositeur) remplace les points invalides de l'image avant le halo : un point impossible ne fait plus de tache blanche. Pour le vérifier : `joue "… N s0.1 pa N0 s0.1 pb"`, et `H<groupe>` cache un groupe de plantes.
 - Une feuille à contre-jour est dans l'ombre d'elle-même : `LIGHT_VERTEX` est décalé vers le soleil dans les shaders de plantes, sinon elle reste noire.
 - `gdl /jeu --fixed-fps 60 -s res://essai/pas.gd` mesure les déplacements (départ, arrêt, secousses de la vue).
 - Sans images : `gdl /jeu --fixed-fps 60 -s res://essai/marche.gd` (court, nage, abat toutes les espèces sur une pente) et `gdl /jeu -s res://essai/flore.gd` (ce qui pousse dans chaque biome).
@@ -117,7 +124,7 @@ Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.
 - `cull_disabled` retourne la normale des faces arrière : pour une plante, remettre `NORMAL` vers le haut dans `fragment()`.
 - Fichiers GLB : les faces vues de l'extérieur doivent tourner dans le sens inverse des aiguilles d'une montre, sinon on voit l'intérieur (troncs sombres et troués).
 - Arbres : trois versions (près, 19 m, 47 m). Les rameaux s'échangent un par un dans `feuillage.gdshader` grâce à la position des yeux (`oeil`, variable globale mise à jour par `monde.gd`) : ne pas utiliser `CAMERA_POSITION_WORLD`, qui est fausse dans les ombres.
-- Vue d'arrivée : 5,2 millions de triangles (V9 ; la V8 en avait 6,2). Fluidité à confirmer par Ilyass.
+- Plaine : 4,6 millions de triangles et 2 270 dessins (V11). Fluidité à confirmer par Ilyass.
 - Les lumières `RenvoiDeLHerbe` et `ClarteDuCiel` éclairent le monde mais pas les mains (calque 1 seulement).
 - Les bras ont leur propre angle de vue (55°), sinon les mains sont étirées par la caméra.
 - Les bras sont sur le calque 2 et ont leur propre lumière (`SoleilDesBras`) : leurs ombres ne tombent pas sur le sol.

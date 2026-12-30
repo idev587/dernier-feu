@@ -617,7 +617,7 @@ def plante(D, C):
     def pose(nom, a, b, enfonce, angle, t):
         if abs(a) < N / 2 - 9 and abs(b) < N / 2 - 9: S[nom].append([a, h(a, b) - enfonce, b, angle % 360, t])
     TAILLE = dict(rond_a_0=(3.6, .54), rond_b_0=(3.9, .65), rond_c_0=(7.4, .25), rond_c_1=(7.4, .21), rond_d_0=(2.1, .88))       # pour un rocher d'environ 4 m : agrandissement, hauteur du modèle
-    def rond(a, b, grosseur, enfonce=.18): nom = RONDS[g.integers(5)]; f, ht = TAILLE[nom]; t = f * grosseur; pose(nom, a, b, enfonce * ht * t + .15 * G(p, a, b) * t * ht * 2, g.random() * 360, t)
+    def rond(a, b, grosseur, enfonce=.18, nom=None): nom = nom or RONDS[g.integers(5)]; nom = ('rond_a_0', 'rond_b_0', 'rond_d_0')[g.integers(3)] if grosseur > .55 and nom.startswith('rond_c') else nom; f, ht = TAILLE[nom]; t = f * grosseur; pose(nom, a, b, enfonce * ht * t + .15 * G(p, a, b) * t * ht * 2, g.random() * 360, t)
     rivage = (H > -.9) * (H < 5.) * (1 - doux(.15, .4, B['neige']));      # la plage, jusqu'au bord de l'eau
     bancs = berge * (bord > 0) * (bord < 16); pied = doux(.14, .30, gaussian_filter(p, 6)) * (p < .45)
     c = (bancs * .60 + .10 * marais + rivage * .75 + libre * .10 + .55 * B['rocaille'] * doux(-.1, .3, n1) + .10 * jungle + .16 * B['sequoia'] + .30 * pied + .16 * froid) * (H > -.9) * hors_chemin * (occupe < .5) * (C['eau'] < .3) * (H < 150) * doux(9, 16, d) * (.35 + .65 * vue) * doux(-.10, .25, somme(80, 331, 3)); a_, b_ = seme(c, 21., 40_000, 41); dis('familles de rochers', len(a_))
@@ -635,7 +635,7 @@ def plante(D, C):
     for a, b in zip(a_, b_): t = float(g.uniform(.55, 1.5)); pose('amas_0', a, b, 1.3 * t, vers(a, b) + g.normal(0, 14), t); [rond(a + g.normal(0, 5) * t, b + g.normal(0, 5) * t, t * g.uniform(.25, .8), .12) for _ in range(5)]
 
     # au départ : une belle famille de rochers à gauche, et une plus petite au bord de l'eau
-    for a, b, t in ((100., -339.5, 1.35), (103.2, -342.2, .62), (98.0, -337.0, .40), (101.6, -344.6, .26), (90.2, -330., .75), (88.6, -331.8, .36), (91.5, -332.4, .22)): rond(a, b, t, .14)
+    for a, b, t in ((100., -339.5, 1.35), (103.2, -342.2, .62), (98.0, -337.0, .40), (101.6, -344.6, .26), (90.2, -330., .75), (88.6, -331.8, .36), (91.5, -332.4, .22)): rond(a, b, t, .14, 'rond_a_0' if t > 1 else 'rond_d_0' if t > .5 else None)
 
     # ---------------- les anciens rochers sculptés : surtout en montagne
     ch = (.03 + .9 * C['roche'] * mont + .25 * doux(.2, .6, mont) + .05 * jungle + .10 * B['rocaille']) * (H > .4) * (C['eau'] < .5) * doux(8, 16, d) * np.clip(.35 + 1.2 * somme(60, 333, 3), .06, 1) * .8 * (1 - .9 * doux(130, 190, H)) * (1 - .92 * doux(.1, .4, B['rouge'])) * hors_chemin; rx, rz = seme(ch, 11., 42_000, 13); dis('rochers', len(rx))
