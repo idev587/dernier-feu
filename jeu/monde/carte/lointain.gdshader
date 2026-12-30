@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage, skip_vertex_transform;
+render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage, skip_vertex_transform, shadows_disabled;      // sinon le carré se fait de l'ombre à lui-même
 #include "res://monde/carte/carte.gdshaderinc"
 // Un arbre vu de loin : un simple carré qui regarde le joueur, avec les trois photos prises sous l'angle le plus proche.
 // INSTANCE_CUSTOM : espèce, debout (1) ou coupé (0), hasard.
@@ -125,7 +125,7 @@ void fragment() {
 	couleur *= mix(vec3(0.90, 0.92, 0.94), vec3(1.10, 1.06, 0.98), infos.z) * ombre;
 	float blanc = neige_posee(neige * 0.74, n.y * 0.75 + 0.20, fract(infos.z * 7.0) * 0.3 + creux * 0.6) * 0.86;
 	couleur = mix(couleur, BLANC_NEIGE * ombre, blanc);
-	ALBEDO = couleur * mix(0.62, 1.0, creux);
+	ALBEDO = couleur * mix(0.40, 0.92, smoothstep(0.1, 0.95, creux));
 	BACKLIGHT = couleur * vec3(1.15, 1.25, 0.55) * 0.34 * creux;
 	vec3 nv = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	NORMAL = dot(nv, nv) > 0.01 ? normalize(nv) : vec3(0.0, 0.0, 1.0);

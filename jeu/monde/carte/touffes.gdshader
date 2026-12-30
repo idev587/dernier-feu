@@ -43,7 +43,7 @@ void vertex() {
 	VERTEX = p;
 	ton = mix(teinte, teinte2, fract(a * 13.7)) * mix(0.42, 1.0, textureLod(carte_lumiere, uv, 0.0).r);
 	if (genre == 2) ton *= mix(vec3(0.72, 0.80, 0.66), vec3(1.45, 0.72, 0.36), t.b * step(0.45, fract(a * 29.0)));      // des fougères rousses en automne
-	if (genre == 1) ton *= mix(vec3(0.44, 0.74, 0.46), vec3(0.95, 0.90, 0.78), t.r);
+	if (genre == 1) ton *= mix(vec3(0.36, 0.56, 0.40), vec3(0.95, 0.90, 0.78), t.r);
 }
 
 void fragment() {

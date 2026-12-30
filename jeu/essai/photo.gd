@@ -11,7 +11,8 @@ func joue() -> void:
 	await ciel.pret
 	ciel._en_cours = -1
 	RenderingServer.render_loop_enabled = false
-	var monde: Node = load("res://monde/monde.tscn").instantiate()
+	Fluidite.actif = false
+	monde = load("res://monde/monde.tscn").instantiate()
 	root.add_child(monde)
 	await process_frame
 	root.msaa_3d = Viewport.MSAA_DISABLED
@@ -29,6 +30,7 @@ func joue() -> void:
 			m.roughness_texture = brute('personnage/peau_orm')
 			m.ao_texture = m.roughness_texture
 	images_brutes(monde.get_node('Vegetation'))
+	for fo in monde.vegetation.scans.formes.values(): images_de(fo.surface_get_material(0))
 	var e: Environment = monde.get_node('Ciel').environment
 	for x in OS.get_environment('SANS').split(','):
 		match x:
@@ -42,7 +44,7 @@ func joue() -> void:
 			'eau': monde.eau.visible = false
 			'sol': monde.get_node('Terrain').visible = false
 			'bras': monde.get_node('Personnage/Vue/Camera/Bras').visible = false
-	printerr("A ", Time.get_ticks_msec())
+	if OS.get_environment('MESURE') != '': cache_tout()
 	printerr('chargé ', Time.get_ticks_msec())
 	await process_frame
 	var p: CharacterBody3D = monde.get_node("Personnage")
@@ -119,9 +121,12 @@ func joue() -> void:
 				p.set_physics_process(haut == 0.0)
 				p.reset_physics_interpolation()
 				vue.lacet = deg_to_rad(v[2]); vue.tangage = deg_to_rad(v[3])
+				vue._process(0.0)
 				monde.vegetation.cherche(p.global_position)
 				while not monde.vegetation._a_planter.is_empty(): monde.vegetation.plante(monde.vegetation._a_planter.pop_back())
-				monde.vegetation.flore.finis(p.global_position)
+				monde._process(0.0)
+				monde.vegetation.flore.finis(vue.camera.global_position)
+				if OS.get_environment('MESURE') != '': cache_tout()
 				for i in 2: await process_frame
 			"P":                                    # se placer : Px,z
 				var v := r.split_floats(",")
@@ -161,19 +166,10 @@ func joue() -> void:
 					h = maxf(h, p.global_position.y)
 				printerr("hauteur ", snappedf(h, 0.01))
 			"M":                                    # qui coûte cher ? les triangles, en cachant un groupe à la fois
-				var groupes := {"tout": [], "herbe": [monde.herbe], "terrain": [monde.terrain.grille], "touffes": monde.vegetation._touffes, "lointains": [monde.vegetation.get_node("Lointains")], "bois": [], "feuilles": [], "rochers": [], "buissons": []}
-				for o in monde.vegetation.get_children():
-					if o is Arbre:
-						for n in o.get_children():
-							if n is MeshInstance3D: groupes["bois" if n.name.begins_with("Bois") else "feuilles"].append(n)
-					elif o is StaticBody3D: groupes.rochers.append(o)
-					elif o is MultiMeshInstance3D: groupes.buissons.append(o)
+				RenderingServer.render_loop_enabled = true
 				var so: DirectionalLight3D = monde.get_node("Soleil")
-				for g in groupes:
-					for n in groupes[g]: n.visible = false
-				for g in groupes:
-					if g == "tout": continue
-					for n in groupes[g]: n.visible = true
+				for g in _groupes:
+					montre(g, true)
 					var mes := []
 					for ombre in [true, false]:
 						so.shadow_enabled = ombre
@@ -181,10 +177,9 @@ func joue() -> void:
 						await process_frame
 						await RenderingServer.frame_post_draw
 						mes.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000)
-					printerr("  %-10s %6d k triangles, dont ombres %6d k   (%d noeuds)" % [g, mes[0], mes[0] - mes[1], groupes[g].size()])
-					for n in groupes[g]: n.visible = false
-				for g in groupes:
-					for n in groupes[g]: n.visible = true
+						mes.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+					printerr("  %-10s %6d k triangles, dont ombres %6d k, %d dessins" % [g, mes[0], mes[0] - mes[2], mes[1]])
+					montre(g, false)
 				so.shadow_enabled = true
 			"i": printerr("pos ", p.global_position.snappedf(0.01), " v ", snappedf(p.vitesse_au_sol(), 0.01), " sol ", p.au_sol, " pause ", paused, " regard ", snappedf(rad_to_deg(vue.lacet), 0.1), ",", snappedf(rad_to_deg(vue.tangage), 0.1), " souris ", Input.mouse_mode, " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	quit()
@@ -218,7 +213,9 @@ func etages(t: TextureLayered) -> Texture2DArray:
 		for i in t.get_layers():
 			var c := im.get_width() / w
 			var e := im.get_region(Rect2i(i % c * w, i / c * h, w, h))
-			e.resize(w / 2, h / 2, Image.INTERPOLATE_BILINEAR)
+			if not 'loin' in t.resource_path:            # les arbres au loin gardent leur vraie finesse
+				e.shrink_x2()
+				if OS.get_environment('NET') == '': e.shrink_x2()
 			e.generate_mipmaps()
 			l.append(e)
 		var r := Texture2DArray.new()
@@ -240,7 +237,7 @@ var lues := {}
 func brute2(c: String) -> Texture2D:
 	if not lues.has(c):
 		var im := Image.load_from_file('/jeu/' + c.trim_prefix('res://'))
-		while im.get_width() > 1024: im.shrink_x2()      # peu de mémoire ici
+		while im.get_width() > (1024 if OS.get_environment('NET') != '' else 512): im.shrink_x2()      # peu de mémoire ici
 		im.generate_mipmaps()
 		lues[c] = ImageTexture.create_from_image(im)
 	return lues[c]
@@ -282,3 +279,34 @@ func barre(parent: Node3D, r: float, l: float, place: Vector3, c: Color) -> void
 func pose(parent: Node3D, m: Mesh, place: Vector3, c: Color) -> void:
 	var i := MeshInstance3D.new(); i.mesh = m; i.position = place; i.layers = 2; i.extra_cull_margin = 2
 	var a := StandardMaterial3D.new(); a.albedo_color = c; a.roughness = .6; a.use_fov_override = true; a.fov_override = 55; i.material_override = a; parent.add_child(i)
+
+
+var monde: Node
+var _groupes := ["rien", "herbe", "terrain", "eau", "touffes", "flore", "lointains", "bois", "feuilles", "rochers", "scans", "buissons"]
+
+func cache_tout() -> void:
+	for g in _groupes: montre(g, false)
+
+func montre(g: String, oui: bool) -> void:
+	var v = monde.vegetation
+	match g:
+		"herbe": monde.herbe.visible = oui
+		"terrain": monde.terrain.grille.visible = oui
+		"eau": monde.eau.visible = oui
+		"flore": v.flore.visible = oui
+		"touffes":
+			for t in v._touffes: t.visible = oui
+		"lointains": v.get_node("Lointains").visible = oui
+		"scans":
+			for r in v.scans._instances: RenderingServer.instance_set_visible(r, oui)
+		"bois", "feuilles":
+			for o in v.get_children():
+				if o is Arbre:
+					for n in o.get_children():
+						if n is MeshInstance3D and n.name.begins_with("Bois") == (g == "bois"): n.visible = oui
+		"rochers":
+			for o in v.get_children():
+				if o is StaticBody3D and not o is Arbre: o.visible = oui
+		"buissons":
+			for o in v.get_children():
+				if o is MultiMeshInstance3D: o.visible = oui

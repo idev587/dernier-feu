@@ -21,6 +21,8 @@ func _ready() -> void:
 	var fichiers := {}
 	for e: String in Decor.fichiers(Decor.ARBRES + Decor.NATURE + Decor.ROCHERS):
 		fichiers[Decor.chemin(e)] = e
+	for c: String in Scans.fichiers():
+		fichiers[c] = ""
 	for c: String in IMAGES:
 		fichiers[c] = ""
 	for c: String in fichiers:

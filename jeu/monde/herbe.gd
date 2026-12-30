@@ -10,8 +10,8 @@ var _couches: Array[Dictionary] = []
 
 func _ready() -> void:
 	#            portée, début, touffes au m², brins, segments, largeur, hauteur
-	couche(17.0, -10.0, 78.0, 9, 3, 0.0052, 0.185)
-	couche(44.0, 10.0, 12.0, 7, 2, 0.0155, 0.200)
+	couche(11.5, -10.0, 62.0, 8, 3, 0.0060, 0.185)
+	couche(40.0, 6.0, 11.0, 6, 2, 0.0165, 0.200)
 
 
 func suis(yeux: Vector3) -> void:

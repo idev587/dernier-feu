@@ -64,6 +64,9 @@ for groupe, L in (('flore', PLANTES), ('falaises', SOLIDES)):
             q, i, ty = V[v]; q = q.copy(); q[:, :3] *= taille
             if groupe == 'flore': pied = q[q[:, 1] < q[:, 1].min() + .25 * np.ptp(q[:, 1]) + .01]; q[:, 0] -= np.median(pied[:, 0]); q[:, 2] -= np.median(pied[:, 2])
             else: q[:, 0] -= (q[:, 0].min() + q[:, 0].max()) / 2; q[:, 2] -= (q[:, 2].min() + q[:, 2].max()) / 2; q[:, 1] -= q[:, 1].min()
+            if nom.startswith(('paroi', 'falaise')):                       # la face scannée regarde vers +z : on peut l'appuyer contre une pente
+                t3 = i.reshape(-1, 3); a, b, c_ = (q[t3[:, z], :3] for z in range(3)); m = np.cross(b - a, c_ - a).sum(0); an = np.arctan2(m[0], m[2]); co, si = np.cos(-an), np.sin(-an); M = np.array([[co, 0, si], [0, 1, 0], [-si, 0, co]]); q[:, :3] = q[:, :3] @ M.T; q[:, 3:6] = q[:, 3:6] @ M.T; print('  face', np.round(m / np.linalg.norm(m), 2), 'tournée de', round(float(-np.degrees(an))))
+                q[:, 0] -= (q[:, 0].min() + q[:, 0].max()) / 2; q[:, 2] -= (q[:, 2].min() + q[:, 2].max()) / 2
             T = np.ptp(q[:, :3], axis=0); e = decime(q, i, cible, .25 if groupe == 'flore' else .06, S + f'{nom}_{k}.bin'); s = ''
             if groupe == 'falaises' and nom not in ('branches', 'cailloux', 'ecorces'): s = decime(q, i, 420, .25, S + f'{nom}_{k}_solide.bin')
             res.append([round(float(z), 2) for z in T]); print(nom, k, e, s, res[-1], 'bas', round(float(q[:, 1].min()), 2), flush=True)

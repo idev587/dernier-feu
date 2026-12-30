@@ -85,7 +85,10 @@ void fragment() {
 		vec3 b = relief(u * vec2(0.42, 0.26) - vec2(0.0, t2 * v * 0.75) + 0.47, 0.5) + relief(u * vec2(1.05, 0.72) - vec2(0.0, t2 * v * 2.0) + 0.81, 0.35);
 		n = mix(a, b, k) * vec3(mix(0.7, 1.7, COLOR.r), mix(0.7, 1.7, COLOR.r), 1.0);
 		n = vec3(aval.y * n.x + aval.x * n.y, -aval.x * n.x + aval.y * n.y, n.z);      // du sens du courant au monde
-		brassee = COLOR.r * mix(texture(ecume, u * vec2(0.30, 0.20) - vec2(0.0, t1 * v * 0.55)).r, texture(ecume, u * vec2(0.30, 0.20) - vec2(0.0, t2 * v * 0.55) + 0.37).r, k);
+		float m1 = texture(ecume, u * vec2(0.30, 0.20) - vec2(0.0, t1 * v * 0.55)).r * 0.55 + texture(ecume, u.yx * vec2(0.11, 0.09) + vec2(t1 * v * 0.25, 0.2)).r * 0.65;
+		float m2 = texture(ecume, u * vec2(0.30, 0.20) - vec2(0.0, t2 * v * 0.55) + 0.37).r * 0.55 + texture(ecume, u.yx * vec2(0.11, 0.09) + vec2(t2 * v * 0.25, 0.7)).r * 0.65;
+		float tache = bruit_doux(p * 0.55 + TIME * 0.2) * 0.5 + 0.5;
+		brassee = COLOR.r * mix(m1, m2, k) * mix(0.45, 1.15, tache);
 	} else {
 		float grand = genre == 0 ? 1.0 : 0.42;
 		n = relief(p / 23.0 + TIME * vec2(0.012, 0.008), 0.32 * grand) + relief(p / 9.0 - TIME * vec2(0.014, -0.019), 0.30 * grand) + relief(p / 3.1 + TIME * vec2(0.036, 0.024), 0.24 * grand) + relief(p.yx / 1.3 - TIME * vec2(0.05, 0.07), 0.12);
@@ -142,7 +145,7 @@ void fragment() {
 	float bord = 1.0 - smoothstep(0.0, genre == 0 ? 0.42 : 0.10, creux);
 	float vague = genre == 0 ? 0.5 + 0.5 * sin(creux * 5.5 - TIME * 1.1 + bruit_doux(p * 0.08) * 6.0) : 0.0;
 	float blanc = genre == 0 ? bord * smoothstep(0.30, 0.75, dentelle + bord * 0.45) * 0.85 + (1.0 - smoothstep(0.3, 1.5, creux)) * smoothstep(0.80, 1.0, vague) * smoothstep(0.35, 0.8, dentelle) * 0.55 : bord * dentelle * 0.35;
-	blanc = clamp(blanc + smoothstep(0.12, 0.55, brassee) * 0.75, 0.0, 1.0) * (1.0 - smoothstep(120.0, 400.0, loin));
+	blanc = clamp(blanc + smoothstep(0.22, 0.85, brassee) * 0.72, 0.0, 1.0) * (1.0 - smoothstep(120.0, 400.0, loin));
 
 	float ombre = mix(0.45, 1.0, texture(carte_lumiere, sur_la_carte(p)).r);
 	EMISSION = mix(mix(dedans, reflet, fresnel), vec3(0.80, 0.85, 0.88) * ombre, blanc);

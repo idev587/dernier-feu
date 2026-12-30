@@ -58,6 +58,7 @@ func _ready() -> void:
 	Effets.prepare(self, vue.camera.global_position - vue.camera.global_basis.z * 12.0 + Vector3.DOWN * 4.0)
 
 	add_child(Pause.new())
+	add_child(Fluidite.new())
 
 
 func _process(delta: float) -> void:

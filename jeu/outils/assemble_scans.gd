@@ -34,6 +34,7 @@ func _initialize() -> void:
 			var c := CollisionShape3D.new()
 			c.name = "Solide"
 			c.shape = lis("%s_%d_solide" % [nom, k], false).create_trimesh_shape()
+			(c.shape as ConcavePolygonShape3D).backface_collision = true
 			racine.add_child(c)
 			c.owner = racine
 			var p := PackedScene.new()

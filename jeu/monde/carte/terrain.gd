@@ -3,7 +3,7 @@ extends Node3D
 ## Le sol de l'île : une grille unique qui suit le joueur (fine près de lui, large au loin), et des carreaux solides autour de lui.
 
 const ANNEAUX := 6                      # 1 m, 2 m, 4 m, 8 m, 16 m, 32 m par maille
-const DEMI := 128                       # demi-largeur d'un anneau, en mailles
+const DEMI := 96                        # demi-largeur d'un anneau, en mailles
 const PAS := 32.0                       # la grille se déplace par bonds de 32 m : aucun point ne « nage »
 const CARREAU := 64                     # taille d'un carreau solide, en mètres
 

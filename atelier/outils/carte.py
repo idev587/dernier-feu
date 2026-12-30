@@ -77,6 +77,12 @@ ETANGS = [(-405, -170, 21, 14, .6), (205, -95, 24, 15, -.3), (120, -430, 27, 18,
           (330, 420, 19, 13, .5)]                                                                                    # au pied de la montagne
 
 
+CASCADE = .47                               # où la rivière tombe d'une falaise, entre la source (0) et le lac (1)
+HAUT_CASCADE = 17.                          # hauteur de la chute, en mètres
+# Des aiguilles de pierre coiffées de verdure : place (premier dessin), rayon et hauteur en mètres
+AIGUILLES = [(-748, -92, 34, 48), (-698, -150, 25, 37), (-782, -172, 28, 42), (-835, -98, 21, 33), (792, -72, 32, 45), (742, 8, 22, 34), (-905, -20, 24, 40), (-120, -640, 24, 31), (330, 265, 26, 36)]
+
+
 def courbe(P, pas=3.):
     """Une courbe douce qui passe par tous les points, avec un point tous les 3 m."""
     P = np.array(P, float); P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); S = []
@@ -84,6 +90,10 @@ def courbe(P, pas=3.):
         a, b, c, d = P[i - 1:i + 3]; n = max(2, int(np.linalg.norm(c - b) / pas)); t = np.linspace(0, 1, n, endpoint=False)[:, None]
         S.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
     return np.vstack(S + [P[-2][None]])
+
+
+def lieu_de_la_cascade():
+    c = courbe(SOURCE); k = int(len(c) * CASCADE); s = c[k + 3] - c[k - 3]; return c[k], s / np.linalg.norm(s)
 
 
 def lac_distance(x, z):
@@ -131,15 +141,26 @@ def relief():
 
     # collines rondes dans les bosquets et la forêt, presque plat dans les plaines
     coll = np.clip(somme(230, 21, 3, .42) + .25, 0, None) ** 1.25
-    H += coll * 34 * np.clip(B['rose'] * 1.15 + B['foret'] * .75 + B['automne'] * .9 + .22, 0, 1.2) * doux(30, 260, cote) * (1 - .82 * B['plaine'])
+    H += coll * 34 * np.clip(B['rose'] * 1.15 + B['foret'] * .75 + B['automne'] * .9 + .32, 0, 1.2) * doux(30, 260, cote) * (1 - .66 * B['plaine'])
     H += np.clip(somme(180, 31, 3) + .1, 0, None) * 16 * B['savane'] * doux(40, 200, cote)
+    B['raide'] = np.zeros_like(H)
     # quelques buttes de pierre dans la savane, comme des îlots
     for x, z, ra, ha in ((640, -385, 72, 44), (450, -570, 52, 32), (720, -260, 44, 28)):
-        d = np.hypot(X - x * E, Z - z * E) / ra + somme(60, 91, 3) * .25; H += ha * (1 - doux(.45, 1.05, d)) * (1 + .12 * somme(30, 92, 3))
+        d = np.hypot(X - x * E, Z - z * E) / ra + somme(60, 91, 3) * .25; H += ha * (1 - doux(.62, .98, d)) * (1 + .12 * somme(30, 92, 3)); B['raide'] = np.maximum(B['raide'], 1 - doux(1.1, 1.5, d))
+    for x, z, ra, ha in AIGUILLES:
+        d = np.hypot(X - x * E, Z - z * E) / ra + somme(44, 95, 4) * .34; k = 1 - doux(.66, 1.0, d); H = H * (1 - k) + (np.maximum(H, -3.) + ha * (1 + .10 * somme(24, 96, 3))) * k; B['raide'] = np.maximum(B['raide'], 1 - doux(1.1, 1.6, d))
+    # des falaises : le terrain se casse le long de longues lignes, et on trouve toujours un passage en pente douce à côté
+    ligne = somme(430, 161, 3, .42) + somme(60, 164, 3) * .055; marche = doux(-.012, .012, ligne - .10) * doux(.02, .30, somme(330, 171, 2) + .10) * doux(70, 200, cote) * (1 - B['montagne']) * (1 - .55 * B['savane'])
+    pres_du_depart = np.hypot(XD + 317, ZD + 62); pres_du_lac = np.hypot(XD + 214, ZD - 34); marche = marche * doux(120, 210, pres_du_depart) * doux(130, 210, pres_du_lac)
+    H += marche * 15; B['raide'] = np.maximum(B['raide'], np.exp(-((ligne - .10) / .035) ** 2) * doux(.1, .4, marche + gaussian_filter(np.float32(marche), 8)))
 
     # la montagne : grands contreforts, puis des arêtes de plus en plus fines vers le haut
     ar = cretes(400, 51, 8, .50, x2, z2); fin = cretes(120, 58, 5, .5)
     H += massif * (.52 + .62 * ar) * doux(15, 200, cote) + doux(40, 150, massif) * fin * 13
+
+    # la falaise de la cascade, en travers de la rivière
+    C, sens = lieu_de_la_cascade(); s = (X - C[0]) * sens[0] + (Z - C[1]) * sens[1] + somme(46, 181, 3) * 7; lat = -(X - C[0]) * sens[1] + (Z - C[1]) * sens[0]
+    haut = HAUT_CASCADE * (1 - doux(-3.5, 2.5, s)) * np.exp(-(lat / 175) ** 2) * (1 - doux(190, 360, -s)); H += haut; B['raide'] = np.maximum(B['raide'], np.exp(-(s / 9) ** 2) * np.exp(-(lat / 175) ** 4))
 
     # le bord de mer : plage en pente douce, falaises au nord et à l'est, fond marin
     falaise = np.clip(doux(-.05, .5, np.sin(an - .35)) * .9 + somme(300, 71, 2) * .7, 0, 1) ; falaise *= doux(.35, .75, falaise)
@@ -204,11 +225,12 @@ def creuse_l_eau(H, cote):
     haut = courbe(SOURCE); bas = courbe(AVAL)
     lire = lambda P, H=H: map_coordinates(gaussian_filter(H, 5), [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1)
     # le niveau de l'eau descend toujours, en suivant le terrain d'assez près
-    h = lire(haut) - 1.2; h = np.minimum.accumulate(h); h = np.maximum(h, NIVEAU_LAC); h[0] = max(h[0], h[1]); dernier = doux(.80, 1., np.linspace(0, 1, len(h))); h = mele(h, NIVEAU_LAC, dernier); h = np.minimum.accumulate(gaussian_filter(h, 5, mode='nearest')); h[-1] = NIVEAU_LAC
+    kc = int(len(haut) * CASCADE); h = lire(haut) - 1.2 - HAUT_CASCADE * (np.arange(len(haut)) < kc) * np.clip(np.arange(len(haut)) / 40, 0, 1) - HAUT_CASCADE * .5 * np.exp(-((np.arange(len(haut)) - kc) / 2.5) ** 2) * 0; h = np.minimum.accumulate(h); h = np.maximum(h, NIVEAU_LAC); h[0] = max(h[0], h[1]); dernier = doux(.80, 1., np.linspace(0, 1, len(h))); h = mele(h, NIVEAU_LAC, dernier); h = np.minimum.accumulate(gaussian_filter(h, 5, mode='nearest')); h[-1] = NIVEAU_LAC
+    h = h + HAUT_CASCADE * (np.arange(len(h)) < kc) * np.clip(np.arange(len(h)) / 40, 0, 1)      # la marche, d'un coup
     b = np.minimum(lire(bas) - 1.0, NIVEAU_LAC); b[0] = NIVEAU_LAC; b = np.minimum.accumulate(b); b = np.clip(b, .0, None); b = np.minimum.accumulate(gaussian_filter(b, 6, mode='nearest')); b = np.minimum(b, NIVEAU_LAC); k = int(np.argmax(map_coordinates(cote, [bas[:, 1] + N // 2, bas[:, 0] + N // 2], order=1) < 30)) or len(b); b = np.maximum(b * doux(len(b), k - 40, np.arange(len(b))), 0.)
     b = np.minimum.accumulate(b)
     lh = np.linspace(3.2, 6.6, len(haut)) * np.clip(.25 + np.arange(len(haut)) / 12, 0, 1); lb = np.linspace(6.4, 9.5, len(bas)); lb[-40:] = np.linspace(lb[-40], 17, 40)          # largeur (m)
-    lh = lh * (1 + .16 * np.sin(np.arange(len(haut)) * .13)); lb = lb * (1 + .18 * np.sin(np.arange(len(bas)) * .11 + 1))
+    lh = lh * (1 + .16 * np.sin(np.arange(len(haut)) * .13)); lh[kc:kc + 7] = np.maximum(lh[kc:kc + 7], [15, 16, 15, 13, 11, 9, 7.5]); lb = lb * (1 + .18 * np.sin(np.arange(len(bas)) * .11 + 1))
     P = np.vstack([haut, bas]); niv = np.r_[h, b]; larg = np.r_[lh, lb]; brin = np.r_[np.zeros(len(haut)), np.ones(len(bas))]
     # pour chaque case : le point de rivière le plus proche
     lit = np.ones((N, N), bool); id_ = np.zeros((N, N), np.int32); fin = 2
@@ -229,7 +251,7 @@ def creuse_l_eau(H, cote):
     # l'entrée et la sortie de la rivière restent ouvertes
     lit_d = np.full((N, N), 1e3, np.float32); lit_d[J, I] = d - b; ouvre = (lit_d < 1.) & (dl > 1); H2[ouvre] = np.minimum(H2[ouvre], H[ouvre])
     niveau = np.full((N, N), -100., np.float32); m = d < b + 5; niveau[J[m], I[m]] = nv[m]; niveau[dl < 1.10] = NIVEAU_LAC; niveau[(cote < 45) & (H2 < 2)] = np.maximum(niveau[(cote < 45) & (H2 < 2)], 0.)
-    riv = [[[round(float(p[0]), 2), round(float(p[1]), 2), round(float(n), 3), round(float(l), 2)] for p, n, l in zip(a, b_, c)] for a, b_, c in ((haut, niv[:len(haut)], larg[:len(haut)]), (bas, niv[len(haut):], larg[len(haut):]))]
+    riv = [[[round(float(p[0]), 2), round(float(p[1]), 2), round(float(n), 3), round(float(l), 2)] for p, n, l in zip(a, b_, c)] for a, b_, c in ((haut[:kc], niv[:kc], larg[:kc]), (haut[kc:], niv[kc:len(haut)], larg[kc:len(haut)]), (bas, niv[len(haut):], larg[len(haut):]))]
     return H2.astype(np.float32), niveau, lit_d, dl.astype(np.float32), riv
 
 
@@ -298,14 +320,15 @@ if __name__ == '__main__' and '--plan' not in sys.argv:                       # 
     if not VITE:
         dis('la pluie'); dur = np.clip(.05 + B['montagne'] * .95 + (B['rose'] + B['foret'] + B['automne']) * .10, .01, 1.).astype(np.float32)
         H = pluie(H, dur, int(3_400_000 * E * E), 3); dis('éboulis')
-    talus = (np.clip(.52 + .85 * B['montagne'] + .8 * falaise, .4, 1.5)).astype(np.float32); H = eboule(H, talus, 30 if VITE else 60)
-    H = mele(H, gaussian_filter(H, 5), np.clip(B['plaine'] * .9 + B['savane'] * .4 + B['neige'] * (1 - B['montagne']) * .5, 0, .95) * (cote > 0)); H = mele(H, gaussian_filter(H, 3.2), (1 - B['montagne']) * (1 - falaise * .7)); H = mele(H, gaussian_filter(H, 1.1), .6)
+    talus = (np.clip(.52 + .85 * B['montagne'] + .8 * falaise, .4, 1.5) + B['raide'] * 5.).astype(np.float32); H = eboule(H, talus, 30 if VITE else 60)
+    H = mele(H, gaussian_filter(H, 5), np.clip(B['plaine'] * .9 + B['savane'] * .4 + B['neige'] * (1 - B['montagne']) * .5, 0, .95) * (cote > 0) * (1 - B['raide'])); H = mele(H, gaussian_filter(H, 3.2), (1 - B['montagne']) * (1 - falaise * .7) * (1 - B['raide'])); H = mele(H, gaussian_filter(H, 1.1), .6 * (1 - .5 * B['raide']))
     dis('la rivière et le lac'); H, niveau, lit_d, dl, riv = creuse_l_eau(H, cote)
     H, etangs = creuse_les_etangs(H, niveau, lit_d)
     H = np.where(np.minimum(np.minimum(lit_d, (dl - 1) * 66), 99) > 14, H, gaussian_filter(H, .8)).astype(np.float32)
     M = lambda a: a[:, ::-1].copy(); H, cote, niveau, lit_d, dl, falaise = map(M, (H, cote, niveau, lit_d, dl, falaise)); B = {k: M(v) for k, v in B.items()}; riv = [[[round(-1 - q[0], 2)] + q[1:] for q in b] for b in riv]      # du dessin au jeu
     for e in etangs: e['centre'][0] = round(-1 - e['centre'][0], 2); e['rive'] = [[round(-1 - a, 2), b] for a, b in e['rive']]
-    np.savez(BROUILLON + 'relief.npz', H=H, cote=cote, niveau=niveau, lit_d=lit_d, dl=dl, falaise=falaise, **{'b_' + k: v for k, v in B.items()}); json.dump({'riviere': riv, 'etangs': etangs}, open(BROUILLON + 'eau.json', 'w'))
+    np.savez(BROUILLON + 'relief.npz', H=H, cote=cote, niveau=niveau, lit_d=lit_d, dl=dl, falaise=falaise, **{'b_' + k: v for k, v in B.items()}); C, sens = lieu_de_la_cascade(); cascade = {'place': [round(-1 - float(C[0]), 2), round(float(C[1]), 2)], 'sens': [round(-float(sens[0]), 4), round(float(sens[1]), 4)], 'haut': riv[0][-1][2], 'bas': riv[1][0][2], 'largeur': riv[0][-1][3]}; print(cascade)
+    json.dump({'riviere': riv, 'etangs': etangs, 'cascade': cascade}, open(BROUILLON + 'eau.json', 'w'))
     dis('sommet', H.max().round(1), 'fond', H.min().round(1), 'terre', round(float((H > 0).sum() / 1e6), 2), 'km²')
 
 
@@ -313,6 +336,7 @@ if __name__ == '__main__' and '--plan' not in sys.argv:                       # 
 ARBRES = 'chene erable bouleau saule cerisier pommier vieux dore hetre jacaranda acacia palmier_1 palmier_2 aride'.split()
 ROCHERS = 'moussu bloc dalles dressee galets fleuri arche piton'.split()
 DIVERS = 'cactus buisson hibiscus roseaux'.split()
+SCANS = [f'mousse_a_{k}' for k in range(6)] + [f'mousse_b_{k}' for k in range(7)] + 'paroi_a_0 paroi_b_0 paroi_c_0 falaise_ocre_0 bloc_ocre_0 bloc_ocre_b_0 tronc_mort_0 branche_0 souche_a_0 souche_b_0'.split()
 ARRIVEE = (317. * E, -62. * E)            # là où commence le joueur : une butte au-dessus du lac, face à la montagne
 
 
@@ -345,14 +369,14 @@ def cartes(D):
     humide = (1 - doux(.4, 3.2, bord + n2 * .8)) * (H > .6); humide = np.maximum(humide, (eau > 0) & (H > .3))
     herbe = np.clip((1 - sable) * (1 - roche) * (1 - .62 * foret) * (1 - humide), 0, 1); herbe *= (H > 1.8) * (1 - .97 * neige); sec = np.clip(B['savane'] * 1.1, 0, 1) * (1 - sable)
     T = lambda a, b, c, d: np.uint8(np.clip(np.dstack([a, b, c, d]), 0, 1) * 255 + .5)
-    return dict(sable=sable, roche=roche, foret=foret, herbe=herbe, sec=sec, rose=np.clip(B['rose'], 0, 1) * (1 - neige), automne=np.clip(B['automne'], 0, 1) * (1 - neige), humide=humide, neige=neige, pente=p, bord=bord, eau=eau, n1=n1, T=T)
+    return dict(sable=sable, roche=roche, foret=foret, herbe=herbe, sec=sec, rose=np.clip(np.maximum(B['rose'], .85 * (1 - doux(22, 46, np.hypot(X - ARRIVEE[0], Z - ARRIVEE[1]) + n1 * 26))), 0, 1) * (1 - neige), automne=np.clip(B['automne'], 0, 1) * (1 - neige), humide=humide, neige=neige, pente=p, bord=bord, eau=eau, n1=n1, T=T)
 
 
 def plante(D, C):
-    H = D['H']; B = {k[2:]: D[k] for k in D.files if k.startswith('b_')}; p = C['pente']; n1 = C['n1']; bosq = somme(95, 301, 3); g = np.random.default_rng(5)
+    H = D['H']; cote_ = D['cote']; B = {k[2:]: D[k] for k in D.files if k.startswith('b_')}; p = C['pente']; n1 = C['n1']; bosq = somme(95, 301, 3); g = np.random.default_rng(5)
     seche = (C['eau'] < -.12) & (H > 1.2); mont = B['montagne']; libre = np.clip(1 - B['foret'] - B['rose'] - B['automne'] - B['savane'] - B['neige'], 0, 1); froid = C['neige']; pas_raide = 1 - doux(.45, .75, p)
     # une vue dégagée sur le lac et la montagne depuis l'arrivée
-    ax, az = ARRIVEE; u = X - ax; v = Z - az; d = np.hypot(u, v); an = np.degrees(np.arctan2(u, v)); vue = 1 - (1 - doux(20, 34, np.abs(an + 24))) * (1 - doux(220, 430, d)); vue = np.minimum(vue, doux(5, 12, d))
+    ax, az = ARRIVEE; u = X - ax; v = Z - az; d = np.hypot(u, v); an = np.degrees(np.arctan2(u, v)); vue = 1 - .92 * (1 - doux(13, 25, np.abs(an + 25))) * (1 - doux(220, 430, d)); vue = np.minimum(vue, doux(5, 12, d))
     ch, ra = np.zeros((N, N), np.float32), np.full((N, N), 7., np.float32)
     def zone(k, chance, rayon): nonlocal ch, ra; ch = np.maximum(ch, k * chance); ra = np.where(k * chance >= ch - 1e-6, rayon, ra)
     zone(libre * (1 - mont), .010 + .75 * doux(.30, .70, bosq), 7.0); zone(doux(.2, .55, B['foret']), .95, 5.0); zone(doux(.2, .55, B['rose']), .30 + .5 * doux(-.2, .5, bosq), 7.4); zone(doux(.2, .5, B['automne']), .75, 5.4)
@@ -365,7 +389,7 @@ def plante(D, C):
     # les espèces poussent par familles : le même bruit choisit la même espèce entre voisins
     fam = np.clip(.5 + .62 * _vagues(np.float32(x)[None], np.float32(z)[None], 34., 321)[0] + g.normal(0, .17, len(x)), 0, .9999)
     for i in range(len(x)): l, w = M[K[q[i]]]; esp[i] = l[int(np.searchsorted(np.cumsum(w), fam[i] * .999999))]
-    S = {a: [] for a in ARBRES + ROCHERS + DIVERS}; h = lambda a, b: float(map_coordinates(H, [[b + N // 2], [a + N // 2]], order=1)[0]); R = lambda a, b: map_coordinates(H, [np.asarray(b) + N // 2, np.asarray(a) + N // 2], order=1)
+    S = {a: [] for a in ARBRES + ROCHERS + DIVERS + SCANS}; h = lambda a, b: float(map_coordinates(H, [[b + N // 2], [a + N // 2]], order=1)[0]); R = lambda a, b: map_coordinates(H, [np.asarray(b) + N // 2, np.asarray(a) + N // 2], order=1)
     y = R(x, z); t = np.clip(g.normal(1., .10, len(x)), .80, 1.24)
     for e in ARBRES: m = esp == e; S[e] = np.c_[x[m], y[m] - .04 - I(p)[m] * .10, z[m], g.random(m.sum()) * 360, t[m]]
     # rochers : petits et moyens un peu partout, de gros blocs sur les pentes de la montagne
@@ -378,6 +402,32 @@ def plante(D, C):
     dessus = H - gaussian_filter(H, 14); gros = (C['roche'] * mont * (H > 40) * (H < 190) * (p < 1.3) * (dessus < 1.)).astype(np.float32) * .4; bx, bz = semis(0, 0, gros, np.full((N, N), 26., np.float32), int(6000 * E * E), 17); dis('gros blocs', len(bx))
     for a, b in zip(bx, bz): e = ('bloc', 'piton', 'dressee', 'dalles')[g.integers(4)]; t = float(g.uniform(3.2, 6.8)); S[e].append([a, h(a, b) - .75 * t, b, g.random() * 360, t])
     for a, b, t, r_ in ((-500 * E, -335 * E, 2.6, 30), (450 * E, -310 * E, 2.2, 110), (20 * E, -800 * E, 1.7, 60)): S['arche'].append([a, h(a, b) - .2, b, r_, t])          # trois arches qu'on repère de loin
+    # les scans : pans de roche appuyés contre les falaises, affleurements sur les pentes, îlots dans la mer, bois mort en forêt
+    L = gaussian_filter(H, 2.5); gz, gx = np.gradient(L); pl = np.hypot(gx, gz); G = lambda m, a, b: float(m[min(max(int(b) + N // 2, 0), N - 1), min(max(int(a) + N // 2, 0), N - 1)]); vers = lambda a, b: np.degrees(np.arctan2(-G(gx, a, b), -G(gz, a, b)))
+    from scipy.ndimage import maximum_filter, minimum_filter; denivele = maximum_filter(H, 15) - minimum_filter(H, 15); sec_ = B['savane'] > .45
+    def pose(nom, a, b, enfonce, angle, t): S[nom].append([a, h(a, b) - enfonce, b, angle % 360, t])
+    c = np.float32((pl > .85) & (H > 1.5) & (H < 210) & (D['lit_d'] > 2)) * .9; a_, b_ = semis(0, 0, c, np.full((N, N), 7.5, np.float32), int(130_000 * E * E), 37); dis('pans de falaise', len(a_))
+    for a, b in zip(a_, b_):
+        dh = G(denivele, a, b); an = vers(a, b) + g.normal(0, 9); u = np.radians(an); q = g.random()
+        if G(sec_, a, b): nom, hh, pr = ('falaise_ocre_0', 7.2, 6.6) if q < .45 and dh > 9 else ('bloc_ocre_0', 1.9, 2.5)
+        else: nom, hh, pr = ('paroi_c_0', 10.5, 5.2) if q < .34 and dh > 9 else ('paroi_a_0', 3.56, 3.8) if q < .78 else ('paroi_b_0', 2.47, 2.1)
+        t = float(np.clip(dh / hh * g.uniform(.72, .98), .8, 3.1)); r_ = pr * t * .08; a2, b2 = a - np.sin(u) * r_, b - np.cos(u) * r_; y = min(h(a, b), G(L, a, b)) - hh * t * .60; S[nom].append([a2, y, b2, an % 360, t])
+    c = (.05 + .5 * doux(.10, .30, p) + .25 * B['foret'] + .22 * mont) * (H > 2.5) * (C['bord'] > 5) * (H < 170) * doux(18, 30, d) * (.3 + .7 * vue); a_, b_ = semis(0, 0, c.astype(np.float32), np.full((N, N), 44., np.float32), int(9000 * E * E), 41); dis('affleurements', len(a_))
+    for a, b in zip(a_, b_):                                                  # un gros rocher, et sa famille autour
+        s_ = G(sec_, a, b); gros_ = g.uniform(1.3, 2.7)
+        for k in range(g.integers(4, 9)):
+            r_ = 0 if k == 0 else gros_ * g.uniform(1.4, 4.2); w = g.random() * 6.283; a2, b2 = a + r_ * np.cos(w), b + r_ * np.sin(w); t = gros_ * (1 if k == 0 else g.uniform(.25, .72)); nom = ('bloc_ocre_0', 'bloc_ocre_b_0')[g.integers(2)] if s_ else f'mousse_a_{g.integers(6)}' if k < 3 else f'mousse_b_{g.integers(7)}'
+            if abs(a2) < N / 2 - 9 and abs(b2) < N / 2 - 9: pose(nom, a2, b2, .30 * t, g.random() * 360, t)
+    c = np.float32((H < -1.2) & (H > -7) & (cote_ > -75)) * .22; a_, b_ = semis(0, 0, c, np.full((N, N), 46., np.float32), int(9000 * E * E), 43); dis('îlots', len(a_))
+    for a, b in zip(a_, b_):
+        t = g.uniform(1.5, 2.9); an = g.random() * 360; q = g.integers(3)
+        for k in range(3): pose('paroi_c_0' if q == 0 and k < 2 else f'mousse_a_{g.integers(6)}', a + g.normal(0, 1.6) * t * (k > 0), b + g.normal(0, 1.6) * t * (k > 0), 1.1 * t if q == 0 and k < 2 else -.2, an + 180 * k + g.normal(0, 20), t * (.62 if q == 0 and k < 2 else g.uniform(.8, 1.5)))
+    c = (B['foret'] * .55 + B['automne'] * .40 + .05 * libre + .18 * doux(.2, .5, mont) + .10 * B['neige']) * seche * (1 - doux(.25, .4, p)) * (C['bord'] > 3) * doux(9, 14, d); a_, b_ = semis(0, 0, c.astype(np.float32), np.full((N, N), 15., np.float32), int(30_000 * E * E), 47); dis('bois mort', len(a_))
+    for a, b in zip(a_, b_): q = g.random(); nom, e_ = ('tronc_mort_0', .22) if q < .32 else ('branche_0', .06) if q < .60 else ('souche_a_0', .10) if q < .80 else ('souche_b_0', .10); pose(nom, a, b, e_, g.random() * 360, float(g.uniform(.8, 1.5)))
+    # autour de la cascade et le long de la rivière : de gros rochers moussus
+    ca = json.load(open(BROUILLON + 'eau.json'))['cascade']; cx, cz = ca['place']; sx, sz = ca['sens']
+    for k in range(26):
+        w = g.uniform(3.5, 13) * (1 if k % 2 else -1); av = g.uniform(1.5, 15); t = g.uniform(.6, 1.7); a, b = cx + sx * av - sz * w, cz + sz * av + sx * w; pose(f'mousse_a_{g.integers(6)}' if t > 1 else f'mousse_b_{g.integers(7)}', a, b, .30 * t, g.random() * 360, t)
     # cactus, buissons, roseaux
     c = np.where(B['savane'] > .55, .40, 0) * (1 - doux(.2, .45, p)) * doux(0., .5, somme(80, 341, 2)) * (C['bord'] > 6); a, b = semis(0, 0, c.astype(np.float32), np.full((N, N), 15., np.float32), int(60_000 * E * E), 19); S['cactus'] = np.c_[a, R(a, b) - .05, b, g.random(len(a)) * 360, g.uniform(.65, 1.25, len(a))]
     c = (.10 * libre + .55 * B['foret'] + .42 * B['automne'] + .20 * B['rose'] + .10 * B['savane'] + .35 * doux(.1, .5, mont) * (H < 130)) * (1 - .75 * froid) * doux(-.1, .5, somme(42, 351, 3)) * seche * pas_raide * (C['bord'] > 1) * (1 - C['sable']) * doux(9, 14, d) * (.25 + .75 * vue); a, b = semis(0, 0, c.astype(np.float32), np.full((N, N), 2.6, np.float32), int(500_000 * E * E), 23); S['buisson'] = np.c_[a, R(a, b) - .05, b, g.random(len(a)) * 360, g.uniform(.65, 1.35, len(a))]

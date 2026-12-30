@@ -7,25 +7,27 @@ extends Node3D
 
 const CARREAU := 8.0
 const PAS := 0.60                       # une plante possible tous les 60 cm
-const PORTEE := 54.0
-const PRES := 13.0                      # au-delà, il n'y a plus que des photos
+const PORTEE := 74.0
+const LOIN := 24.0                      # carreaux de la couronne lointaine : seulement les grandes plantes, clairsemées
+const PORTEE_LOIN := 165.0
+const PRES := 12.0                      # au-delà, il n'y a plus que des photos
 
 # nom, nombre de variantes, hauteur (pour le vent), teinte, tailles
 const PLANTES := [
-	["fougere", 4, 0.45, Color(0.92, 0.95, 0.82), Vector2(0.75, 1.45)],
-	["ortie", 3, 0.60, Color(1.0, 1.0, 0.92), Vector2(0.75, 1.35)],
-	["oseille", 3, 0.25, Color(1.0, 1.0, 0.92), Vector2(0.80, 1.60)],
-	["pervenche", 3, 0.35, Color(1.0, 1.0, 1.0), Vector2(0.80, 1.45)],
-	["pissenlit", 3, 0.18, Color(1.05, 1.05, 0.95), Vector2(0.85, 1.50)],
-	["ficaire", 3, 0.25, Color(1.0, 1.05, 0.90), Vector2(0.90, 1.60)],
-	["arbuste", 4, 0.95, Color(0.80, 0.95, 0.72), Vector2(0.70, 1.35)],
-	["buisson_gris", 4, 1.40, Color(1.0, 1.08, 0.88), Vector2(0.60, 1.10)],
-	["herbe_haute", 4, 0.40, Color(1.10, 1.12, 0.85), Vector2(0.90, 1.70)],
-	["herbe_seche", 3, 0.55, Color(1.0, 0.98, 0.88), Vector2(0.80, 1.50)],
-	["marguerite", 3, 0.25, Color(1.05, 1.05, 1.0), Vector2(0.90, 1.55)],
-	["jonquille", 3, 0.32, Color(1.05, 1.08, 1.0), Vector2(0.90, 1.50)],
-	["grande_feuille", 3, 0.50, Color(1.15, 1.25, 1.0), Vector2(0.80, 1.60)],
-	["calathea", 3, 0.40, Color(1.0, 1.10, 0.95), Vector2(0.80, 1.40)],
+	["fougere", 4, 0.45, Color(1.15, 1.19, 1.02), Vector2(1.31, 2.54)],
+	["ortie", 3, 0.60, Color(1.30, 1.30, 1.20), Vector2(1.09, 1.96)],
+	["oseille", 3, 0.25, Color(1.45, 1.45, 1.33), Vector2(1.28, 2.56)],
+	["pervenche", 3, 0.35, Color(1.10, 1.10, 1.10), Vector2(1.36, 2.46)],
+	["pissenlit", 3, 0.18, Color(1.47, 1.47, 1.33), Vector2(1.36, 2.40)],
+	["ficaire", 3, 0.25, Color(1.25, 1.31, 1.12), Vector2(1.53, 2.72)],
+	["arbuste", 4, 0.95, Color(1.00, 1.19, 0.90), Vector2(0.94, 1.82)],
+	["buisson_gris", 4, 1.40, Color(1.30, 1.40, 1.14), Vector2(0.81, 1.49)],
+	["herbe_haute", 4, 0.40, Color(1.49, 1.51, 1.15), Vector2(1.30, 2.46)],
+	["herbe_seche", 3, 0.55, Color(1.15, 1.13, 1.01), Vector2(1.16, 2.17)],
+	["marguerite", 3, 0.25, Color(1.37, 1.37, 1.30), Vector2(1.57, 2.71)],
+	["jonquille", 3, 0.32, Color(1.21, 1.24, 1.15), Vector2(1.44, 2.40)],
+	["grande_feuille", 3, 0.50, Color(1.72, 1.88, 1.50), Vector2(1.52, 3.04)],
+	["calathea", 3, 0.40, Color(1.50, 1.65, 1.42), Vector2(1.44, 2.52)],
 ]
 # Posés par terre : pas de photo au loin, ils sont trop petits.
 const DEBRIS := [["branches", 3, Vector2(0.7, 1.4)], ["cailloux", 5, Vector2(0.6, 2.4)], ["ecorces", 4, Vector2(0.8, 1.5)]]
@@ -40,6 +42,9 @@ var _recus: Array = []
 var _verrou := Mutex.new()
 var _pres: Array[MultiMeshInstance3D] = []
 var _photos: ShaderMaterial
+var _photos_loin: ShaderMaterial
+var _couronne := {}                     # carreau lointain → photos posées (ou rien)
+var _place_loin := Vector2i(99999, 0)
 var _croix: ArrayMesh
 var _place_pres := Vector3.INF
 var _refaire := false
@@ -76,6 +81,9 @@ func _ready() -> void:
 	for c: Array in JSON.parse_string(FileAccess.get_file_as_string("res://monde/carte/cadres.json")):
 		cadres.append(Vector4(c[0], c[1], c[2], 0))
 	_photos.set_shader_parameter("cadres", cadres)
+	_photos_loin = _photos.duplicate()
+	_photos_loin.set_shader_parameter("debut", Vector2(46, 62))
+	_photos_loin.set_shader_parameter("fin", Vector2(125, 160))
 
 	for v in _noms.size():
 		var n := MultiMeshInstance3D.new()
@@ -150,12 +158,33 @@ func suis(yeux: Vector3) -> void:
 				_demandes[c] = WorkerThreadPool.add_task(calcule.bind(c))
 	if yeux.distance_to(_place_pres) > 1.8 or _refaire:
 		plante_de_pres(yeux)
+	couronne(yeux)
+
+
+## Les grandes plantes au loin : on demande les carreaux qui manquent, on jette ceux qui sont derrière.
+func couronne(yeux: Vector3) -> void:
+	var ici := Vector2i(floori(yeux.x / LOIN), floori(yeux.z / LOIN))
+	if ici == _place_loin:
+		return
+	_place_loin = ici
+	var n := ceili(PORTEE_LOIN / LOIN)
+	for c: Vector2i in _couronne.keys():
+		if absi(c.x - ici.x) > n + 1 or absi(c.y - ici.y) > n + 1:
+			if _couronne[c]:
+				_couronne[c].queue_free()
+			_couronne.erase(c)
+	for j in range(-n, n + 1):
+		for i in range(-n, n + 1):
+			var c := ici + Vector2i(i, j)
+			var cle := Vector3i(c.x, 1, c.y)
+			if i * i + j * j <= (n + 0.5) * (n + 0.5) and not _couronne.has(c) and not _demandes.has(cle):
+				_demandes[cle] = WorkerThreadPool.add_task(calcule_loin.bind(c))
 
 
 ## Attend que tout soit prêt (au chargement).
 func finis(yeux: Vector3) -> void:
 	suis(yeux)
-	for c: Vector2i in _demandes:
+	for c in _demandes:
 		WorkerThreadPool.wait_for_task_completion(_demandes[c])
 		_demandes[c] = -1
 	recois()
@@ -168,7 +197,7 @@ func recois() -> void:
 	_recus = []
 	_verrou.unlock()
 	for r: Array in l:
-		var c: Vector2i = r[0]
+		var c = r[0]                                    # Vector2i : carreau proche, Vector3i : carreau lointain
 		if _demandes[c] >= 0:
 			WorkerThreadPool.wait_for_task_completion(_demandes[c])      # déjà finie : ça rend juste sa place
 		_demandes.erase(c)
@@ -183,11 +212,16 @@ func recois() -> void:
 			mm.buffer = tampon
 			noeud = MultiMeshInstance3D.new()
 			noeud.multimesh = mm
-			noeud.material_override = _photos
+			noeud.material_override = _photos if c is Vector2i else _photos_loin
 			noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var bas: float = r[3]
-			noeud.custom_aabb = AABB(Vector3(c.x * CARREAU - 1.0, bas - 1.0, c.y * CARREAU - 1.0), Vector3(CARREAU + 2.0, r[4] - bas + 4.0, CARREAU + 2.0))
+			var cote := CARREAU if c is Vector2i else LOIN
+			var rang: int = c.y if c is Vector2i else c.z
+			noeud.custom_aabb = AABB(Vector3(c.x * cote - 1.0, bas - 1.0, rang * cote - 1.0), Vector3(cote + 2.0, r[4] - bas + 4.0, cote + 2.0))
 			add_child(noeud)
+		if c is Vector3i:
+			_couronne[Vector2i(c.x, c.z)] = noeud
+			continue
 		_carreaux[c] = {"par": r[2], "noeud": noeud}
 		_refaire = true
 
@@ -267,6 +301,40 @@ func calcule(c: Vector2i) -> void:
 			par[v].append_array(ligne)
 	_verrou.lock()
 	_recus.append([c, photos, par, bas, haut])
+	_verrou.unlock()
+
+
+## La couronne lointaine : un essai tous les 1,9 m, et on ne garde que ce qui se voit de loin.
+const GRANDES := {"herbe_haute": 1.35, "herbe_seche": 1.35, "arbuste": 1.25, "buisson_gris": 1.25, "fougere": 1.30, "grande_feuille": 1.25, "ortie": 1.25, "marguerite": 1.7, "jonquille": 1.5, "pervenche": 1.5}
+
+func calcule_loin(c: Vector2i) -> void:
+	var h := RandomNumberGenerator.new()
+	h.seed = hash(c) + 77
+	var photos := PackedFloat32Array()
+	var bas := 1e6
+	var haut := -1e6
+	var n := 13
+	for j in n:
+		for i in n:
+			var x := c.x * LOIN + (i + h.randf()) * LOIN / n
+			var z := c.y * LOIN + (j + h.randf()) * LOIN / n
+			var quoi := espece_ici(x, z, h.randf(), h.randf())
+			var angle := h.randf() * TAU
+			var plus: float = GRANDES.get(quoi, 0.0)
+			if plus == 0.0:
+				continue
+			var y := Carte.hauteur(x, z)
+			bas = minf(bas, y)
+			haut = maxf(haut, y)
+			var v: int = _debut[quoi] + int(h.randf() * 2.99)
+			for p: Array in PLANTES:
+				if p[0] == quoi:
+					plus *= p[4].y
+			var cs := cos(angle) * plus
+			var sn := sin(angle) * plus
+			photos.append_array(PackedFloat32Array([cs, 0, sn, x, 0, plus, 0, y - 0.03, -sn, 0, cs, z, v, h.randf(), 0, 0]))
+	_verrou.lock()
+	_recus.append([Vector3i(c.x, 1, c.y), photos, {}, bas, haut])
 	_verrou.unlock()
 
 

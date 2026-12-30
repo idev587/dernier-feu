@@ -16,7 +16,7 @@ const RESERVE := 14                     # par espèce : combien d'arbres on gard
 const BUDGET := 1500                    # microsecondes par image pour planter
 
 # Distances où l'on passe d'une version à la suivante (près, moyen, loin, photo)
-const FONDUS := [Vector4(-2, -1, 13, 18), Vector4(13, 18, 33, 41), Vector4(33, 41, 52, 58)]
+const FONDUS := [Vector4(-2, -1, 11, 16), Vector4(11, 16, 26, 33), Vector4(26, 33, 52, 58)]
 const FONDUS_BUISSONS := [Vector4(-2, -1, 12, 17), Vector4(12, 17, 28, 36), Vector4(28, 36, 52, 60)]
 
 class Plant:
@@ -34,6 +34,7 @@ var plants: Array[Plant] = []
 var _cases := {}                        # case → plants
 var _presents := {}                     # plant → true, ceux qui sont de vrais arbres
 var _a_planter: Array[Plant] = []
+var _ombres := {}                       # matière des feuilles → la même, pour les ombres
 var _reserve := {}                      # arbres déjà fabriqués qui attendent d'être replantés
 var _dernier := Vector3.INF
 var _buissons := {}                     # case → morceau de buissons déjà posé
@@ -41,6 +42,7 @@ var _plan_buissons := {}                # espèce → case → transformations
 var _formes := {}
 var _touffes: Array[Touffes] = []
 var flore: Flore
+var scans: Scans
 
 
 func _ready() -> void:
@@ -54,6 +56,9 @@ func _ready() -> void:
 		_touffes.append(t)
 		add_child(t)
 
+	scans = Scans.new()
+	add_child(scans)
+	scans.suis(Carte.arrivee)
 	flore = Flore.new()
 	add_child(flore)
 
@@ -68,6 +73,7 @@ func suis(yeux: Vector3) -> void:
 	for t in _touffes:
 		t.suis(yeux)
 	flore.suis(yeux)
+	scans.suis(yeux)
 	if yeux.distance_to(_dernier) > 3.0:
 		cherche(yeux)
 	var limite := Time.get_ticks_usec() + BUDGET
@@ -151,11 +157,33 @@ func fabrique(fichier: String) -> Arbre:
 			var v := int(String(n.name).right(1))
 			var f: Vector4 = FONDUS[v]
 			if n.name.begins_with("Bois"):
+				n.lod_bias = 0.6
 				n.visibility_range_begin = 0.0 if v == 0 else (f.x + f.y) / 2.0
 				n.visibility_range_end = (f.z + f.w) / 2.0 if v == 0 else FONDUS[2].w
 			else:
 				n.visibility_range_begin = maxf(f.x - 3.0, 0.0)
 				n.visibility_range_end = f.w + 3.0
+			if n.name in ["Feuilles0", "Feuilles1"]:
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# L'ombre du feuillage vient toujours de la version la plus légère : dix fois moins de triangles, et ça ne se voit pas.
+	var leger := a.get_node_or_null("Feuilles2") as MeshInstance3D
+	if leger:
+		leger.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ombre := MeshInstance3D.new()
+		ombre.name = "OmbreDesFeuilles"
+		ombre.mesh = leger.mesh
+		ombre.lod_bias = 100.0
+		ombre.extra_cull_margin = 0.5
+		ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		ombre.visibility_range_end = 62.0
+		for s in ombre.mesh.get_surface_count():
+			var m := ombre.mesh.surface_get_material(s)
+			if not _ombres.has(m):
+				_ombres[m] = m.duplicate()
+				_ombres[m].set_shader_parameter("distances", Vector4(-2, -1, 52, 58))
+			ombre.set_surface_override_material(s, _ombres[m])
+		a.add_child(ombre)
 	return a
 
 

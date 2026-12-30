@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;                  // les pans de falaise n'ont qu'une face scannée : de dos, on voit la même roche
 #include "res://monde/carte/carte.gdshaderinc"
 // Rochers, falaises et bois mort scannés : la photo fait presque tout. On ajoute la neige, l'ombre de la montagne,
 // une nuance propre à chaque objet, et du grain de près quand le rocher est agrandi.

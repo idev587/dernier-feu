@@ -21,15 +21,13 @@ void vertex() {
 
 	// Au bord de chaque anneau, la grille se transforme doucement en celle de l'anneau suivant : ni trou, ni saut.
 	vec2 d = abs(p - oeil.xz);
-	float k = clamp((max(d.x, d.y) / s - 100.0) / 8.0, 0.0, 1.0);
+	float k = clamp((max(d.x, d.y) / s - 70.0) / 8.0, 0.0, 1.0);
 	p -= mod(p, 2.0 * s) * k;
 
 	float h = hauteur_floue(p, max(log2(s) + k - 1.0, 0.0));
 	monde = vec3(p.x, h, p.y);
 	VERTEX = monde - centre;
 	NORMAL = vec3(0.0, 1.0, 0.0);
-	TANGENT = vec3(1.0, 0.0, 0.0);
-	BINORMAL = vec3(0.0, 0.0, 1.0);
 }
 
 struct Matiere { vec3 c; vec3 n; float h; float r; float o; };       // couleur, pente, hauteur, rugosité, creux
@@ -189,6 +187,16 @@ void fragment() {
 		// de petits cristaux qui brillent près des yeux
 		a.r = 0.62 - 0.34 * step(0.985, alea(floor(p * 60.0) * 0.37)) * (1.0 - smoothstep(6.0, 22.0, loin));
 		m = Matiere(mix(m.c, a.c, neige), mix(m.n, a.n, neige), mix(m.h, a.h, neige), mix(m.r, a.r, neige), mix(m.o, a.o, neige));
+	}
+
+	// au loin, on ne distingue plus les brins : des touffes sombres et claires donnent encore du grain au pré
+	float grain_loin = smoothstep(30.0, 90.0, loin) * (1.0 - neige) * (1.0 - sable) * (1.0 - roche);
+	if (grain_loin > 0.01) {
+		float g1 = bruit(p * 0.62 + 7.0) * (1.0 - smoothstep(220.0, 420.0, loin)) + 0.5 * smoothstep(220.0, 420.0, loin);
+		float g2 = bruit(p * 0.23 + 31.0) * (1.0 - smoothstep(600.0, 1100.0, loin)) + 0.5 * smoothstep(600.0, 1100.0, loin);
+		float g3 = bruit(p * 0.075 + 54.0);
+		float g = g1 * 0.42 + g2 * 0.36 + g3 * 0.22;
+		m.c *= mix(1.0, mix(0.52, 1.42, smoothstep(0.24, 0.76, g)), grain_loin * 0.85);
 	}
 
 	// au bord de l'eau : sombre et luisant ; au fond : les reflets qui dansent

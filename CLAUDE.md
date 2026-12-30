@@ -17,9 +17,14 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
   Réglages : `Arbre.COUPS`, `PLANCHES_PAR_COUP`, `PLANCHES_DE_LA_CHUTE` ; `Frappe.CADENCE`. À confirmer par Ilyass : les sons (Claude ne peut pas les écouter) et la fluidité.
 - **V7** : nouveau **ciel** (vrais nuages en volume qui avancent avec le vent), **coup de poing** refait (droit, crochet, plongeant, jamais deux fois le même de suite ; même vitesse, il la trouve « à peu près parfaite »), **13 coups** par arbre, sons de la chute baissés de 10 dB. L'arbre couché perd feuilles et branches 1 s plus tôt qu'avant et ne laisse que son **tronc nu au sol** ; tronc et souche disparaissent après **3 minutes** (`Chute.duree_tronc`).
   Avis d'Ilyass sur la V6 : « Parfait », mais il trouve les **bruitages « dégueulasses »** : il veut s'en occuper plus tard, ne pas y toucher d'ici là.
+  Avis d'Ilyass sur la V7 : « C'est bien ».
+- **V8** : la **vraie map**, une île inspirée de ARK (le jeu, pas « Arc »). Il a demandé : rochers, arbres, rivière, lac, **plusieurs étangs** (plus tard il faudra boire), montagne, collines, **plaines (« c'est important »)**, un coin de **neige**, savane (« si tu veux »), **pas de dunes ni de biome de sable** (il n'aime pas), map **agrandie de 30 %** pour y mettre plus tard des zones plus difficiles. **Pas d'animaux, rien d'autre.** Le bruit de l'arbre qui tombe est remplacé (il le détestait) par un bruissement et un choc sourd.
+  En voyant les premières photos : « le monde a l'air vide, fade », il veut un monde **bien texturé** (sol, relief, vue au loin) et rempli de tout ce qu'il y a dans la nature. D'où les vrais scans (Poly Haven, ambientCG) : sols, plantes, falaises, bois mort. **Ne plus lui montrer de photos de chantier sans végétation.**
+  L'île : 2,8 km de côté, 4,1 km² de terre, sommet à 307 m, environ 27 500 arbres (14 espèces), 8 500 rochers et bois morts scannés, 15 étangs, une cascade de 17 m, des falaises et 9 aiguilles rocheuses.
 - **Décidé par Ilyass pour plus tard, ne pas l'ajouter avant qu'il le demande** :
   - les arbres **ne repoussent pas** tout seuls (un joueur ou une construction pourrait être à cet endroit) : chaque arbre coupé donnera **2 graines** à planter ;
-  - des **haches** qui abattent plus vite et donnent plus de matériaux ; construire avec les planches ; les biomes.
+  - des **haches** qui abattent plus vite et donnent plus de matériaux ; construire avec les planches ;
+  - des **zones plus difficiles** sur la map ; **boire** aux étangs.
 - On ne frappe pas le tronc couché : il y a pensé, puis il a dit que c'était très bien comme ça.
 - Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps, bruits de pas.
 
@@ -38,6 +43,9 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 | `jeu/` | le projet Godot 4.6.3 (GDScript) |
 | `jeu/monde/` | `monde.gd` lumière, ciel, sol · `decor.gd` donne un arbre ou un rocher (`Decor.pose(parent, "chene", place, tourne, taille)`) · `clairiere.gd` terrain d'essai · `herbe.gd` · matières (`ecorce`, `feuillage`, `rocher`, `herbe`, `sol`) · `vent.gdshaderinc` et `pre.gdshaderinc` partagés · `matieres/` réglages fabriqués par `assemble.gd` |
 | `jeu/monde/ciel/` | `nuages.gd` dessine le ciel dans trois cartes carrées de 2048, un petit carreau par image, pendant qu'on en voit deux se fondre · `nuages.gdshader` les nuages eux-mêmes (couverture, altitude, lumière) · `air.gdshaderinc` bleu du ciel, vent, dépliage de la voûte · `ciel.gdshader` ce qu'on voit · `formes.res` et `details.res` : bruit 3D fait par `atelier/outils/nuages.py` puis `gdl /jeu -s res://outils/volumes.gd` |
+| `jeu/monde/carte/` | l'île dans le jeu. `carte.gd` (classe `Carte` : hauteur, eau, neige, plan des objets ; donne aussi les cartes aux shaders) · `carte.gdshaderinc` partagé · `terrain.gd/.gdshader` grille unique qui suit le joueur, carreaux solides de 64 m autour de lui · `eau.gd/.gdshader` mer, lac, étangs, rivière · `cascade.gdshader` · `vegetation.gd` vrais arbres à moins de 60 m, réutilisés quand on avance · `lointains.gd` + `lointain.gdshader` au-delà : un carré avec la bonne photo parmi 64 · `flore.gd` plantes scannées semées par carreaux en arrière-plan (`espece_ici` décide quoi pousse où), `plante.gdshader` de près, `cartes.gdshader` photos croisées plus loin · `touffes.gd` fleurs et hautes herbes · `scans.gd` falaises, rochers, troncs (sans nœuds : RenderingServer, solides près du joueur seulement) · `flocons.gd` neige qui tombe en zone froide |
+| `jeu/monde/fluidite.gd` | si le jeu passe sous 48 images par seconde, il allège l'image tout seul ; mesures dans `user://fluidite.txt` chez Ilyass (`%APPDATA%\Godot\app_userdata\Dernier Feu\`) |
+| `jeu/carte/`, `jeu/sols/`, `jeu/decor/{nature,flore,falaises}/` | données de l'île, photos des sols, arbres des biomes, plantes et rochers scannés : fabriqués, ne pas modifier à la main |
 | `jeu/monde/` (abattre) | `arbre.gd` coups, creux, forme exacte du tronc · `chute.gd` craque → bascule → vraie physique → couché → perd ses branches → tronc nu → s'effrite · `tronc.gdshaderinc` et `interieur.gdshader` ce qui reste du tronc, moignons et bouts cassés · `entaille.gdshaderinc` creux et dents de la cassure (partagé par l'écorce et `cassure.gdshader`) · `effets.gd` + `effets/` éclats, feuilles, poussière · `planche_volante.gd` · `sons.gd` |
 | `jeu/sons/` | fabriqués par `atelier/outils/sons.py` à partir de sons libres (CC0) |
 | `jeu/decor/` | les modèles et images finis (gros fichiers) : ne pas les modifier à la main |
@@ -48,6 +56,9 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 | `atelier/` | fabrication des arbres (hors du jeu) : `outils/rameaux.py` feuilles et fleurs → `ecorces.py` écorces → `foret.py` arbres (`arbre.py` = boîte à outils) ; tout se régénère dans `atelier/arbres/` (non versionné) ; `scene/` = matières et photos (`arb`) |
 | | rochers : `outils/pierre.c` + `roches.py` (sculpture fine, modèle léger de 12 000 à 24 000 triangles, relief et ombres reportés en images) ; `vegetation.py` = fougères, fleurs, herbes ; `photos_roches.sh` et `planche_roches.py` = images. Compter 15 min pour tout refaire, `--vite` pour un aperçu |
 | `atelier/` → `jeu/` | `foret.py` (30 s) et/ou `roches.py`, puis `vers_jeu.py` (images réduites, formes solides → `jeu/sources/`, non versionné), puis `gdl /jeu --import` et `gdl /jeu -s res://outils/assemble.gd` (scènes `.scn` avec trois versions par arbre, collisions, matières). Changer seulement une teinte ou la mousse : éditer `assemble.gd` et le relancer |
+| **L'île** : `atelier/` → `jeu/` | `outils/carte.py` sculpte tout (4 min ; `--plan` refait seulement les plantations ; `--vite` sans érosion), `apercu_carte.py` en fait des images, puis `gdl /jeu -s res://outils/range_carte.gd` et `gdl /jeu --import`. Réglages en haut du fichier : `ETANGS`, `CASCADE`, `AIGUILLES`, `ARRIVEE`, biomes dans `relief()`, plantations dans `plante()` |
+| Sols, plantes, rochers scannés | clones partiels des dépôts GitHub `zuujis-cc0/polyhaven-*` et `ambientcg-*` (CC0) dans `/home/claude/zuujis-cc0/` (`git clone --filter=blob:none --no-checkout`, puis `git checkout HEAD -- dossier`) · `outils/sols_scannes.py` · `outils/scans.py` (allège avec `decime.mjs`, npm `meshoptimizer`) puis `gdl /jeu -s res://outils/assemble_scans.gd` · photos des plantes : `gd /jeu -s res://outils/photos_flore.gd` puis `outils/photos_flore.py` |
+| Arbres des biomes | `outils/biomes.py` (hêtre, jacaranda, acacia, palmiers, arbre mort, cactus, buissons, roseaux) → `vers_jeu_nature.py` → `gdl /jeu -s res://outils/assemble.gd -- nature` · photos au loin : `gd /jeu -s res://outils/lointains.gd` puis `outils/lointains.py` |
 | `lanceur/` | la petite fenêtre qui met le jeu à jour puis le lance |
 | `installation/` | `Installer.bat` + `installer.ps1`, utilisés une seule fois |
 
@@ -60,7 +71,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 3. Publier : augmenter `config/version` dans `jeu/project.godot`, puis `python3 jeu/outils/publie.py "Ce qu'il y a de nouveau" --envoie`.
 
 ## Mise à jour chez Ilyass
-- Le lanceur lit la branche **`jeu`** de ce dépôt (public) : `version.json`, `jeu.pck` (petit, change à chaque fois), `arbres.pck` et `rochers.pck` (gros, retéléchargés seulement si leur contenu change). Il télécharge si l'empreinte a changé, sinon il lance le jeu. Rien à faire de son côté.
+- Le lanceur lit la branche **`jeu`** de ce dépôt (public) : `version.json`, `jeu.pck` (change à chaque fois) et sept gros fichiers retéléchargés seulement si leur contenu change (`arbres`, `rochers`, `nature`, `flore`, `falaises`, `sols`, `carte`). Il télécharge si l'empreinte a changé, sinon il lance le jeu. Rien à faire de son côté.
 - `publie.py --envoie` remplace la branche `jeu` par un seul commit (pas d'historique, pour que le dépôt reste léger). Limite de GitHub : 100 Mo par fichier ; `arbres.pck` est déjà à 87 Mo, donc un nouveau groupe de modèles = un nouveau `.pck` (ajouter un preset dans `export_presets.cfg` et une ligne dans `GROS` de `publie.py`).
 - Son vrai bureau est `OneDrive\Bureau` (et non `Desktop`, qu'il ne voit pas).
 - Installé dans `%LOCALAPPDATA%\DernierFeu`. Garder Godot 4.6.3 tant que l'installateur n'est pas changé : le moteur du PC et celui des tests doivent être pareils.
@@ -80,9 +91,16 @@ Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.
 - Le pouce : `Attitude.pouce` à 1 = vrai poing fermé ; sinon il pend dès qu'on voit la paume.
 - Les effets et les sons sont préparés au chargement (`Effets.prepare`, `Sons.prepare`) : y ajouter tout nouvel effet, sinon le premier usage saccade.
 - Essayer le jeu emballé ici est très lent (images compressées) : couper `render_loop_enabled` et ne dessiner que les photos.
+- Tests : 8 Go de mémoire seulement. Une ou deux vues par lancement (`joue "W-740,60,60,-6 pb" 800x450` : `Wx,z,lacet,tangage` téléporte), sinon le noyau tue le jeu. `NET=1` pour des textures plus fines, `MESURE=1 joue "M" 320x180` donne les triangles par groupe. Un essai tué abîme les caches de shaders et bloque le suivant : `joue` les efface.
+- Sans images : `gdl /jeu --fixed-fps 60 -s res://essai/marche.gd` (court, nage, abat les 14 espèces sur une pente) et `gdl /jeu -s res://essai/flore.gd` (ce qui pousse dans chaque biome).
+- Godot agrandit les étages d'une `Texture2DArray` à la puissance de 2 suivante : préparer les planches en 512, 1024 ou 2048.
+- Les feuillages (alpha_to_coverage) sont dessinés dans la passe transparente : l'eau ne les voit pas dans l'image de l'écran, d'où le vert de remplacement dans `eau.gdshader`.
+- Un reflet de soleil sur une surface trop lisse (rugosité < 0,1) peut devenir infini : point noir avec un halo blanc.
+- Un nœud dont le shader utilise `instance uniform` doit avoir les mêmes `instance_index` dans tous ses shaders.
+- `cull_disabled` retourne la normale des faces arrière : pour une plante, remettre `NORMAL` vers le haut dans `fragment()`.
 - Fichiers GLB : les faces vues de l'extérieur doivent tourner dans le sens inverse des aiguilles d'une montre, sinon on voit l'intérieur (troncs sombres et troués).
 - Arbres : trois versions (près, 19 m, 47 m). Les rameaux s'échangent un par un dans `feuillage.gdshader` grâce à la position des yeux (`oeil`, variable globale mise à jour par `monde.gd`) : ne pas utiliser `CAMERA_POSITION_WORLD`, qui est fausse dans les ombres.
-- Vue d'arrivée : environ 5,5 millions de triangles, dont la moitié pour l'herbe. Fluidité à confirmer par Ilyass.
+- Vue d'arrivée : environ 5 millions de triangles (V8), dont un tiers pour l'herbe. Fluidité à confirmer par Ilyass.
 - Les lumières `RenvoiDeLHerbe` et `ClarteDuCiel` éclairent le monde mais pas les mains (calque 1 seulement).
 - Les bras ont leur propre angle de vue (55°), sinon les mains sont étirées par la caméra.
 - Les bras sont sur le calque 2 et ont leur propre lumière (`SoleilDesBras`) : leurs ombres ne tombent pas sur le sol.

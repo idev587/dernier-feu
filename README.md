@@ -11,4 +11,4 @@ Jeu de survie à la première personne, sur PC. En construction, étape par éta
 | F11 | Plein écran / fenêtre |
 
 ## Crédits
-Moteur : Godot (MIT) · Corps : MakeHuman (CC0) · Sol : ambientCG et cc0textures (CC0) · Police : Rubik (OFL)
+Moteur : Godot (MIT) · Corps : MakeHuman (CC0) · Sols, plantes, falaises et rochers scannés : Poly Haven et ambientCG (CC0) · Autres matières : cc0textures (CC0) · Police : Rubik (OFL)

@@ -7,7 +7,7 @@ uniform sampler2D photos : source_color, repeat_disable, filter_linear_mipmap_an
 uniform vec4 cadres[64];                     // largeur, hauteur, bas de chaque photo, en mètres
 uniform vec2 grille = vec2(10.0, 10.0);
 uniform vec2 debut = vec2(9.0, 12.5);
-uniform vec2 fin = vec2(44.0, 54.0);
+uniform vec2 fin = vec2(58.0, 72.0);            // pour les plus hautes ; les petites plantes disparaissent avant
 varying flat vec3 ici;
 varying float haut;
 varying vec2 place;
@@ -24,7 +24,8 @@ void vertex() {
 	float d = distance(oeil.xz, pied.xz) + a * 2.0;
 	float f = rafale(pied.xz, TIME);
 	VERTEX += transpose(mat3(MODEL_MATRIX)) * (vec3(SENS_DU_VENT.x, 0.0, SENS_DU_VENT.y) * (0.02 + 0.08 * f) + vec3(sin(TIME * 2.7 + a * 40.0), 0.0, cos(TIME * 2.2 + a * 31.0)) * 0.016) * haut * haut * k.y * 1.4;
-	VERTEX *= smoothstep(debut.x, debut.y, d) * (1.0 - smoothstep(fin.x, fin.y, d + a * 4.0));
+	float loin = d / mix(0.42, 1.0, clamp(k.y * length(MODEL_MATRIX[1].xyz) / 0.75, 0.0, 1.0)) + a * 12.0;
+	VERTEX *= smoothstep(debut.x, debut.y, d) * (1.0 - smoothstep(fin.x, fin.y, loin));
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	ici = vec3(textureLod(carte_lumiere, sur_la_carte(pied.xz), 0.0).ar, a);
 }
