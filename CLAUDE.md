@@ -100,7 +100,7 @@ Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.
 - `cull_disabled` retourne la normale des faces arrière : pour une plante, remettre `NORMAL` vers le haut dans `fragment()`.
 - Fichiers GLB : les faces vues de l'extérieur doivent tourner dans le sens inverse des aiguilles d'une montre, sinon on voit l'intérieur (troncs sombres et troués).
 - Arbres : trois versions (près, 19 m, 47 m). Les rameaux s'échangent un par un dans `feuillage.gdshader` grâce à la position des yeux (`oeil`, variable globale mise à jour par `monde.gd`) : ne pas utiliser `CAMERA_POSITION_WORLD`, qui est fausse dans les ombres.
-- Vue d'arrivée : environ 5 millions de triangles (V8), dont un tiers pour l'herbe. Fluidité à confirmer par Ilyass.
+- Vue d'arrivée : environ 6 millions de triangles (V8), dont la moitié pour l'herbe ; forêt : environ 10 millions (estimation). Fluidité à confirmer par Ilyass.
 - Les lumières `RenvoiDeLHerbe` et `ClarteDuCiel` éclairent le monde mais pas les mains (calque 1 seulement).
 - Les bras ont leur propre angle de vue (55°), sinon les mains sont étirées par la caméra.
 - Les bras sont sur le calque 2 et ont leur propre lumière (`SoleilDesBras`) : leurs ombres ne tombent pas sur le sol.

@@ -305,7 +305,7 @@ func calcule(c: Vector2i) -> void:
 
 
 ## La couronne lointaine : un essai tous les 1,9 m, et on ne garde que ce qui se voit de loin.
-const GRANDES := {"herbe_haute": 1.35, "herbe_seche": 1.35, "arbuste": 1.25, "buisson_gris": 1.25, "fougere": 1.30, "grande_feuille": 1.25, "ortie": 1.25, "marguerite": 1.7, "jonquille": 1.5, "pervenche": 1.5}
+const GRANDES := {"herbe_haute": 1.35, "herbe_seche": 1.35, "buisson_gris": 1.25, "fougere": 1.30, "grande_feuille": 1.25, "ortie": 1.25, "marguerite": 1.7, "jonquille": 1.5, "pervenche": 1.5}
 
 func calcule_loin(c: Vector2i) -> void:
 	var h := RandomNumberGenerator.new()
@@ -373,11 +373,11 @@ static func espece_ici(x: float, z: float, de: float, choix: float) -> String:
 		"pervenche": foret * smoothstep(0.55, 0.72, 1.0 - t1) * 0.30 + rose * 0.10,
 		"pissenlit": pre * smoothstep(0.45, 0.70, t2) * 0.14 + rose * 0.05,
 		"ficaire": (foret * 0.16 + pre * 0.09) * smoothstep(0.40, 0.65, 1.0 - t2) + bord * 0.08,
-		"arbuste": pre * smoothstep(0.60, 0.80, t1) * 0.16 + foret * 0.07 + rose * 0.05 + automne * 0.05,
+		"arbuste": pre * smoothstep(0.62, 0.82, t1) * 0.045 + foret * 0.05 + rose * 0.02 + automne * 0.03,
 		"buisson_gris": (pre * 0.030 + sec * 0.018 + dunes * 0.03) * smoothstep(0.50, 0.70, t3),
 		"herbe_haute": pre * (0.10 + 0.55 * smoothstep(0.50, 0.68, t3)) + rose * 0.12 + automne * 0.16 + bord * 0.20 + foret * 0.06,
 		"herbe_seche": sec * (0.16 + 0.50 * smoothstep(0.40, 0.65, t1)) + dunes * 0.12 + pre * 0.04 + automne * 0.10 + neige * 0.03,
-		"marguerite": rose * smoothstep(0.45, 0.65, t1) * 0.28 + pre * smoothstep(0.62, 0.78, 1.0 - t1) * 0.22 + sec * 0.04,
+		"marguerite": rose * smoothstep(0.45, 0.65, t1) * 0.28 + pre * smoothstep(0.58, 0.76, 1.0 - t1) * 0.26 + sec * 0.04,
 		"jonquille": rose * smoothstep(0.45, 0.65, 1.0 - t1) * 0.25 + pre * smoothstep(0.66, 0.80, t2) * 0.12,
 		"grande_feuille": foret * smoothstep(0.52, 0.72, t3) * 0.16 + bord * 0.14 * (1.0 - sec) + dunes * 0.05,
 		"calathea": foret * smoothstep(0.55, 0.75, 1.0 - t3) * 0.12,

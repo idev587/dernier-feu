@@ -128,9 +128,18 @@ void fragment() {
 		if (e.w <= 0.0 || s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) break;
 		float zs = recul(fond, s, INV_PROJECTION_MATRIX);
 		if (zs > q.z && zs < -0.5) {
+			// touché : on revient en arrière par moitiés pour trouver l'endroit exact (sinon le reflet est en escalier)
+			vec3 a = q - rv * pas / 1.17;
+			vec3 b = q;
+			for (int j = 0; j < 5; j++) {
+				vec3 m = (a + b) * 0.5;
+				vec4 em = PROJECTION_MATRIX * vec4(m, 1.0);
+				vec2 sm = em.xy / em.w * 0.5 + 0.5;
+				if (recul(fond, sm, INV_PROJECTION_MATRIX) > m.z) { b = m; s = sm; } else { a = m; }
+			}
 			if (zs - q.z < pas * 2.2 + 1.5) {
 				vec2 m = smoothstep(vec2(0.0), vec2(0.10), s) * (1.0 - smoothstep(vec2(0.90), vec2(1.0), s));
-				reflet = mix(reflet, lis_l_ecran(s, 1.0, vec3(0.115, 0.170, 0.050)), m.x * m.y);
+				reflet = mix(reflet, lis_l_ecran(s, 1.5, vec3(0.085, 0.130, 0.040)), m.x * m.y);
 			}
 			break;
 		}
