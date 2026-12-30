@@ -66,7 +66,7 @@ def avec_noms(entree, sortie):
     """Ajoute le nom des endroits sur la vue du ciel."""
     from PIL import Image, ImageDraw, ImageFont
     im = Image.open(entree).convert('RGB'); W = im.width; d = ImageDraw.Draw(im); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', W // 46)
-    for nom, x, z in (('Montagne', 130, 610), ('Neige', -480, 590), ('Hautes terres', -590, 150), ('Lac', -214, 34), ('Jungle de l\'est', 620, 130), ('Plaines', 130, -160), ('Jungle du sud', -560, -450), ('Séquoias géants', 560, -450), ('Rivière', 10, -330), ('Départ', -74, -268)):
+    for nom, x, z in (('Volcan', 190, 610), ('Pic blanc', -355, 600), ('Pic rouge', -640, 215), ('Pic vert', 715, 250), ('Arbres roux', -260, 440), ('Cascade', 15, 262), ('Lac', -214, 34), ('Jungle', 600, 60), ('Jungle', -590, -330), ('Plaines', 160, -150), ('Marais', -335, -585), ('Séquoias géants', 540, -440), ('Départ', -74, -268)):
         x, z = x * AGRANDI, z * AGRANDI
         p = ((x + N // 2) / N * W, (N // 2 - z) / N * W); d.text(p, nom, font=f, anchor='mm', fill=(255, 255, 255), stroke_width=W // 380, stroke_fill=(20, 30, 36))
     im.save(sortie, quality=92)
