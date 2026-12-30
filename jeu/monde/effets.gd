@@ -15,6 +15,7 @@ const AUTRES_FEUILLES := {
 	"arborescente": [3, Color(0.84, 0.96, 0.66), 0.200],
 	"cocotier": [3, Color(0.90, 1.0, 0.70), 0.260],
 	"cycas": [3, Color(0.78, 0.92, 0.62), 0.180],
+	"paletuvier": [2, Color(0.90, 0.98, 0.70), 0.080],
 	"aride": [5, Color(1.0, 0.62, 0.42), 0.055],
 }
 

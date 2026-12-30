@@ -51,8 +51,8 @@ const REGLAGES_PLANTES := {
 const REGLAGES_PREHISTO := {
 	"geant": {"e": "sequoia", "r": "sequoia", "f": "sequoia", "m": 0.24, "h": 2.2, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45, "incassable": true},
 	"sequoia": {"e": "sequoia", "r": "sequoia", "f": "sequoia", "m": 0.16, "h": 1.0, "t2": Color(1.0, 0.96, 0.78), "tr": 0.45},
-	"jungle_1": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.50, "h": 3.2, "t2": Color(1.0, 0.96, 0.78)},
-	"jungle_2": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.50, "h": 3.2, "t2": Color(1.0, 0.96, 0.78)},
+	"jungle_1": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.50, "h": 3.2, "t": Color(1.30, 1.27, 1.12), "t2": Color(1.26, 1.18, 0.86)},
+	"jungle_2": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.50, "h": 3.2, "t": Color(1.30, 1.27, 1.12), "t2": Color(1.26, 1.18, 0.86)},
 	"paletuvier_1": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.45, "h": 1.2, "t": Color(1.10, 1.10, 0.86), "t2": Color(1.0, 0.98, 0.74)},
 	"paletuvier_2": {"e": "jungle", "r": "jungle", "f": "jungle", "m": 0.45, "h": 1.2, "t": Color(1.10, 1.10, 0.86), "t2": Color(1.0, 0.98, 0.74)},
 	"elance": {"e": "elance", "r": "elance", "f": "elance", "m": 0.30, "h": 1.0, "t2": Color(1.0, 0.96, 0.76)},

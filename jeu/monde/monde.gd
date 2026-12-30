@@ -3,7 +3,7 @@ extends Node3D
 
 const COULEUR_BRUME := Color(0.47, 0.58, 0.76)
 const EXPOSITION := 0.72               # réglage de l'appareil photo, en plein soleil
-const CLARTE := 0.95                   # lumière du ciel dans les ombres
+const CLARTE := 1.15                   # lumière du ciel dans les ombres
 const ARRIVEE := deg_to_rad(163.0)      # vers où on regarde au début : la rivière et le volcan
 
 
@@ -95,7 +95,7 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 	var dedans := smoothstep(0.35, 0.88, ombre)
 	var touffu := Carte.sous_bois(yeux.x, yeux.z)           # en pleine jungle, encore plus
 	k = 1.0 if delta <= 0.0 else 1.0 - exp(-0.9 * delta)
-	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * lerpf(1.0, lerpf(1.40, 1.75, touffu), dedans), k)
+	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * lerpf(1.0, lerpf(1.40, 1.52, touffu), dedans), k)
 	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * lerpf(1.0, lerpf(2.2, 3.3, touffu), dedans), k)
 
 

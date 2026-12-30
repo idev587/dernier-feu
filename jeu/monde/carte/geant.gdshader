@@ -57,7 +57,7 @@ void fragment() {
 	m.r = mix(m.r, 0.62, neige);
 
 	au_soleil = mix(0.15, 1.0, autour.z);
-	ALBEDO = m.c * mix(0.55, 1.0, UV.x);
+	ALBEDO = m.c * mix(0.70, 1.0, UV.x);
 	vec3 nt = normalize(vec3(m.n.xy * mix(1.25, 0.8, smoothstep(60.0, 600.0, loin)) * (1.0 - neige * 0.7), 1.0));
 	vec3 A = abs(N.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
 	vec3 T = normalize(cross(A, N));
@@ -65,6 +65,6 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(T * nt.x + B * nt.y + N * nt.z), 0.0)).xyz);
 	ROUGHNESS = clamp(m.r, 0.0, 1.0);
 	SPECULAR = 0.22;
-	AO = UV.x * mix(0.6, 1.0, m.o);
+	AO = mix(0.42, 1.0, UV.x) * mix(0.7, 1.0, m.o);
 	AO_LIGHT_AFFECT = 0.25;
 }
