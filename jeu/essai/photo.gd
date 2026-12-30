@@ -181,6 +181,9 @@ func joue() -> void:
 					printerr("  %-10s %6d k triangles, dont ombres %6d k, %d dessins" % [g, mes[0], mes[0] - mes[2], mes[1]])
 					montre(g, false)
 				so.shadow_enabled = true
+			"Q":                                    # allège l'image comme sur un PC trop lent : Q1, Q2 ou Q3
+				monde.get_node("Fluidite").niveau = int(r)
+				monde.get_node("Fluidite").applique()
 			"i": printerr("pos ", p.global_position.snappedf(0.01), " v ", snappedf(p.vitesse_au_sol(), 0.01), " sol ", p.au_sol, " pause ", paused, " regard ", snappedf(rad_to_deg(vue.lacet), 0.1), ",", snappedf(rad_to_deg(vue.tangage), 0.1), " souris ", Input.mouse_mode, " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	quit()
 

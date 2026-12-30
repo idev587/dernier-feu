@@ -66,7 +66,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 1. `bash jeu/outils/prepare.sh` (environ 1 min 30 la première fois) : installe Godot 4.6.3 dans un dossier isolé et les commandes `gdl`, `gd`, `joue`.
 2. Coder, puis tester : `joue "s0.5 pa kW kShift s1.5 pb i" 1200x675` → photos `jeu/.essais/a.jpg`, `b.jpg`.
    Avant : `rm jeu/essai/.gdignore` ; après (avant de publier) : `touch jeu/essai/.gdignore`. `A espèce,distance[,angle]` va devant un modèle, `D espèce` donne la distance, `P x,z` déplace, `i` donne aussi les triangles.
-   `s` attendre · `p` photo · `k`/`l` appuyer/relâcher une touche · `v lacet,tangage` · `m dx,dy` souris · `h` hauteur max · `i` infos · `c`/`C` appuyer/relâcher le clic gauche · `Fchene,9` donne 9 coups à distance (il tombe vers la droite) · `I` inventaire et arbres entamés · `t6` le tronc ne reste que 6 s · `Bchene` va devant le bout du tronc couché · `G0`/`G1`/`G2` impose le geste · `z0.1` ralenti. `SANS=herbe,ssil,ssao,fin` va plus vite (`fin` : ciel moins détaillé).
+   `s` attendre · `p` photo · `k`/`l` appuyer/relâcher une touche · `v lacet,tangage` · `m dx,dy` souris · `h` hauteur max · `i` infos · `c`/`C` appuyer/relâcher le clic gauche · `Fchene,9` donne 9 coups à distance (il tombe vers la droite) · `I` inventaire et arbres entamés · `t6` le tronc ne reste que 6 s · `Bchene` va devant le bout du tronc couché · `G0`/`G1`/`G2` impose le geste · `z0.1` ralenti · `Q1` à `Q3` image allégée (`fluidite.gd`). `SANS=herbe,ssil,ssao,fin` va plus vite (`fin` : ciel moins détaillé).
    Le rendu est logiciel (environ 12 s par photo avec le décor) : la fluidité réelle ne se mesure que sur le PC d'Ilyass (RTX 4060 portable, 32 Go).
 3. Publier : augmenter `config/version` dans `jeu/project.godot`, puis `python3 jeu/outils/publie.py "Ce qu'il y a de nouveau" --envoie`.
 
@@ -90,6 +90,7 @@ Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.
 - Pour changer l'aspect d'un arbre tombé sans toucher aux modèles (et sans faire retélécharger 87 Mo) : tout passe par les shaders et les données `axe` et `contour` de l'arbre.
 - Le pouce : `Attitude.pouce` à 1 = vrai poing fermé ; sinon il pend dès qu'on voit la paume.
 - Les effets et les sons sont préparés au chargement (`Effets.prepare`, `Sons.prepare`) : y ajouter tout nouvel effet, sinon le premier usage saccade.
+- Essayer le jeu emballé : `godot --headless --main-pack …/jeu_xxx.pck -s joueur.gd -- dossier=/sortie/…` ; sans `dossier=`, il ne trouve pas les gros fichiers et tout semble cassé.
 - Essayer le jeu emballé ici est très lent (images compressées) : couper `render_loop_enabled` et ne dessiner que les photos.
 - Tests : 8 Go de mémoire seulement. Une ou deux vues par lancement (`joue "W-740,60,60,-6 pb" 800x450` : `Wx,z,lacet,tangage` téléporte), sinon le noyau tue le jeu. `NET=1` pour des textures plus fines, `MESURE=1 joue "M" 320x180` donne les triangles par groupe. Un essai tué abîme les caches de shaders et bloque le suivant : `joue` les efface.
 - Sans images : `gdl /jeu --fixed-fps 60 -s res://essai/marche.gd` (court, nage, abat les 14 espèces sur une pente) et `gdl /jeu -s res://essai/flore.gd` (ce qui pousse dans chaque biome).
