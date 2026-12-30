@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://monde/carte/carte.gdshaderinc"
 // Rocher : photos de pierre projetées sur trois côtés, relief sculpté, arêtes claires, creux sombres, lichen et mousse.
 uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D masques : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -17,6 +18,7 @@ uniform float lichen = 0.5;
 uniform float varie = 0.0;         // galets : chacun sa couleur
 varying vec3 pl;
 varying vec3 nl;
+varying flat vec2 ici;                  // neige et soleil à cet endroit de l'île
 
 float al(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float br(vec3 p) {
@@ -29,7 +31,11 @@ vec3 trois_n(sampler2D t, vec3 p, vec3 w, vec3 n) {
 	vec2 a = texture(t, p.zy).rg * 2.0 - 1.0; vec2 b = texture(t, p.xz).rg * 2.0 - 1.0; vec2 c = texture(t, p.xy).rg * 2.0 - 1.0;
 	return vec3(0.0, -a.y, a.x) * w.x + vec3(b.x, 0.0, b.y) * w.y + vec3(c.x, -c.y, 0.0) * w.z;
 }
-void vertex() { pl = VERTEX; nl = NORMAL; }
+void vertex() {
+	pl = VERTEX;
+	nl = NORMAL;
+	ici = textureLod(carte_lumiere, sur_la_carte(MODEL_MATRIX[3].xz), 0.0).ar;
+}
 void fragment() {
 	vec3 nm = vec3(texture(relief, UV).rg * 2.0 - 1.0, 0.0);
 	nm.z = sqrt(max(1.0 - dot(nm.xy, nm.xy), 0.0));
@@ -65,8 +71,9 @@ void fragment() {
 	no = normalize(no + mix(dn * 0.75, dm * 0.95, m));
 	NORMAL = normalize(vers_vue * no);
 	float ao = mq.r;
-	ALBEDO = mix(c, mc, m) * mix(0.62, 1.0, ao);
-	BACKLIGHT = mc * m * 0.12;
+	float blanc = neige_posee(ici.x, no.y, g3 * 0.6 + g2 * 0.4);
+	ALBEDO = mix(mix(c, mc, m), BLANC_NEIGE, blanc) * mix(0.62, 1.0, ao) * mix(0.42, 1.0, ici.y);
+	BACKLIGHT = mc * m * 0.12 * (1.0 - blanc);
 	ROUGHNESS = mix(0.86, 0.98, m);
 	SPECULAR = mix(0.30, 0.12, m);
 	AO = ao;

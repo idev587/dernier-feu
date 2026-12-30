@@ -1,6 +1,6 @@
 class_name Herbe
 extends Node3D
-## L'herbe autour du joueur. Le pré est découpé en carreaux ; ceux qu'on laisse derrière passent devant.
+## L'herbe autour du joueur, posée sur le relief (c'est la carte graphique qui lit la hauteur du sol). Le pré est découpé en carreaux ; ceux qu'on laisse derrière passent devant.
 ## Deux couches : une herbe fine et serrée tout près, une herbe plus large et clairsemée plus loin.
 
 const CARREAU := 7.0
@@ -28,9 +28,10 @@ func suis(yeux: Vector3) -> void:
 			var x := cx - rayon + posmod(i % cote - (cx - rayon), cote)
 			var z := cz - rayon + posmod(i / cote - (cz - rayon), cote)
 			var quart := posmod(x * 7 + z * 13, 4)
-			c.carreaux[i].transform = Transform3D(
-				Basis(Vector3.UP, quart * PI / 2.0),
-				Vector3((x + 0.5) * CARREAU, 0, (z + 0.5) * CARREAU))
+			var place := Vector3((x + 0.5) * CARREAU, 0, (z + 0.5) * CARREAU)
+			place.y = Carte.hauteur(place.x, place.z)
+			c.carreaux[i].transform = Transform3D(Basis(Vector3.UP, quart * PI / 2.0), place)
+			c.carreaux[i].visible = Carte.herbe_ici(place.x, place.z)
 
 
 func couche(portee: float, debut: float, au_m2: float, brins: int, segments: int, largeur: float, hauteur: float) -> void:
@@ -57,7 +58,8 @@ func couche(portee: float, debut: float, au_m2: float, brins: int, segments: int
 		c.multimesh = touffes
 		c.material_override = matiere
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		c.visibility_range_end = portee + CARREAU * 0.75
+		c.custom_aabb = AABB(Vector3(-CARREAU, -9, -CARREAU), Vector3(CARREAU * 2, 18, CARREAU * 2))      # il peut y avoir une pente
+		c.visibility_range_end = portee + CARREAU * 1.5
 		c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(c)
 		carreaux.append(c)

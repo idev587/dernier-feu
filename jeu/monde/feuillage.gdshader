@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage;
 #include "res://monde/vent.gdshaderinc"
+#include "res://monde/carte/carte.gdshaderinc"
 // Feuillage : rameaux découpés, lumière qui traverse, intérieur de l'arbre plus sombre.
 uniform sampler2D couleur : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D relief : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -13,12 +14,14 @@ uniform float lustre = 0.30;
 uniform float souple = 0.0;            // saule : les longs fils se balancent
 uniform float attache = 1.0;           // 0 = petite plante posée par terre, pas un arbre
 uniform vec4 distances = vec4(-2.0, -1.0, 1000.0, 1001.0);   // apparaît entre x et y, disparaît entre z et w
-instance uniform float graine = 0.0;
-instance uniform float reste = 1.0;    // un arbre abattu perd ses rameaux un par un : 1 = tous, 0 = aucun
+instance uniform float graine : instance_index(6) = 0.0;
+instance uniform float reste : instance_index(7) = 1.0;    // un arbre abattu perd ses rameaux un par un : 1 = tous, 0 = aucun
 varying vec3 nv;
 varying vec3 tv;
 varying vec3 bv;
+varying flat vec2 ici;                  // neige et soleil à cet endroit de l'île
 void vertex() {
+	ici = textureLod(carte_lumiere, sur_la_carte(MODEL_MATRIX[3].xz), 0.0).ar;
 	float var = COLOR.g;
 	float bout = COLOR.b;                  // 0 à l'attache du rameau, 1 à sa pointe
 	float force = rafale(MODEL_MATRIX[3].xz, TIME);
@@ -60,6 +63,9 @@ void fragment() {
 	vec3 t = mix(teinte, teinte2, var);
 	vec3 alb = c.rgb * t * mix(0.88, 1.12, fract(var * 7.31)) * eclat;
 	float ao = COLOR.r;
+	// en zone froide, la neige se dépose sur les rameaux
+	float haut = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	alb = mix(alb, BLANC_NEIGE, neige_posee(ici.x * 0.74, haut * 0.75 + 0.20, fract(var * 3.7)) * 0.88) * mix(0.42, 1.0, ici.y);
 	ALBEDO = alb * mix(0.50, 1.0, ao);
 	BACKLIGHT = alb * vec3(1.15, 1.25, 0.55) * traverse * ao;
 	ROUGHNESS = 0.62;

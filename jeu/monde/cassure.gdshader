@@ -5,9 +5,9 @@ render_mode cull_disabled;
 // Le bout cassé du tronc : un disque de bois hérissé de dents, le même en haut de la souche et au pied du tronc tombé.
 // UV.x : 0 au centre, 1 au bord.
 
-instance uniform float graine = 0.0;
-instance uniform float agite = 1.0;
-instance uniform float reste = 1.0;
+instance uniform float graine : instance_index(6) = 0.0;
+instance uniform float agite : instance_index(8) = 1.0;
+instance uniform float reste : instance_index(7) = 1.0;
 varying vec3 brut;
 varying float bord;
 

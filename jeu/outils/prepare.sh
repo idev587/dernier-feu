@@ -33,11 +33,12 @@ F
 cat > /usr/local/bin/gd <<'F'
 #!/bin/sh
 # Godot avec images (rendu logiciel, lent)
-exec chroot /opt/stonk /usr/bin/env HOME=/root SANS="$SANS" XDG_RUNTIME_DIR=/tmp LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path /jeu --rendering-driver vulkan --audio-driver Dummy "$@"
+exec chroot /opt/stonk /usr/bin/env HOME=/root SANS="$SANS" XDG_RUNTIME_DIR=/tmp LIBGL_ALWAYS_SOFTWARE=1 MESA_SHADER_CACHE_DISABLE=true xvfb-run -a -s "-screen 0 1920x1080x24" godot --path /jeu --rendering-driver vulkan --audio-driver Dummy "$@"
 F
 cat > /usr/local/bin/joue <<'F'
 #!/bin/sh
 # joue "scénario" [LxH] : joue une partie d'essai et prend des photos dans jeu/.essais/ (voir essai/photo.gd)
+rm -rf "/opt/stonk/root/.local/share/godot/app_userdata/Dernier Feu/vulkan" "/opt/stonk/root/.local/share/godot/app_userdata/Dernier Feu/shader_cache"      # ces caches s'abîment quand un essai est coupé, et le suivant reste bloqué
 timeout ${T:-115} gd --resolution ${2:-960x540} --windowed --fixed-fps 60 -s res://essai/photo.gd -- "$1" > /tmp/joue.log 2>&1
 grep -v "^$\|Godot Eng\|Vulkan 1\|Jolt Physics job\|CreateJob" /tmp/joue.log | cut -c1-220 | head -40; pkill godot; pkill Xvfb; true
 F
@@ -45,7 +46,7 @@ cat > /usr/local/bin/arb <<'F'
 #!/bin/sh
 # arb LxH /sortie/nom.png chene,x,z,rotation,echelle ... cam,x,y,z,cx,cy,cz,fov : photo d'arbres (voir atelier/scene/scene.gd)
 R=$1; shift
-timeout ${T:-250} chroot /opt/stonk /usr/bin/env HOME=/root ECH=${ECH:-1} XDG_RUNTIME_DIR=/tmp LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 2560x1600x24" godot --path /atelier/scene --rendering-driver vulkan --audio-driver Dummy --resolution $R --windowed -s res://scene.gd -- "$@" > /tmp/arb.log 2>&1
+timeout ${T:-250} chroot /opt/stonk /usr/bin/env HOME=/root ECH=${ECH:-1} XDG_RUNTIME_DIR=/tmp LIBGL_ALWAYS_SOFTWARE=1 MESA_SHADER_CACHE_DISABLE=true xvfb-run -a -s "-screen 0 2560x1600x24" godot --path /atelier/scene --rendering-driver vulkan --audio-driver Dummy --resolution $R --windowed -s res://scene.gd -- "$@" > /tmp/arb.log 2>&1
 grep -v "^$\|RID\|PagedA\|eaked\|~Dep\|never freed\|ShaderRD\|Godot Eng\|Vulkan 1\|CreateJob" /tmp/arb.log | cut -c1-200 | head -20
 F
 chmod +x /usr/local/bin/arb

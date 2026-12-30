@@ -19,8 +19,8 @@ func joue() -> void:
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	monde.get_node('Ciel').environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	# ma machine d'essai n'a pas de carte graphique : on remplace les images compressées par les originales, plus rapides à lire
-	var ms: ShaderMaterial = monde.get_node('Sol').material_override
-	for n in ['mousse_couleur', 'mousse_relief', 'terre_couleur', 'terre_relief']: ms.set_shader_parameter(n, brute('monde/' + n))
+	images_de(monde.terrain.grille.material_override)
+	for me in monde.eau.matieres: images_de(me)
 	for n in ['peau', 'tissu']:
 		var m: StandardMaterial3D = load('res://personnage/%s.tres' % n)
 		m.albedo_texture = brute('personnage/%s_couleur' % n)
@@ -28,7 +28,7 @@ func joue() -> void:
 		if m.roughness_texture:
 			m.roughness_texture = brute('personnage/peau_orm')
 			m.ao_texture = m.roughness_texture
-	images_brutes(monde.get_node('Terrain'))
+	images_brutes(monde.get_node('Vegetation'))
 	var e: Environment = monde.get_node('Ciel').environment
 	for x in OS.get_environment('SANS').split(','):
 		match x:
@@ -38,26 +38,32 @@ func joue() -> void:
 			'glow': e.glow_enabled = false
 			'ombre': monde.get_node('Soleil').shadow_enabled = false
 			'herbe': monde.get_node('Herbe').visible = false
-			'sol': monde.get_node('Sol').visible = false
+			'veg': monde.vegetation.visible = false
+			'eau': monde.eau.visible = false
+			'sol': monde.get_node('Terrain').visible = false
 			'bras': monde.get_node('Personnage/Vue/Camera/Bras').visible = false
+	printerr("A ", Time.get_ticks_msec())
 	printerr('chargé ', Time.get_ticks_msec())
 	await process_frame
 	var p: CharacterBody3D = monde.get_node("Personnage")
 	var vue: Node3D = p.get_node("Vue")
 	for a in OS.get_cmdline_user_args()[0].split(" ", false):
 		var r := a.substr(1)
+		printerr('> ', a, ' ', Time.get_ticks_msec(), ' image ', Engine.get_frames_drawn())
 		match a[0]:
 			"+": Input.action_press(r)
 			"-": Input.action_release(r)
 			"s":
-				for i in int(float(r) * 60.0): await process_frame
+				for i in int(float(r) * 60.0):
+					await process_frame
+					if OS.has_environment("VOIR"): printerr("  image ", Time.get_ticks_msec())
 			"v":
 				var v := r.split_floats(",")
 				vue.lacet = deg_to_rad(v[0])
 				vue.tangage = deg_to_rad(v[1])
 			"A":                                    # aller devant un modèle : Achene,3[,angle] (à 3 m, face à lui)
 				var l := r.split(",")
-				for o in monde.get_node("Terrain").get_children():
+				for o in monde.get_node("Vegetation").get_children():
 					if String(o.name).to_lower().begins_with(l[0]) and (not o is Arbre or o.coups_restants > 0):
 						var d := Vector3(p.global_position.x - o.global_position.x, 0, p.global_position.z - o.global_position.z).normalized()
 						if l.size() > 2: d = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(float(l[2])))
@@ -74,7 +80,7 @@ func joue() -> void:
 				cl.pressed = a[0] == "c"
 				Input.parse_input_event(cl)
 			"B":                                    # va devant le bout du tronc couché de cette espèce
-				for o in monde.get_node("Terrain").get_children():
+				for o in monde.get_node("Vegetation").get_children():
 					if o is Chute and o.espece == r:
 						var h: Vector3 = o.to_global(Vector3(o._sommet.x, o._sommet.y, o._sommet.z))
 						var y: Vector3 = o.global_basis.y
@@ -88,7 +94,7 @@ func joue() -> void:
 			"t": Chute.duree_tronc = float(r)       # combien de temps reste le tronc au sol
 			"F":                                    # frappe un arbre à distance : Fchene,9 — il tombera vers la droite de l'image
 				var l := r.split(",")
-				for o in monde.get_node("Terrain").get_children():
+				for o in monde.get_node("Vegetation").get_children():
 					if o is Arbre and String(o.name).to_lower().begins_with(l[0]) and o.coups_restants > 0:
 						var droite: Vector3 = vue.camera.global_basis.x
 						var vise: Vector3 = o.global_position + Vector3.UP * 1.5 - droite * 0.6 + vue.camera.global_basis.z * 0.25
@@ -97,17 +103,29 @@ func joue() -> void:
 						break
 			"I":                                    # inventaire et état des arbres
 				var restent := []
-				for o in monde.get_node("Terrain").get_children():
+				for o in monde.get_node("Vegetation").get_children():
 					if o is Arbre and o.coups_restants < Arbre.COUPS: restent.append([o.name, o.coups_restants, o.creux])
 				printerr("inventaire ", p.get_node("Inventaire").contenu, " arbres ", restent)
 			"D":                                    # distance au modèle : Dchene
-				for o in monde.get_node("Terrain").get_children():
+				for o in monde.get_node("Vegetation").get_children():
 					if o.get_meta("espece", "") == r:
 						printerr("distance à ", r, " ", snappedf(Vector2(p.global_position.x - o.global_position.x, p.global_position.z - o.global_position.z).length(), .01), " hauteur ", snappedf(p.global_position.y, .01), " au sol ", p.au_sol)
 						break
+			"W":                                    # aller quelque part : Wx,z,lacet,tangage[,hauteur au-dessus du sol] (en l'air : le joueur est figé)
+				var v := r.split_floats(",")
+				var haut := v[4] if v.size() > 4 else 0.0
+				p.global_position = Vector3(v[0], maxf(Carte.hauteur(v[0], v[1]), Carte.eau(v[0], v[1]) - 1.45) + 0.05 + haut, v[1])
+				p.velocity = Vector3.ZERO
+				p.set_physics_process(haut == 0.0)
+				p.reset_physics_interpolation()
+				vue.lacet = deg_to_rad(v[2]); vue.tangage = deg_to_rad(v[3])
+				monde.vegetation.cherche(p.global_position)
+				while not monde.vegetation._a_planter.is_empty(): monde.vegetation.plante(monde.vegetation._a_planter.pop_back())
+				monde.vegetation.flore.finis(p.global_position)
+				for i in 2: await process_frame
 			"P":                                    # se placer : Px,z
 				var v := r.split_floats(",")
-				p.global_position = Vector3(v[0], 0.05, v[1])
+				p.global_position = Vector3(v[0], Carte.hauteur(v[0], v[1]) + 0.05, v[1])
 				p.reset_physics_interpolation()
 			"r":
 				var v := r.split_floats(",")
@@ -142,24 +160,87 @@ func joue() -> void:
 					await process_frame
 					h = maxf(h, p.global_position.y)
 				printerr("hauteur ", snappedf(h, 0.01))
+			"M":                                    # qui coûte cher ? les triangles, en cachant un groupe à la fois
+				var groupes := {"tout": [], "herbe": [monde.herbe], "terrain": [monde.terrain.grille], "touffes": monde.vegetation._touffes, "lointains": [monde.vegetation.get_node("Lointains")], "bois": [], "feuilles": [], "rochers": [], "buissons": []}
+				for o in monde.vegetation.get_children():
+					if o is Arbre:
+						for n in o.get_children():
+							if n is MeshInstance3D: groupes["bois" if n.name.begins_with("Bois") else "feuilles"].append(n)
+					elif o is StaticBody3D: groupes.rochers.append(o)
+					elif o is MultiMeshInstance3D: groupes.buissons.append(o)
+				var so: DirectionalLight3D = monde.get_node("Soleil")
+				for g in groupes:
+					for n in groupes[g]: n.visible = false
+				for g in groupes:
+					if g == "tout": continue
+					for n in groupes[g]: n.visible = true
+					var mes := []
+					for ombre in [true, false]:
+						so.shadow_enabled = ombre
+						await process_frame
+						await process_frame
+						await RenderingServer.frame_post_draw
+						mes.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000)
+					printerr("  %-10s %6d k triangles, dont ombres %6d k   (%d noeuds)" % [g, mes[0], mes[0] - mes[1], groupes[g].size()])
+					for n in groupes[g]: n.visible = false
+				for g in groupes:
+					for n in groupes[g]: n.visible = true
+				so.shadow_enabled = true
 			"i": printerr("pos ", p.global_position.snappedf(0.01), " v ", snappedf(p.vitesse_au_sol(), 0.01), " sol ", p.au_sol, " pause ", paused, " regard ", snappedf(rad_to_deg(vue.lacet), 0.1), ",", snappedf(rad_to_deg(vue.tangage), 0.1), " souris ", Input.mouse_mode, " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	quit()
 
+func images_de(m: Material) -> void:
+	if m is ShaderMaterial and not m.has_meta('brut'):
+		m.set_meta('brut', true)
+		for u in m.shader.get_shader_uniform_list():
+			var t = m.get_shader_parameter(u.name)
+			if t is CompressedTexture2D: m.set_shader_parameter(u.name, brute2(t.resource_path))
+			if t is CompressedTexture2DArray: m.set_shader_parameter(u.name, etages(t))
+		# sans carte graphique, le filtrage de luxe coûte dix fois plus cher
+		if not _simples.has(m.shader):
+			var s := Shader.new()
+			s.code = m.shader.code.replace("_anisotropic", "")
+			_simples[m.shader] = s
+		var gardes := {}
+		for u in m.shader.get_shader_uniform_list(): gardes[u.name] = m.get_shader_parameter(u.name)
+		m.shader = _simples[m.shader]
+		for u in gardes: m.set_shader_parameter(u, gardes[u])
+
+var _simples := {}
+var _etages := {}
+func etages(t: TextureLayered) -> Texture2DArray:
+	if not _etages.has(t.resource_path):
+		var im := Image.load_from_file(ProjectSettings.globalize_path(t.resource_path))
+		im.convert(Image.FORMAT_RGBA8)
+		var l: Array[Image] = []
+		var w := t.get_width()
+		var h := t.get_height()
+		for i in t.get_layers():
+			var c := im.get_width() / w
+			var e := im.get_region(Rect2i(i % c * w, i / c * h, w, h))
+			e.resize(w / 2, h / 2, Image.INTERPOLATE_BILINEAR)
+			e.generate_mipmaps()
+			l.append(e)
+		var r := Texture2DArray.new()
+		r.create_from_images(l)
+		_etages[t.resource_path] = r
+	return _etages[t.resource_path]
+
 func images_brutes(n: Node) -> void:
+	if n is GeometryInstance3D and n.material_override: images_de(n.material_override)
+	if n is MultiMeshInstance3D and n.multimesh.mesh:
+		for i in n.multimesh.mesh.get_surface_count(): images_de(n.multimesh.mesh.surface_get_material(i))
 	if n is MeshInstance3D:
 		for i in n.mesh.get_surface_count():
 			var m = n.mesh.surface_get_material(i)
-			if m is ShaderMaterial and not m.has_meta('brut'):
-				m.set_meta('brut', true)
-				for u in m.shader.get_shader_uniform_list():
-					var t = m.get_shader_parameter(u.name)
-					if t is Texture2D: m.set_shader_parameter(u.name, brute2(t.resource_path))
+			images_de(m)
 	for c in n.get_children(): images_brutes(c)
 
 var lues := {}
 func brute2(c: String) -> Texture2D:
 	if not lues.has(c):
 		var im := Image.load_from_file('/jeu/' + c.trim_prefix('res://'))
+		while im.get_width() > 1024: im.shrink_x2()      # peu de mémoire ici
 		im.generate_mipmaps()
 		lues[c] = ImageTexture.create_from_image(im)
 	return lues[c]

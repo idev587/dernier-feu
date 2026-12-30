@@ -179,6 +179,8 @@ class Arbre:
             m = n[f'feuilles_{v}'] = {}
             for ou in ('feuilles', 'mort'):
                 m[ou] = [k if v == 0 else carte(k, grandit, v == 2) for k in s.m.get(ou, []) if v == 0 or (r.random() < garde and (ou != 'mort' or v == 1))]
+            if not m.get('feuilles') and not m.get('mort'): del n[f'feuilles_{v}']
+            if n.get(f'bois_{v}') and not n[f'bois_{v}']['bois']: del n[f'bois_{v}']                # une plante sans bois
             if s.m.get('fruits'): n[f'fruits_{v}'] = {'fruits': s.m['fruits'] if v < 2 else [k for k in s.m['fruits'] if r.random() < .6]}
         glb(ICI + f'pour_le_jeu/{nom}.glb', n); json.dump({'axe': [[round(float(x), 3) for x in a] for a in s.axe]}, open(ICI + f'pour_le_jeu/{nom}.json', 'w'))
 

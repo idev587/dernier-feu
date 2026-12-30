@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/ecorce.gdshader" id="1_ixhgc"]
+[ext_resource type="Texture2D" path="res://decor/nature/ecorce_cactus.webp" id="2_xsroo"]
+[ext_resource type="Texture2D" path="res://monde/mousse_couleur.png" id="3_wia0q"]
+[ext_resource type="Texture2D" path="res://decor/nature/ecorce_cotes_orm.webp" id="4_jq8kr"]
+[ext_resource type="Texture2D" path="res://decor/nature/ecorce_cotes_relief.png" id="5_jfnsf"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ixhgc")
+shader_parameter/tronc = null
+shader_parameter/tronc_points = null
+shader_parameter/agite = null
+shader_parameter/couleur = ExtResource("2_xsroo")
+shader_parameter/relief = ExtResource("5_jfnsf")
+shader_parameter/orm = ExtResource("4_jq8kr")
+shader_parameter/mousse = ExtResource("3_wia0q")
+shader_parameter/force_mousse = 0.0
+shader_parameter/haut_mousse = 0.1
+shader_parameter/teinte_mousse = null
+shader_parameter/bois_nu = null

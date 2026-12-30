@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Dernier Feu"
-config/version="7"
+config/version="8"
 run/main_scene="res://interface/chargement.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://interface/icone.png"
@@ -40,10 +40,27 @@ environment/ssao/quality=3
 environment/ssil/quality=2
 environment/subsurface_scattering/subsurface_scattering_quality=2
 anti_aliasing/quality/msaa_3d=2
+limits/global_shader_variables/buffer_size=262144
 anti_aliasing/quality/screen_space_aa=2
 
 [shader_globals]
 
+carte_hauteurs={
+"type": "sampler2D",
+"value": ""
+}
+carte_biomes={
+"type": "sampler2D",
+"value": ""
+}
+carte_teintes={
+"type": "sampler2D",
+"value": ""
+}
+carte_lumiere={
+"type": "sampler2D",
+"value": ""
+}
 oeil={
 "type": "vec3",
 "value": Vector3(0, 1.7, 0)

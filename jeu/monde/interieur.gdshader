@@ -5,8 +5,8 @@ render_mode cull_front;
 #include "res://monde/tronc.gdshaderinc"
 // Le dedans du bois, visible là où une branche s'est cassée. Dessiné par-dessus l'écorce de l'arbre tombé.
 
-instance uniform float graine = 0.0;
-instance uniform float reste = 1.0;
+instance uniform float graine : instance_index(6) = 0.0;
+instance uniform float reste : instance_index(7) = 1.0;
 varying vec3 brut;
 
 void vertex() {

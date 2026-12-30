@@ -2,6 +2,7 @@ shader_type spatial;
 #include "res://monde/vent.gdshaderinc"
 #include "res://monde/entaille.gdshaderinc"
 #include "res://monde/tronc.gdshaderinc"
+#include "res://monde/carte/carte.gdshaderinc"
 // Écorce : photo + relief, mousse qui pousse au pied, sur le dessus et du côté à l'ombre.
 uniform sampler2D couleur : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -12,10 +13,11 @@ uniform float force_mousse = 0.5;
 uniform float haut_mousse = 2.5;
 uniform vec3 teinte_mousse : source_color = vec3(0.40, 0.50, 0.22);
 uniform vec3 bois_nu : source_color = vec3(0.62, 0.47, 0.32);
-instance uniform float graine = 0.0;   // chaque arbre a ses propres taches
-instance uniform float reste = 1.0;    // voir tronc.gdshaderinc
+instance uniform float graine : instance_index(6) = 0.0;   // chaque arbre a ses propres taches
+instance uniform float reste : instance_index(7) = 1.0;    // voir tronc.gdshaderinc
 varying vec3 pos;
 varying vec3 nor;
+varying flat vec2 ici;                  // neige et soleil à cet endroit de l'île
 varying vec3 brut;                     // position d'origine dans le repère de l'arbre
 
 float al(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -29,6 +31,7 @@ void vertex() {
 	pos = VERTEX + vec3(graine * 37.0, 0.0, graine * 53.0);
 	nor = NORMAL;
 	brut = VERTEX;
+	ici = textureLod(carte_lumiere, sur_la_carte(MODEL_MATRIX[3].xz), 0.0).ar;
 	VERTEX -= normalize(vec3(NORMAL.x, NORMAL.y * 0.3, NORMAL.z) + 0.0001) * entaille(brut);
 	VERTEX += vent_dans_l_arbre(brut, MODEL_MATRIX, graine, TIME) * agite;
 }
@@ -63,6 +66,10 @@ void fragment() {
 	SPECULAR = mix(0.32, 0.18, m);
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.30;
+	// neige sur le dessus des branches, et un peu du côté du vent
+	float blanc = ici.x > 0.0 ? neige_posee(ici.x, nm.y * 0.75 + nord * 0.30, b) : 0.0;
+	ALBEDO = mix(ALBEDO, BLANC_NEIGE, blanc) * mix(0.42, 1.0, ici.y);
+	ROUGHNESS = mix(ROUGHNESS, 0.75, blanc);
 
 	// Là où on a frappé : l'écorce est arrachée, le bois apparaît et se creuse.
 	float h = entaille(brut);

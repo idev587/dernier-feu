@@ -1,12 +1,15 @@
 extends SceneTree
 ## Fabrique les scènes des arbres et des rochers à partir des modèles de sources/.
-## gdl /jeu -s res://outils/assemble.gd      (après atelier/outils/vers_jeu.py et --import)
+## gdl /jeu -s res://outils/assemble.gd                (après atelier/outils/vers_jeu.py et --import)
+## gdl /jeu -s res://outils/assemble.gd -- nature      seulement les espèces des biomes (vers_jeu_nature.py) :
+##                                                     les anciens fichiers ne bougent pas, Ilyass ne les retélécharge pas
 ##
 ## Un arbre = un corps solide (tronc) + trois versions du bois et des feuilles : de près, à moyenne distance, au loin.
 
 const MATIERES := "res://monde/matieres/"
 const ARBRES := "res://decor/arbres/"
 const ROCHERS := "res://decor/rochers/"
+const NATURE := "res://decor/nature/"
 
 # e : écorce · r : relief de l'écorce · m, h : force et hauteur de la mousse · t2 : deuxième teinte des feuilles
 # tr : lumière qui traverse les feuilles · so : souplesse
@@ -21,6 +24,25 @@ const REGLAGES_ARBRES := {
 	"pommier": {"e": "pommier", "r": "ecailles", "m": 0.32, "h": 0.6, "t2": Color(1.0, 0.98, 0.84)},
 	"vieux": {"e": "chene", "r": "crevasses", "m": 0.66, "h": 3.4, "t2": Color(1.0, 0.97, 0.82)},
 	"dore": {"e": "erable", "r": "crevasses", "m": 0.34, "h": 0.9, "t2": Color(1.0, 0.88, 0.80), "tr": 0.60},
+}
+
+# Les espèces des biomes, dans decor/nature/. f : image du feuillage · ou, rou : dossier de l'écorce et de son relief
+const REGLAGES_NATURE := {
+	"hetre": {"e": "hetre", "r": "lisse", "rou": ARBRES, "f": "hetre", "m": 0.40, "h": 1.6, "t2": Color(1.0, 0.97, 0.82)},
+	"jacaranda": {"e": "jacaranda", "r": "ecailles", "rou": ARBRES, "f": "jacaranda", "m": 0.20, "h": 0.5, "t2": Color(0.92, 0.90, 1.0), "tr": 0.55},
+	"acacia": {"e": "acacia", "r": "crevasses", "rou": ARBRES, "f": "acacia", "m": 0.0, "h": 0.4, "t2": Color(1.0, 0.95, 0.74)},
+	"palmier_1": {"e": "palmier", "r": "anneaux", "f": "palme", "m": 0.0, "h": 0.1, "t2": Color(1.0, 0.97, 0.80), "so": 0.05, "fruit": "noix"},
+	"palmier_2": {"e": "palmier", "r": "anneaux", "f": "palme", "m": 0.0, "h": 0.1, "t2": Color(1.0, 0.97, 0.80), "so": 0.05, "fruit": "noix"},
+	"aride": {"e": "mort", "r": "ecailles", "rou": ARBRES, "f": "mort", "fou": ARBRES, "m": 0.0, "h": 0.1, "t2": Color(1, 1, 1)},
+}
+# Plantes sans tronc à abattre : une seule matière, trois versions, posées par centaines (MultiMesh).
+const REGLAGES_PLANTES := {
+	"buisson": {"f": "hetre", "t": Color(0.84, 0.92, 0.84), "t2": Color(1.0, 0.97, 0.80)},
+	"hibiscus": {"f": "hibiscus", "t2": Color(1.0, 0.97, 0.86)},
+	"roseaux": {"f": "roseau", "t2": Color(1.0, 0.96, 0.76), "so": 0.10},
+	"fougeres": {"f": "fougere", "fou": ROCHERS, "t2": Color(1.0, 0.97, 0.85), "tr": 0.40},
+	"fleurs": {"f": "fleurs", "fou": ROCHERS, "t2": Color(1.0, 0.97, 0.90), "tr": 0.40, "so": 0.05},
+	"hautes": {"f": "herbes", "fou": ROCHERS, "t": Color(1.55, 1.15, 0.80), "t2": Color(1.0, 0.92, 0.74), "tr": 0.50, "so": 0.08},
 }
 
 # t, t2 : teintes · s : 0 granit, 1 pierre en couches · l : lichen · v : chaque caillou sa couleur · ec : taille du grain
@@ -42,6 +64,14 @@ const FONDU_2 := [42.0, 52.0]
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(MATIERES)
+	if "nature" in OS.get_cmdline_user_args():
+		for nom: String in REGLAGES_NATURE:
+			arbre(nom, REGLAGES_NATURE[nom], NATURE, "nature")
+		for nom: String in REGLAGES_PLANTES:
+			plante(nom, REGLAGES_PLANTES[nom])
+		cactus()
+		quit()
+		return
 	for nom: String in REGLAGES_ARBRES:
 		arbre(nom, REGLAGES_ARBRES[nom])
 	for nom: String in REGLAGES_ROCHERS:
@@ -50,16 +80,17 @@ func _initialize() -> void:
 
 
 # ---------------------------------------------------------------- arbres
-func arbre(nom: String, r: Dictionary) -> void:
-	var modele: Node = load("res://sources/arbre_%s.glb" % nom).instantiate()
+func arbre(nom: String, r: Dictionary, ou := ARBRES, debut_du_nom := "arbre") -> void:
+	var modele: Node = load("res://sources/%s_%s.glb" % [debut_du_nom, nom]).instantiate()
 	var racine := StaticBody3D.new()
 	racine.name = nom.capitalize()
 	racine.add_to_group("arbres", true)
 	var espece := nom.get_slice("_", 0)        # bouleau_2 → bouleau
 	racine.set_meta("espece", espece)
 
-	var bois := ecorce(espece, r)
-	var fruits := pomme()
+	var image: String = r.get("f", espece)
+	var bois := ecorce(espece, r, ou)
+	var fruits := noix() if r.has("fruit") else pomme()
 	for v in 3:
 		var debut: float = [0.0, FONDU_1[0], FONDU_2[0]][v]
 		var fin: float = [FONDU_1[1], FONDU_2[1], 0.0][v]
@@ -67,13 +98,13 @@ func arbre(nom: String, r: Dictionary) -> void:
 		ajoute(racine, modele, "bois_%d" % v, {"bois": bois}, milieu[v], milieu[v + 1] if v == 0 else 0.0)
 		ajoute(racine, modele, "fruits_%d" % v, {"fruits": fruits}, milieu[v], milieu[v + 1])
 		var f := ajoute(racine, modele, "feuilles_%d" % v, {
-			"feuilles": feuillage(espece, espece, v, r, ARBRES),
+			"feuilles": feuillage(espece, image, v, r, r.get("fou", ou)),
 			"mort": feuillage("mort", "mort", v, {"t2": Color(0.75, 0.72, 0.68), "t": Color(0.95, 0.92, 0.86), "tr": 0.0, "seuil": 0.25}, ARBRES),
 		}, maxf(debut - 3.0, 0.0), fin + 3.0 if fin > 0.0 else 0.0)
 		f.lod_bias = 100.0                 # les cartes de feuilles ne se simplifient pas toutes seules
 
 	# Le tronc est solide : une suite de capsules le long de son axe.
-	var axe: Array = JSON.parse_string(FileAccess.get_file_as_string("res://sources/arbre_%s.json" % nom)).axe
+	var axe: Array = JSON.parse_string(FileAccess.get_file_as_string("res://sources/%s_%s.json" % [debut_du_nom, nom])).axe
 	for i in axe.size() - 1:
 		var a := Vector3(axe[i][0], axe[i][1], axe[i][2])
 		var b := Vector3(axe[i + 1][0], axe[i + 1][1], axe[i + 1][2])
@@ -90,7 +121,7 @@ func arbre(nom: String, r: Dictionary) -> void:
 	racine.set_meta("axe", axe)
 	racine.set_meta("contour", contour(modele, axe))
 	racine.set_script(load("res://monde/arbre.gd"))
-	range_la_scene(racine, ARBRES + nom + ".scn")
+	range_la_scene(racine, ou + nom + ".scn")
 	modele.free()
 
 
@@ -126,11 +157,12 @@ func milieu_du_tronc(axe: Array, y: float) -> Vector4:
 	return Vector4(b[0], y, b[2], b[3])
 
 
-func ecorce(nom: String, r: Dictionary) -> ShaderMaterial:
+func ecorce(nom: String, r: Dictionary, ou := ARBRES) -> ShaderMaterial:
 	var m := matiere("ecorce")
-	m.set_shader_parameter("couleur", load(ARBRES + "ecorce_%s.webp" % r.e))
-	m.set_shader_parameter("relief", load(ARBRES + "ecorce_%s_relief.png" % r.r))
-	m.set_shader_parameter("orm", load(ARBRES + "ecorce_%s_orm.webp" % r.r))
+	var rou: String = r.get("rou", ou)
+	m.set_shader_parameter("couleur", load(ou + "ecorce_%s.webp" % r.e))
+	m.set_shader_parameter("relief", load(rou + "ecorce_%s_relief.png" % r.r))
+	m.set_shader_parameter("orm", load(rou + "ecorce_%s_orm.webp" % r.r))
 	m.set_shader_parameter("mousse", load("res://monde/mousse_couleur.png"))
 	m.set_shader_parameter("force_mousse", r.m)
 	m.set_shader_parameter("haut_mousse", r.h)
@@ -161,6 +193,53 @@ func pomme() -> StandardMaterial3D:
 	m.albedo_color = Color(0.50, 0.035, 0.028)
 	m.roughness = 0.32
 	return garde(m, "pomme")
+
+
+func noix() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.20, 0.155, 0.07)
+	m.roughness = 0.75
+	return garde(m, "noix")
+
+
+# ---------------------------------------------------------------- plantes des biomes
+## Trois formes seules (près, moyen, loin), sans corps solide : le jeu en pose des milliers d'un coup.
+func plante(nom: String, r: Dictionary) -> void:
+	var modele: Node = load("res://sources/nature_%s.glb" % nom).instantiate()
+	for v in 3:
+		var source := (modele.get_node("feuilles_%d" % v) as MeshInstance3D).mesh as ArrayMesh
+		var forme := ArrayMesh.new()
+		var m := feuillage("des_pres_" + nom, r.f, -1, r, r.get("fou", NATURE))      # « plante_fleurs » est déjà la matière des fleurs des rochers
+		for i in source.get_surface_count():
+			forme.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(i))
+			forme.surface_set_material(forme.get_surface_count() - 1, m)
+		if v == 0 and modele.has_node("bois_0"):
+			var bois := (modele.get_node("bois_0") as MeshInstance3D).mesh
+			forme.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bois.surface_get_arrays(0))
+			forme.surface_set_material(forme.get_surface_count() - 1, load(MATIERES + "ecorce_hetre.tres"))
+		var c := NATURE + "%s_%d.res" % [nom, v]
+		print(c, " ", ResourceSaver.save(forme, c, ResourceSaver.FLAG_COMPRESS), " ", forme.surface_get_array_index_len(0) / 3, " triangles")
+	modele.free()
+
+
+## Le cactus est solide, mais on ne l'abat pas : il ne donne pas de planches.
+func cactus() -> void:
+	var modele: Node = load("res://sources/nature_cactus.glb").instantiate()
+	var racine := StaticBody3D.new()
+	racine.name = "Cactus"
+	racine.set_meta("espece", "cactus")
+	ajoute(racine, modele, "bois_0", {"bois": ecorce("cactus", {"e": "cactus", "r": "cotes", "m": 0.0, "h": 0.1}, NATURE)}, 0.0, 0.0).name = "Cactus"
+	for f: Array in [[0.0, 2.9, 0.0, 0.18], [0.46, 2.6, 0.15, 0.12], [-0.42, 2.5, -0.06, 0.12]]:
+		var c := CapsuleShape3D.new()
+		c.radius = f[3]
+		c.height = f[1] if f[0] == 0.0 else 1.5
+		var n := CollisionShape3D.new()
+		n.name = "Solide%d" % racine.get_child_count()
+		n.shape = c
+		n.position = Vector3(f[0], f[1] - c.height / 2.0, f[2])
+		racine.add_child(n)
+	range_la_scene(racine, NATURE + "cactus.scn")
+	modele.free()
 
 
 # ---------------------------------------------------------------- rochers

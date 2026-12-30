@@ -1,11 +1,11 @@
 // Ce que les coups font au tronc : des creux dans le bois, puis la cassure en dents.
 // Partagé par l'écorce, la souche et le bout cassé, pour que tout s'emboîte.
 
-instance uniform vec4 coup_1 = vec4(0.0);      // xyz : où (repère de l'arbre), w : profondeur en mètres
-instance uniform vec4 coup_2 = vec4(0.0);
-instance uniform vec4 coup_3 = vec4(0.0);
-instance uniform vec4 coup_4 = vec4(0.0);
-instance uniform vec4 coupe = vec4(0.0);       // x : hauteur, y : 1 garde le haut, -1 garde le bas, 0 entier, z : taille des dents
+instance uniform vec4 coup_1 : instance_index(1) = vec4(0.0);      // xyz : où (repère de l'arbre), w : profondeur en mètres
+instance uniform vec4 coup_2 : instance_index(2) = vec4(0.0);
+instance uniform vec4 coup_3 : instance_index(3) = vec4(0.0);
+instance uniform vec4 coup_4 : instance_index(4) = vec4(0.0);
+instance uniform vec4 coupe : instance_index(5) = vec4(0.0);       // x : hauteur, y : 1 garde le haut, -1 garde le bas, 0 entier, z : taille des dents
 
 float hasard3(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));

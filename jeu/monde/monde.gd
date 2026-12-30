@@ -1,12 +1,15 @@
 extends Node3D
-## Le monde : un pré plat, un soleil, un ciel, et des arbres à abattre.
+## Le monde : une île, un soleil, un ciel. La carte elle-même est dans monde/carte/.
 
-const COULEUR_BRUME := Color(0.60, 0.69, 0.78)
-const ARRIVEE := deg_to_rad(170.0)      # vers où on regarde au début
+const COULEUR_BRUME := Color(0.62, 0.72, 0.82)
+const ARRIVEE := deg_to_rad(158.0)      # vers où on regarde au début : le lac et la montagne
 
 
-var sol: MeshInstance3D
+var terrain: Terrain
+var eau: Eau
 var herbe: Herbe
+var vegetation: Vegetation
+var flocons: Flocons
 
 @onready var personnage: Personnage = $Personnage
 
@@ -14,17 +17,24 @@ var herbe: Herbe
 func _ready() -> void:
 	fait_le_soleil()
 	fait_le_ciel()
-	fait_le_sol()
+	Carte.charge()
 
+	terrain = Terrain.new()
+	terrain.name = "Terrain"
+	add_child(terrain)
+	eau = Eau.new()
+	eau.name = "Eau"
+	add_child(eau)
 	herbe = Herbe.new()
 	herbe.name = "Herbe"
 	add_child(herbe)
-
-	# Le terrain est tourné pour arriver avec le soleil dans le dos.
-	var terrain := EssaiArbres.new()
-	terrain.name = "Terrain"
-	terrain.rotation.y = ARRIVEE
-	add_child(terrain)
+	vegetation = Vegetation.new()
+	vegetation.name = "Vegetation"
+	add_child(vegetation)
+	flocons = Flocons.new()
+	flocons.name = "Flocons"
+	add_child(flocons)
+	personnage.global_position = Carte.arrivee + Vector3.UP * 0.1
 
 	# La caméra est à sa place dès la toute première image.
 	var vue: Vue = personnage.get_node("Vue")
@@ -50,14 +60,15 @@ func _ready() -> void:
 	add_child(Pause.new())
 
 
-func _process(_delta: float) -> void:
-	# Le sol suit le joueur : on peut marcher aussi loin qu'on veut.
-	var p := personnage.global_position
-	sol.global_position = Vector3(snappedf(p.x, 50.0), 0, snappedf(p.z, 50.0))
-
+func _process(delta: float) -> void:
+	# Tout suit le joueur : le sol, la mer, l'herbe et les arbres proches.
 	var yeux := personnage.get_viewport().get_camera_3d().global_position
 	RenderingServer.global_shader_parameter_set("oeil", yeux)
+	terrain.suis(yeux)
+	eau.suis(yeux)
 	herbe.suis(yeux)
+	vegetation.suis(yeux)
+	flocons.suis(yeux, delta)
 
 
 func fait_le_soleil() -> void:
@@ -147,41 +158,16 @@ func fait_le_ciel() -> void:
 	reglages.glow_bloom = 0.04
 	reglages.glow_hdr_threshold = 1.1
 
+	# L'air bleuit ce qui est loin : la montagne et l'horizon semblent vraiment lointains.
 	reglages.fog_enabled = true
-	reglages.fog_mode = Environment.FOG_MODE_DEPTH
+	reglages.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	reglages.fog_light_color = COULEUR_BRUME
 	reglages.fog_light_energy = 0.9
-	reglages.fog_depth_begin = 12.0
-	reglages.fog_depth_end = 480.0
-	reglages.fog_depth_curve = 1.0
+	reglages.fog_density = 0.00034
+	reglages.fog_aerial_perspective = 0.25
 	reglages.fog_sky_affect = 0.0
 
 	var environnement := WorldEnvironment.new()
 	environnement.name = "Ciel"
 	environnement.environment = reglages
 	add_child(environnement)
-
-
-func fait_le_sol() -> void:
-	var plan := PlaneMesh.new()
-	plan.size = Vector2(1600, 1600)
-
-	var matiere := ShaderMaterial.new()
-	matiere.shader = preload("res://monde/sol.gdshader")
-	matiere.set_shader_parameter("mousse_couleur", preload("res://monde/mousse_couleur.png"))
-	matiere.set_shader_parameter("mousse_relief", preload("res://monde/mousse_relief.png"))
-	matiere.set_shader_parameter("terre_couleur", preload("res://monde/terre_couleur.png"))
-	matiere.set_shader_parameter("terre_relief", preload("res://monde/terre_relief.png"))
-
-	sol = MeshInstance3D.new()
-	sol.name = "Sol"
-	sol.mesh = plan
-	sol.material_override = matiere
-	add_child(sol)
-
-	var forme := CollisionShape3D.new()
-	forme.shape = WorldBoundaryShape3D.new()
-	var solide := StaticBody3D.new()
-	solide.name = "SolSolide"
-	solide.add_child(forme)
-	add_child(solide)

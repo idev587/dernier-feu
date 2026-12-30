@@ -1,13 +1,14 @@
-"""Prépare une nouvelle version : jeu.pck, arbres.pck, rochers.pck et version.json dans /home/claude/sortie.
+"""Prépare une nouvelle version : jeu.pck, les gros .pck et version.json dans /home/claude/sortie.
    python3 publie.py "Ce qu'il y a de nouveau"             prépare
    python3 publie.py "Ce qu'il y a de nouveau" --envoie    prépare et met en ligne (branche « jeu »)
    Le numéro de version vient de jeu/project.godot.
 
-   jeu.pck est petit et change à chaque version. Les gros fichiers (arbres, rochers) ne sont refaits que si
+   jeu.pck est petit et change à chaque version. Les gros fichiers (arbres, rochers, nature, carte) ne sont refaits que si
    leur contenu a changé : Ilyass ne les retélécharge pas pour rien."""
 import glob, hashlib, json, os, re, subprocess, sys
 S, JEU = '/home/claude/sortie/', '/home/claude/jeu/'
-GROS = {'arbres.pck': 'Arbres', 'rochers.pck': 'Rochers'}
+GROS = {'arbres.pck': 'Arbres', 'rochers.pck': 'Rochers', 'nature.pck': 'Nature', 'carte.pck': 'Carte'}
+DOSSIERS = {'arbres.pck': 'decor/arbres', 'rochers.pck': 'decor/rochers', 'nature.pck': 'decor/nature', 'carte.pck': 'carte'}
 LIMITE = 100 * 2 ** 20                       # GitHub refuse les fichiers plus gros
 envoie = '--envoie' in sys.argv
 nouveautes = next((a for a in sys.argv[1:] if a != '--envoie'), '')
@@ -33,7 +34,7 @@ def sha(chemin):
 def contenu(nom):
     """Empreinte de ce qui entre dans un gros fichier."""
     h = hashlib.sha256()
-    for f in sorted(glob.glob(JEU + 'decor/' + nom.split('.')[0] + '/*')):
+    for f in sorted(glob.glob(JEU + DOSSIERS[nom] + '/*')):
         if not f.endswith('.uid'): h.update(os.path.basename(f).encode()); h.update(sha(f).encode())
     return h.hexdigest()
 

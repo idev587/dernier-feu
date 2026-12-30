@@ -1,4 +1,5 @@
 shader_type particles;
+#include "res://monde/carte/carte.gdshaderinc"
 // Éclats de bois, feuilles et poussière. Chaque grain part, freine, tourne, et se pose sur le sol.
 
 uniform vec3 boite = vec3(0.05);        // demi-taille de la zone de départ
@@ -56,9 +57,10 @@ void process() {
 		VELOCITY.z += cos(CUSTOM.y * 2.6 + p * 1.7) * flotte * DELTA;
 	}
 
-	bool pose = !nuage && TRANSFORM[3].y <= epaisseur + 0.002 && VELOCITY.y < 0.0;
+	float sol = nuage ? 0.0 : hauteur(TRANSFORM[3].xz) + epaisseur;
+	bool pose = !nuage && TRANSFORM[3].y <= sol + 0.002 && VELOCITY.y < 0.0;
 	if (pose) {
-		TRANSFORM[3].y = epaisseur;
+		TRANSFORM[3].y = sol;
 		VELOCITY.y = VELOCITY.y < -0.8 ? -VELOCITY.y * rebond : 0.0;
 		VELOCITY.xz *= 0.55;
 	}

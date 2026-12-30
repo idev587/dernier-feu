@@ -39,6 +39,7 @@ var depart: Transform3D
 var axe: Vector3
 var hauteur: float                      # hauteur de la cassure sur le tronc
 var longueur := 6.0
+var taille := 1.0                       # l'arbre peut être un peu plus grand ou plus petit que son modèle
 var espece := "chene"
 
 var _pousse := Vector3.ZERO
@@ -58,10 +59,12 @@ func commence(arbre: Arbre, h: float, direction: Vector3) -> void:
 	vers = direction
 	espece = arbre.espece()
 	_souche = arbre
-	depart = arbre.global_transform
+	taille = arbre.global_basis.get_scale().x
+	depart = arbre.global_transform.orthonormalized()
 	axe = Vector3.UP.cross(vers).normalized()
 
 	# Tant qu'il est accroché, on le déplace nous-mêmes.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = true
 	collision_layer = 0
@@ -83,8 +86,8 @@ func commence(arbre: Arbre, h: float, direction: Vector3) -> void:
 
 	var c := arbre.centre(h)
 	var bord := arbre.rayon_vers(h, angle_local(arbre, vers))
-	charniere = arbre.to_global(Vector3(c.x, h, c.z)) + vers * bord * 0.7
-	Sons.joue(self, "craque", charniere, -10.0, randf_range(0.92, 1.05), 30.0)
+	charniere = arbre.to_global(Vector3(c.x, h, c.z)) + vers * bord * 0.7 * taille
+	Sons.joue(self, "craque", charniere, -13.0, randf_range(0.92, 1.05), 30.0)
 
 
 func angle_local(arbre: Arbre, direction: Vector3) -> float:
@@ -111,13 +114,14 @@ func coupe_en_deux(arbre: Arbre) -> void:
 	for n in arbre.get_children():
 		if n is MeshInstance3D and n != souche and n.name != "BoutCasse":
 			n.reparent(self)
+			n.visibility_range_end = 0.0 if n.name == "Bois1" else n.visibility_range_end
 			if n.name.begins_with("Bois"):
 				n.set_instance_shader_parameter("coupe", Vector4(hauteur, 1.0, dents, 0))
 			if n.name == "Feuilles0":
 				var b: AABB = n.mesh.get_aabb()
-				_houppier = b.get_center()
-				_rayon_houppier = minf(b.size.x, b.size.z) * 0.5
-				longueur = b.end.y
+				_houppier = b.get_center() * taille
+				_rayon_houppier = minf(b.size.x, b.size.z) * 0.5 * taille
+				longueur = b.end.y * taille
 	pose_le_bout(self, get_node("Bois0"), bout, arbre, 1.0, dents)
 
 
@@ -132,6 +136,7 @@ func pose_le_bout(parent: Node3D, modele: MeshInstance3D, forme: ArrayMesh, arbr
 	n.name = "BoutCasse"
 	n.mesh = forme
 	n.extra_cull_margin = 0.5
+	n.scale = Vector3.ONE * (taille if parent == self else 1.0)
 	parent.add_child(n)
 	recopie(modele, n, arbre)
 	n.set_instance_shader_parameter("coupe", Vector4(hauteur, sens, dents, 0))
@@ -185,12 +190,13 @@ func donne_une_forme(arbre: Arbre) -> void:
 	var haut := arbre.centre(hauteur)
 	arbre.add_child(capsule(Vector3(pied.x, -0.2, pied.z), Vector3(haut.x, hauteur - haut.w, haut.z), haut.w))
 
+	# Le modèle est à l'échelle de l'arbre, mais un corps qui bouge doit rester à l'échelle 1 : on multiplie ses mesures.
 	var points: Array = arbre.get_meta("axe")
-	var bas := Vector3(haut.x, hauteur + haut.w, haut.z)
+	var bas := Vector3(haut.x, hauteur + haut.w, haut.z) * taille
 	for p in points:
 		if p[1] > hauteur + 0.5:
-			var suivant := Vector3(p[0], p[1], p[2])
-			add_child(capsule(bas, suivant, p[3] * 0.95))
+			var suivant := Vector3(p[0], p[1], p[2]) * taille
+			add_child(capsule(bas, suivant, p[3] * 0.95 * taille))
 			bas = suivant
 	_sommet = Vector4(points[-1][0], points[-1][1], points[-1][2], points[-1][3])
 	var fleche := capsule(bas, _houppier + Vector3.UP * _rayon_houppier * 0.6, 0.09)
@@ -198,12 +204,12 @@ func donne_une_forme(arbre: Arbre) -> void:
 	_branches.append(fleche)
 
 	# Les branches s'écrasent : les boules sont bien plus petites que le feuillage.
-	var coeur := Vector3(lerpf(haut.x, _houppier.x, 0.5), _houppier.y, lerpf(haut.z, _houppier.z, 0.5))
+	var coeur := Vector3(lerpf(haut.x * taille, _houppier.x, 0.5), _houppier.y, lerpf(haut.z * taille, _houppier.z, 0.5))
 	boule(coeur - Vector3.UP * _rayon_houppier * 0.25, _rayon_houppier * GROS)
 	boule(coeur + Vector3.UP * _rayon_houppier * 0.45, _rayon_houppier * GROS * 0.85)
 
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(haut.x, hauteur, haut.z).lerp(coeur, 0.40)
+	center_of_mass = (Vector3(haut.x, hauteur, haut.z) * taille).lerp(coeur, 0.40)
 	var l2 := longueur * longueur
 	inertia = Vector3(mass * l2 / 11.0, mass * 0.9, mass * l2 / 11.0)
 
@@ -241,7 +247,7 @@ func _physics_process(delta: float) -> void:
 			if temps >= DUREE_CRAQUE:
 				vitesse = 0.13
 				passe_a(Etape.BASCULE)
-				Sons.joue(self, "chute", charniere + Vector3.UP * 3.0, -12.0, randf_range(0.92, 1.05), 26.0)
+				Sons.joue(self, "chute", charniere + Vector3.UP * 3.0, -13.0, randf_range(0.92, 1.05), 26.0)
 				Effets.feuilles_qui_suivent(self, _houppier, _rayon_houppier, espece)
 		Etape.BASCULE:
 			vitesse += FORCE * sin(angle) * delta
@@ -315,6 +321,7 @@ func degage_le_tronc() -> void:
 	bout.name = "BoutCasseHaut"
 	bout.mesh = disque(_souche, _sommet.y)
 	bout.extra_cull_margin = 0.5
+	bout.scale = Vector3.ONE * taille
 	add_child(bout)
 	bout.set_instance_shader_parameter("coupe", Vector4(_sommet.y, -1.0, 0.16, 0))
 	bout.set_instance_shader_parameter("agite", 0.0)
@@ -324,9 +331,9 @@ func degage_le_tronc() -> void:
 	_branches[0].queue_free()                       # la flèche au-dessus du tronc
 
 	var pied := _souche.centre(hauteur)
-	var long := _sommet.y - hauteur
+	var long := (_sommet.y - hauteur) * taille
 	mass = 120.0
-	center_of_mass = Vector3((pied.x + _sommet.x) / 2.0, hauteur + long / 2.0, (pied.z + _sommet.z) / 2.0)
+	center_of_mass = Vector3((pied.x + _sommet.x) / 2.0, (hauteur + _sommet.y) / 2.0, (pied.z + _sommet.z) / 2.0) * taille
 	var tour := mass * (long * long / 12.0 + pied.w * pied.w / 4.0)
 	inertia = Vector3(tour, mass * pied.w * pied.w * 0.6, tour)
 	collision_layer = 0
@@ -422,12 +429,17 @@ func libere() -> void:
 	_avant = linear_velocity
 
 
+## La hauteur du terrain (0 dans les essais sur sol plat).
+static func sol_a(p: Vector3) -> float:
+	return 0.0 if Carte.hauteurs.is_empty() else Carte.hauteur(p.x, p.z)
+
+
 func touche_le_sol() -> void:
 	_touche = true
 	var ici := to_global(_houppier)
-	ici.y = 0.0
-	var pied := to_global(Vector3(center_of_mass.x, hauteur, center_of_mass.z))
-	Sons.joue(self, "impact", ici, -8.0, randf_range(0.93, 1.05), 45.0)
+	ici.y = sol_a(ici)
+	var pied := to_global(Vector3(center_of_mass.x, hauteur * taille, center_of_mass.z))
+	Sons.joue(self, "impact", ici, -10.0, randf_range(0.93, 1.05), 45.0)
 	Effets.poussiere_de_chute(get_parent(), pied, ici, _rayon_houppier)
 	Effets.feuilles(get_parent(), to_global(_houppier), Vector3(_rayon_houppier, _rayon_houppier * 0.5, _rayon_houppier) * 0.8, espece, 130, 2.6)
 	_elan += global_basis.inverse() * Vector3.DOWN * 9.0

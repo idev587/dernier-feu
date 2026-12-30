@@ -2,6 +2,14 @@ class_name Effets
 ## Tout ce qui vole quand on frappe ou qu'un arbre tombe : éclats de bois, feuilles, poussière, planches.
 
 const FEUILLES := ["chene", "erable", "bouleau", "saule", "cerisier", "pommier", "vieux", "dore"]   # ordre de l'image feuilles.png
+# Les espèces des biomes reprennent une de ces images : laquelle, sa teinte, sa largeur en mètres.
+const AUTRES_FEUILLES := {
+	"hetre": [2, Color(1.0, 1.0, 1.0), 0.085],
+	"jacaranda": [4, Color(0.62, 0.52, 1.0), 0.050],
+	"acacia": [3, Color(1.0, 0.95, 0.80), 0.060],
+	"palmier": [3, Color(0.90, 1.0, 0.70), 0.260],
+	"aride": [5, Color(1.0, 0.62, 0.42), 0.055],
+}
 
 static var _matieres := {}
 
@@ -79,9 +87,11 @@ static func une_feuille(espece: String) -> Mesh:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://monde/effets/feuille.gdshader")
 		m.set_shader_parameter("images", preload("res://monde/effets/feuilles.png"))
-		m.set_shader_parameter("espece", FEUILLES.find(espece))
+		var autre: Array = AUTRES_FEUILLES.get(espece, [])
+		m.set_shader_parameter("espece", FEUILLES.find(espece) if autre.is_empty() else autre[0])
+		m.set_shader_parameter("teinte", Color.WHITE if autre.is_empty() else autre[1])
 		var q := PlaneMesh.new()
-		q.size = Vector2.ONE * (0.045 if espece == "cerisier" else 0.105)
+		q.size = Vector2.ONE * (autre[2] if not autre.is_empty() else 0.045 if espece == "cerisier" else 0.105)
 		q.subdivide_width = 2
 		q.material = m
 		_matieres[cle] = q
@@ -92,11 +102,11 @@ static func une_feuille(espece: String) -> Mesh:
 ## Un long nuage au ras du sol, là où le tronc s'écrase.
 static func poussiere_de_chute(parent: Node, pied: Vector3, tete: Vector3, rayon: float) -> void:
 	var milieu := (pied + tete) / 2.0
-	milieu.y = 0.15
+	milieu.y = Chute.sol_a(milieu) + 0.15
 	var long := Vector2(tete.x - pied.x, tete.z - pied.z).length() / 2.0
 	var g := nuage(parent, milieu, 26, 2.8, Vector2(0.6, 1.3), 1.7, Vector3(0.3, 0.08, long), Vector3.UP, Vector2(0.4, 1.5), Color(0.62, 0.56, 0.42, 0.30))
-	g.look_at_from_position(milieu, Vector3(tete.x, milieu.y, tete.z), Vector3.UP)
-	nuage(parent, Vector3(tete.x, 0.25, tete.z), 20, 3.2, Vector2(0.8, 1.6), 1.8, Vector3(rayon, 0.1, rayon) * 0.6, Vector3.UP, Vector2(0.5, 2.0), Color(0.62, 0.58, 0.44, 0.26))
+	g.look_at_from_position(milieu, Vector3(tete.x, Chute.sol_a(tete) + 0.15, tete.z), Vector3.UP)
+	nuage(parent, Vector3(tete.x, Chute.sol_a(tete) + 0.25, tete.z), 20, 3.2, Vector2(0.8, 1.6), 1.8, Vector3(rayon, 0.1, rayon) * 0.6, Vector3.UP, Vector2(0.5, 2.0), Color(0.62, 0.58, 0.44, 0.26))
 
 
 static func nuage(parent: Node, place: Vector3, combien: int, duree: float, taille: Vector2, grossit: float, boite: Vector3, vers: Vector3, vitesse: Vector2, couleur: Color) -> GPUParticles3D:

@@ -2,7 +2,7 @@
 
 global uniform vec3 oeil;
 
-instance uniform vec3 pousse = vec3(0.0);     // un coup ou une chute fait plier l'arbre (repère de l'arbre, en mètres au sommet)
+instance uniform vec3 pousse : instance_index(0) = vec3(0.0);     // un coup ou une chute fait plier l'arbre (repère de l'arbre, en mètres au sommet)
 
 const vec2 SENS_DU_VENT = vec2(0.86, 0.51);
 

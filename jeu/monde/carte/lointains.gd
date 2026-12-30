@@ -1,0 +1,103 @@
+class_name Lointains
+extends Node3D
+## Les arbres vus de loin : un carré par arbre, avec sa photo prise sous le bon angle (outils/lointains.gd les photographie).
+
+const ESPECES := ["chene", "erable", "bouleau", "saule", "cerisier", "pommier", "vieux", "dore",
+	"hetre", "jacaranda", "acacia", "palmier_1", "palmier_2", "aride", "cactus", "buisson", "hibiscus"]
+const PETITS := ["buisson", "hibiscus"]
+const PARCELLE := 128.0
+
+var _vegetation: Vegetation
+
+
+func _init(v: Vegetation = null) -> void:
+	_vegetation = v
+
+
+func _ready() -> void:
+	name = "Lointains"
+	var formats: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://monde/carte/formats.json"))
+	var liste: Array[Vector4] = []
+	for e: String in ESPECES:
+		liste.append(Vector4(formats[e][0], formats[e][1], formats[e][2], formats[e][3]))
+
+	var grands := matiere(liste, Vector2(46, 54), Vector2(100000, 100001))
+	var petits := matiere(liste, Vector2(48, 58), Vector2(330, 420))
+
+	var arbres := {}                        # parcelle → liste de [espèce, transformation, plant]
+	for p in _vegetation.plants:
+		range_dans(arbres, p.espece, p.place, p.angle, p.taille, p)
+	ajoute(arbres, "cactus")
+	pose(arbres, grands, 0.0)
+
+	var buissons := {}
+	for e: String in PETITS:
+		ajoute(buissons, e)
+	pose(buissons, petits, 420.0 + PARCELLE)
+
+
+func matiere(formats: Array[Vector4], debut: Vector2, fin: Vector2) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://monde/carte/lointain.gdshader")
+	m.set_shader_parameter("photos", load("res://decor/nature/loin_couleur.webp"))
+	m.set_shader_parameter("pentes", load("res://decor/nature/loin_pentes.webp"))
+	m.set_shader_parameter("formats", formats)
+	m.set_shader_parameter("debut", debut)
+	m.set_shader_parameter("fin", fin)
+	m.set_shader_parameter("soleil", Nuages.vers_le_soleil())
+	return m
+
+
+func ajoute(parcelles: Dictionary, espece: String) -> void:
+	var o := Carte.objets(espece)
+	for i in range(0, o.size(), 5):
+		range_dans(parcelles, espece, Vector3(o[i], o[i + 1], o[i + 2]), deg_to_rad(o[i + 3]), o[i + 4], null)
+
+
+func range_dans(parcelles: Dictionary, espece: String, place: Vector3, angle: float, taille: float, plant: Vegetation.Plant) -> void:
+	var c := Vector2i(floori(place.x / PARCELLE), floori(place.z / PARCELLE))
+	if not parcelles.has(c):
+		parcelles[c] = []
+	parcelles[c].append([ESPECES.find(espece), Transform3D(Basis(Vector3.UP, angle).scaled(Vector3.ONE * taille), place), plant])
+
+
+func pose(parcelles: Dictionary, m: ShaderMaterial, portee: float) -> void:
+	var carre := QuadMesh.new()
+	carre.size = Vector2(2, 2)
+	for c: Vector2i in parcelles:
+		var l: Array = parcelles[c]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = carre
+		mm.instance_count = l.size()
+		var boite := AABB(l[0][1].origin, Vector3.ZERO)
+		for i in l.size():
+			var t: Transform3D = l[i][1]
+			mm.set_instance_transform(i, t)
+			mm.set_instance_custom_data(i, Color(l[i][0], 1.0, fposmod(t.origin.x * 0.137 + t.origin.z * 0.291, 1.0), 0.0))
+			boite = boite.expand(t.origin)
+			var plant: Vegetation.Plant = l[i][2]
+			if plant:
+				plant.photo = mm
+				plant.numero = i
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = m
+		n.custom_aabb = AABB(boite.position - Vector3(8, 2, 8), boite.size + Vector3(16, 16, 16))
+		n.visibility_range_end = portee
+		add_child(n)
+
+
+# ---------------------------------------------------------------- partagé avec l'outil qui prend les photos
+## La direction d'où la photo (i, j) a été prise. Les 64 angles couvrent tout ce qui est au-dessus de l'horizon.
+static func direction(i: int, j: int, cote: int) -> Vector3:
+	var e := Vector2(i, j) / (cote - 1.0) * 2.0 - Vector2.ONE
+	var p := Vector2(e.x + e.y, e.x - e.y) * 0.5
+	return Vector3(p.x, 1.0 - absf(p.x) - absf(p.y), p.y).normalized()
+
+
+## La droite et le haut de la photo, pour cette direction.
+static func repere(d: Vector3) -> Basis:
+	var x := (Vector3(0, 0, -1) if d.y > 0.999 else Vector3.UP).cross(d).normalized()
+	return Basis(x, d.cross(x), d)

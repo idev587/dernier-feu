@@ -1,0 +1,161 @@
+shader_type spatial;
+render_mode cull_disabled, depth_draw_always, specular_schlick_ggx, ambient_light_disabled;
+#include "res://monde/ciel/air.gdshaderinc"
+#include "res://monde/carte/carte.gdshaderinc"
+// L'eau : la mer, le lac et la rivière. On voit le fond quand elle est peu profonde, elle reflète les arbres et le ciel,
+// et une fine écume borde les rives. Pour la rivière, UV suit le courant et COLOR.r dit si elle dévale.
+
+global uniform vec3 oeil;
+global uniform vec4 nuages_heures;
+global uniform vec4 nuages_parts;
+
+uniform int genre = 0;                      // 0 : mer, 1 : lac, 2 : rivière
+uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D fond : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D vagues : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ecume : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D carte_0 : filter_linear, repeat_disable;
+uniform sampler2D carte_1 : filter_linear, repeat_disable;
+uniform sampler2D carte_2 : filter_linear, repeat_disable;
+uniform vec3 soleil = vec3(0.0, 1.0, 0.0);
+
+varying vec3 monde;
+varying vec3 vue;
+varying vec2 aval;                          // sens du courant
+
+float houle(vec2 p, float t) {
+	return sin(dot(p, vec2(0.21, 0.13)) + t * 0.9) * 0.10 + sin(dot(p, vec2(-0.11, 0.34)) + t * 1.25) * 0.06 + sin(dot(p, vec2(0.47, -0.38)) + t * 1.7) * 0.030;
+}
+
+void vertex() {
+	monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (genre == 0) {
+		float profond = smoothstep(0.3, 5.0, -hauteur(monde.xz)) * (1.0 - smoothstep(60.0, 220.0, distance(monde.xz, oeil.xz)));
+		monde.y += houle(monde.xz, TIME) * mix(0.35, 1.0, profond);
+		// de petites vagues montent et redescendent sur la plage
+		monde.y += sin(TIME * 0.75 + monde.x * 0.035 + monde.z * 0.028) * 0.055;
+	}
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(monde, 1.0)).xyz;
+	vue = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	aval = NORMAL.xz;                         // la rivière y range le sens du courant
+	NORMAL = vec3(0.0, 1.0, 0.0);
+}
+
+// Le ciel tel qu'on le voit dans cette direction : l'air et les vrais nuages.
+vec3 ciel(vec3 d) {
+	d = normalize(vec3(d.x, max(d.y, 0.012), d.z));
+	vec3 c = air(d, soleil);
+	vec4 n = vec4(0.0);
+	vec3 q = d * jusqu_a(2.3, d.y);
+	if (nuages_parts.x > 0.0) n += textureLod(carte_0, vers_carte(normalize(vec3(q.x - VENT.x * (nuages_heures.w - nuages_heures.x), q.y, q.z - VENT.y * (nuages_heures.w - nuages_heures.x)))), 0.0) * nuages_parts.x;
+	if (nuages_parts.y > 0.0) n += textureLod(carte_1, vers_carte(normalize(vec3(q.x - VENT.x * (nuages_heures.w - nuages_heures.y), q.y, q.z - VENT.y * (nuages_heures.w - nuages_heures.y)))), 0.0) * nuages_parts.y;
+	if (nuages_parts.z > 0.0) n += textureLod(carte_2, vers_carte(normalize(vec3(q.x - VENT.x * (nuages_heures.w - nuages_heures.z), q.y, q.z - VENT.y * (nuages_heures.w - nuages_heures.z)))), 0.0) * nuages_parts.z;
+	return c * n.a + n.rgb;
+}
+
+float bruit_doux(vec2 p) { return sin(p.x + sin(p.y * 1.7)) * 0.5 + sin(p.y * 1.3 + sin(p.x * 0.9)) * 0.5; }
+
+// L'image de l'écran ne contient pas encore les feuillages (ils sont dessinés plus tard) : là où ils manquent, on met un vert d'arbre.
+vec3 lis_l_ecran(vec2 uv, float flou, vec3 sinon) {
+	vec3 c = textureLod(ecran, uv, flou).rgb;
+	return mix(sinon, c, smoothstep(0.002, 0.03, max(c.r, max(c.g, c.b))));
+}
+
+vec3 relief(vec2 p, float e) { return (texture(vagues, p).xyz * 2.0 - 1.0) * vec3(e, e, 1.0); }
+
+float recul(sampler2D f, vec2 uv, mat4 inverse_projection) {
+	float z = textureLod(f, uv, 0.0).r;
+	vec4 v = inverse_projection * vec4(uv * 2.0 - 1.0, z, 1.0);
+	return v.z / v.w;
+}
+
+void fragment() {
+	float loin = -VERTEX.z;
+	vec2 p = monde.xz;
+	vec3 n;
+	float brassee = 0.0;
+	if (genre == 2) {
+		// le courant : deux lectures décalées dans le temps qui se relaient, l'eau semble couler sans fin
+		float v = mix(0.55, 1.9, COLOR.r);
+		float t1 = fract(TIME * 0.35);
+		float t2 = fract(TIME * 0.35 + 0.5);
+		float k = abs(t1 * 2.0 - 1.0);
+		vec2 u = vec2(UV.x, UV.y);
+		vec3 a = relief(u * vec2(0.42, 0.26) - vec2(0.0, t1 * v * 0.75), 0.5) + relief(u * vec2(1.05, 0.72) - vec2(0.0, t1 * v * 2.0) + 0.3, 0.35);
+		vec3 b = relief(u * vec2(0.42, 0.26) - vec2(0.0, t2 * v * 0.75) + 0.47, 0.5) + relief(u * vec2(1.05, 0.72) - vec2(0.0, t2 * v * 2.0) + 0.81, 0.35);
+		n = mix(a, b, k) * vec3(mix(0.7, 1.7, COLOR.r), mix(0.7, 1.7, COLOR.r), 1.0);
+		n = vec3(aval.y * n.x + aval.x * n.y, -aval.x * n.x + aval.y * n.y, n.z);      // du sens du courant au monde
+		brassee = COLOR.r * mix(texture(ecume, u * vec2(0.30, 0.20) - vec2(0.0, t1 * v * 0.55)).r, texture(ecume, u * vec2(0.30, 0.20) - vec2(0.0, t2 * v * 0.55) + 0.37).r, k);
+	} else {
+		float grand = genre == 0 ? 1.0 : 0.42;
+		n = relief(p / 23.0 + TIME * vec2(0.012, 0.008), 0.32 * grand) + relief(p / 9.0 - TIME * vec2(0.014, -0.019), 0.30 * grand) + relief(p / 3.1 + TIME * vec2(0.036, 0.024), 0.24 * grand) + relief(p.yx / 1.3 - TIME * vec2(0.05, 0.07), 0.12);
+	}
+	float calme = mix(1.0, 0.30, smoothstep(30.0, 500.0, loin));
+	vec3 N = normalize(vec3(n.x * calme, n.z, n.y * calme));
+
+	// ce qu'il y a sous l'eau
+	vec3 V = normalize(vue);
+	float zf = recul(fond, SCREEN_UV, INV_PROJECTION_MATRIX);
+	float epais = max(VERTEX.z - zf, 0.0) / max(-V.z, 0.05);
+	vec2 tord = (VIEW_MATRIX * vec4(N.x, 0.0, N.z, 0.0)).xy * 0.055 * clamp(epais * 0.8, 0.0, 1.0) / (1.0 + loin * 0.05);
+	vec2 uv = SCREEN_UV + tord;
+	float z2 = recul(fond, uv, INV_PROJECTION_MATRIX);
+	if (z2 > VERTEX.z) { uv = SCREEN_UV; z2 = zf; }                 // ce point est devant l'eau : on ne le tord pas
+	epais = max(VERTEX.z - z2, 0.0) / max(-V.z, 0.05);
+	vec3 boit = genre == 0 ? vec3(0.34, 0.075, 0.055) : vec3(0.42, 0.135, 0.150);
+	vec3 teinte = genre == 0 ? vec3(0.010, 0.120, 0.165) : vec3(0.014, 0.085, 0.080);
+	vec3 sous = lis_l_ecran(uv, clamp(epais * 0.22, 0.0, 2.5), teinte);
+	vec3 passe = exp(-epais * boit * 1.55);
+	vec3 dedans = sous * passe + teinte * (1.0 - passe) * 1.15;
+
+	// ce qu'elle reflète : d'abord ce qui est à l'écran (rives, arbres, montagne), sinon le ciel
+	vec3 Vm = normalize(monde - oeil);
+	vec3 Nr = normalize(vec3(N.x * 0.55, 1.0, N.z * 0.55));
+	vec3 R = reflect(Vm, Nr);
+	R.y = abs(R.y);
+	vec3 reflet = ciel(R);
+	vec3 rv = (VIEW_MATRIX * vec4(R, 0.0)).xyz;
+	vec3 q = vue;
+	float pas = 0.25 + loin * 0.035;
+	for (int i = 0; i < 26; i++) {
+		q += rv * pas;
+		pas *= 1.17;
+		vec4 e = PROJECTION_MATRIX * vec4(q, 1.0);
+		vec2 s = e.xy / e.w * 0.5 + 0.5;
+		if (e.w <= 0.0 || s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) break;
+		float zs = recul(fond, s, INV_PROJECTION_MATRIX);
+		if (zs > q.z && zs < -0.5) {
+			if (zs - q.z < pas * 2.2 + 1.5) {
+				vec2 m = smoothstep(vec2(0.0), vec2(0.10), s) * (1.0 - smoothstep(vec2(0.90), vec2(1.0), s));
+				reflet = mix(reflet, lis_l_ecran(s, 1.0, vec3(0.115, 0.170, 0.050)), m.x * m.y);
+			}
+			break;
+		}
+	}
+	float face = max(dot(-Vm, Nr), 0.0);
+	float fresnel = 0.02 + 0.98 * pow(1.0 - face, 5.0);
+	fresnel = min(fresnel, 0.82);
+
+	// l'écume : une dentelle le long des rives, et dans les endroits où ça dévale
+	float creux = max(monde.y - (genre == 0 ? hauteur(p) : monde.y - epais * abs(Vm.y)), 0.0);
+	float dentelle = texture(ecume, p / 3.6 + TIME * vec2(0.010, 0.006)).r * 0.6 + texture(ecume, p / 1.7 - TIME * vec2(0.012, 0.009)).r * 0.5;
+	float bord = 1.0 - smoothstep(0.0, genre == 0 ? 0.42 : 0.10, creux);
+	float vague = genre == 0 ? 0.5 + 0.5 * sin(creux * 5.5 - TIME * 1.1 + bruit_doux(p * 0.08) * 6.0) : 0.0;
+	float blanc = genre == 0 ? bord * smoothstep(0.30, 0.75, dentelle + bord * 0.45) * 0.85 + (1.0 - smoothstep(0.3, 1.5, creux)) * smoothstep(0.80, 1.0, vague) * smoothstep(0.35, 0.8, dentelle) * 0.55 : bord * dentelle * 0.35;
+	blanc = clamp(blanc + smoothstep(0.12, 0.55, brassee) * 0.75, 0.0, 1.0) * (1.0 - smoothstep(120.0, 400.0, loin));
+
+	float ombre = mix(0.45, 1.0, texture(carte_lumiere, sur_la_carte(p)).r);
+	EMISSION = mix(mix(dedans, reflet, fresnel), vec3(0.80, 0.85, 0.88) * ombre, blanc);
+	// tout au bord, l'eau devient transparente : pas de ligne dure sur le sable
+	EMISSION = mix(lis_l_ecran(SCREEN_UV, 0.0, teinte), EMISSION, smoothstep(0.0, 0.10, epais));
+	ALBEDO = vec3(0.0);
+	METALLIC = 0.0;
+	ROUGHNESS = mix(0.17, 0.28, smoothstep(20.0, 400.0, loin));      // plus lisse, un seul reflet du soleil peut devenir infini (point noir)
+	SPECULAR = 0.5 * (1.0 - blanc) * ombre;
+	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
+	if (oeil.y < monde.y - 0.02) {
+		// vue d'en dessous
+		EMISSION = sous * 0.75 + teinte * 0.4;
+		SPECULAR = 0.0;
+	}
+}

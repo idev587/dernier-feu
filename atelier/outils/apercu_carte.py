@@ -1,0 +1,72 @@
+"""Images de la carte pour vérifier le relief : vue du ciel et vues d'avion.  python3 apercu_carte.py [sortie]"""
+import sys, json
+import numpy as np, cv2
+from numba import njit, prange
+from scipy.ndimage import gaussian_filter
+from carte import N, E as AGRANDI, X, Z, BROUILLON, SOLEIL, doux, mele, pentes, somme
+C = lambda *v: np.array(v, np.float32) / 255
+
+
+def couleurs(D):
+    H = D['H']; p, _, _ = pentes(H, 1); B = {k[2:]: D[k] for k in D.files if k.startswith('b_')}
+    c = np.ones((N, N, 3), np.float32) * C(104, 138, 58); n = somme(60, 3, 4)[..., None]; c = c * (1 + .12 * n)
+    def met(col, k): nonlocal c; c = c * (1 - k[..., None]) + C(*col) * (1 + .10 * n) * k[..., None]
+    met((60, 98, 42), np.clip(B['foret'], 0, 1)); met((172, 156, 84), np.clip(B['savane'], 0, 1)); met((196, 140, 158), np.clip(B['rose'], 0, 1) * .55); met((178, 122, 48), np.clip(B['automne'], 0, 1) * .8)
+    met((228, 208, 160), (1 - doux(2.2, 3.6, H)) * (H > -3)); met((128, 122, 114), doux(.62, .95, p)); met((128, 122, 114), doux(150, 215, H) * .7); met((236, 242, 250), doux(.34, .62, B['neige'] + somme(38, 201, 4) * .16) * (H > 3) * (1 - doux(.75, 1.05, p)))
+    return c
+
+
+def vue_du_ciel(D, chemin, taille=1400, noms=True):
+    H = D['H']; c = couleurs(D); gz, gx = np.gradient(gaussian_filter(H, .7)); n = np.dstack([-gx, np.ones_like(H), -gz]); n /= np.linalg.norm(n, axis=2, keepdims=True); L = np.clip((n * SOLEIL).sum(2), 0, 1)
+    c = c * (.30 + .95 * L[..., None]); eau = np.clip(D['niveau'] - H, 0, None); mer = np.clip(-H, 0, None) * (H < 0)
+    e = np.maximum(eau * (D['niveau'] > -50), mer)[..., None]; m = np.clip(e / .25, 0, 1); prof = 1 - np.exp(-e / 5.); c = c * (1 - m) + m * ((1 - prof) * (c * .45 + C(70, 170, 170) * .55) + prof * C(22, 84, 122))
+    i = np.uint8(np.clip(c, 0, 1) * 255)[::-1, ::-1]; i = cv2.resize(i, (taille, taille), interpolation=cv2.INTER_AREA); cv2.imwrite(chemin, i[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
+
+
+@njit(parallel=True, fastmath=True, cache=True)
+def _avion(H, E, C, px, py, pz, lacet, tangage, champ, W, Ha):
+    I = np.zeros((Ha, W, 3), np.float32); f = 1 / np.tan(champ / 2); cl, sl = np.cos(lacet), np.sin(lacet); ct, st = np.cos(tangage), np.sin(tangage); n = H.shape[0]
+    for j in prange(Ha):
+        for i in range(W):
+            x = -(i + .5 - W / 2) / (Ha / 2) / f; y = -(j + .5 - Ha / 2) / (Ha / 2) / f; y2 = y * ct + st; z2 = ct - y * st; dx = x * cl + z2 * sl; dz = -x * sl + z2 * cl; l = np.sqrt(dx * dx + y2 * y2 + dz * dz); dx /= l; dy = y2 / l; dz /= l
+            ciel0 = .62 + .30 * min(1, max(0, 1 - dy * 3)); t = 1.; ok = False
+            while t < 3200:
+                a = px + dx * t + N // 2; b = pz + dz * t + N // 2; h = py + dy * t
+                if a < 1 or b < 1 or a > n - 3 or b > n - 3:
+                    if h < 0: ok = True; I[j, i, 0] = .09; I[j, i, 1] = .33; I[j, i, 2] = .48; break
+                    if dy > 0: break
+                    t += 6; continue
+                ia = int(a); ib = int(b); u = a - ia; w = b - ib; g = max(E[ib, ia], (H[ib, ia] * (1 - u) + H[ib, ia + 1] * u) * (1 - w) + (H[ib + 1, ia] * (1 - u) + H[ib + 1, ia + 1] * u) * w)
+                if h < g: ok = True; I[j, i] = C[ib, ia]; break
+                t += max(.25, (h - g) * .35)
+                if h > 300 and dy > 0: break
+            br = 1 - np.exp(-t / 2600.) if ok else 1.
+            if ok:
+                I[j, i, 0] = I[j, i, 0] * (1 - br) + .70 * br; I[j, i, 1] = I[j, i, 1] * (1 - br) + .80 * br; I[j, i, 2] = I[j, i, 2] * (1 - br) + .90 * br
+            else:
+                I[j, i, 0] = ciel0 * .72; I[j, i, 1] = ciel0 * .88; I[j, i, 2] = 1.
+    return I
+
+
+def avion(D, vues, chemin, W=960, Ha=540):
+    H = D['H']; c = couleurs(D); gz, gx = np.gradient(gaussian_filter(H, .5)); n = np.dstack([-gx, np.ones_like(H), -gz]); n /= np.linalg.norm(n, axis=2, keepdims=True); L = np.clip((n * SOLEIL).sum(2), 0, 1); c = c * (.30 + .95 * L[..., None])
+    E = np.where(D['niveau'] > -50, D['niveau'], -100).astype(np.float32); E = np.maximum(E, 0.); pr = np.clip(E - H, 0, None)[..., None]; m = np.clip(pr / .2, 0, 1); c = c * (1 - m) + m * (C(30, 104, 130) * (1 - np.exp(-pr / 3)) + c * .5 * np.exp(-pr / 3))
+    L_ = []
+    for x, y, z, la, ta in vues:
+        sol = max(H[int(z) + N // 2, int(x) + N // 2], 0); L_.append(_avion(H, E, c.astype(np.float32), x, sol + y, z, np.radians(la), np.radians(ta), np.radians(62), W, Ha))
+    k = 2; r = [np.hstack(L_[i:i + k]) for i in range(0, len(L_), k)]; cv2.imwrite(chemin, np.uint8(np.clip(np.vstack(r), 0, 1) * 255)[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 90])
+
+
+if __name__ == '__main__':
+    D = np.load(BROUILLON + 'relief.npz'); s = sys.argv[1] if len(sys.argv) > 1 else '/tmp/carte'
+    vue_du_ciel(D, s + '_ciel.jpg'); avion(D, [(80, 2, -250, 10, 4), (416, 2, -81, -22, 2), (160, 200, -1200, -5, -10), (640, 30, 560, -20, -3), (-900, 60, -760, 50, -4), (690, 4, 700, 200, -8)], s + '_avion.jpg')
+
+
+def avec_noms(entree, sortie):
+    """Ajoute le nom des endroits sur la vue du ciel."""
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.open(entree).convert('RGB'); W = im.width; d = ImageDraw.Draw(im); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', W // 46)
+    for nom, x, z in (('Montagne', 130, 610), ('Neige', -480, 590), ('Collines en fleurs', -590, 150), ('Lac', -214, 34), ('Grande forêt', 620, 130), ('Plaines', 130, -160), ('Bois d\'automne', -560, -450), ('Savane', 560, -450), ('Rivière', 10, -330), ('Départ', -317, -62)):
+        x, z = x * AGRANDI, z * AGRANDI
+        p = ((x + N // 2) / N * W, (N // 2 - z) / N * W); d.text(p, nom, font=f, anchor='mm', fill=(255, 255, 255), stroke_width=W // 380, stroke_fill=(20, 30, 36))
+    im.save(sortie, quality=92)

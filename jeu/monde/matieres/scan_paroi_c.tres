@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://monde/scan.gdshader" id="1_nmk23"]
+[ext_resource type="Texture2D" path="res://decor/falaises/paroi_c_couleur.webp" id="2_6o6r5"]
+[ext_resource type="Texture2D" path="res://decor/falaises/paroi_c_relief.webp" id="3_6mov1"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_nmk23")
+shader_parameter/couleur = ExtResource("2_6o6r5")
+shader_parameter/relief = ExtResource("3_6mov1")
+shader_parameter/teinte = Color(1.05, 1.02, 0.98, 1)
+shader_parameter/mousse = 0.3

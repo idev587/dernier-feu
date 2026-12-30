@@ -1,6 +1,12 @@
 extends Control
-## Premier écran : ouvre les gros fichiers (arbres, rochers), puis lance le monde.
+## Premier écran : ouvre les gros fichiers (arbres, rochers, nature, carte), puis lance le monde.
 ## Les gros fichiers sont à part : une petite mise à jour ne les retélécharge pas.
+
+const IMAGES := ["res://carte/carte.res", "res://carte/biomes.png", "res://carte/teintes.png", "res://carte/lumiere.png",
+	"res://decor/nature/loin_couleur.webp", "res://decor/nature/loin_pentes.webp",
+	"res://sols/sols_couleur.webp", "res://sols/sols_relief.webp"]
+
+static var _images: Array[Resource] = []       # gardées, pour que le monde les retrouve déjà chargées
 
 var barre: ProgressBar
 
@@ -11,15 +17,25 @@ func _ready() -> void:
 	ouvre_les_gros_fichiers()
 	var nuages := Nuages.installe(get_tree())          # le ciel se dessine pendant que les arbres se chargent
 
-	var especes := Decor.fichiers(Decor.ARBRES)        # les rochers attendent en réserve, pour plus tard
-	for e: String in especes:
-		ResourceLoader.load_threaded_request(Decor.chemin(e))
-	for i in especes.size():
-		var c := Decor.chemin(especes[i])
+	# Tout se charge en même temps, en arrière-plan ; la barre avance à chaque fichier prêt.
+	var fichiers := {}
+	for e: String in Decor.fichiers(Decor.ARBRES + Decor.NATURE + Decor.ROCHERS):
+		fichiers[Decor.chemin(e)] = e
+	for c: String in IMAGES:
+		fichiers[c] = ""
+	for c: String in fichiers:
+		ResourceLoader.load_threaded_request(c)
+	var prets := 0
+	for c: String in fichiers:
 		while ResourceLoader.load_threaded_get_status(c) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await get_tree().process_frame
-		Decor.garde(especes[i], ResourceLoader.load_threaded_get(c))
-		barre.value = 100.0 * (i + 1) / especes.size()
+		var r := ResourceLoader.load_threaded_get(c)
+		if fichiers[c] == "":
+			_images.append(r)
+		else:
+			Decor.garde(fichiers[c], r)
+		prets += 1
+		barre.value = 100.0 * prets / fichiers.size()
 
 	while not nuages.fini:
 		await get_tree().process_frame

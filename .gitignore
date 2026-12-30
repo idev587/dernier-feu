@@ -5,4 +5,5 @@ __pycache__/
 atelier/arbres/
 atelier/rochers/
 atelier/pour_le_jeu/
+atelier/carte/
 jeu/sources/

@@ -9,6 +9,16 @@ const ARB := {
 	"cerisier": {"e": "cerisier", "f": "cerisier", "m": .28, "h": .6, "t": Color(1, 1, 1), "t2": Color(1.0, .90, .95), "tr": .55},
 	"pommier": {"e": "pommier", "f": "pommier", "m": .32, "h": .6, "t": Color(1, 1, 1), "t2": Color(1.0, .98, .84)},
 	"vieux": {"e": "chene", "f": "vieux", "m": .66, "h": 3.4, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .82)},
+	"hetre": {"e": "hetre", "f": "hetre", "m": .40, "h": 1.6, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .82)},
+	"jacaranda": {"e": "jacaranda", "f": "jacaranda", "m": .20, "h": .5, "t": Color(1, 1, 1), "t2": Color(.92, .90, 1.0), "tr": .55},
+	"acacia": {"e": "acacia", "f": "acacia", "m": .10, "h": .4, "t": Color(1, 1, 1), "t2": Color(1.0, .95, .74)},
+	"palmier_1": {"e": "palmier", "f": "palme", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80)},
+	"palmier_2": {"e": "palmier", "f": "palme", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .80)},
+	"aride": {"e": "mort", "f": "mort", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1, 1, 1)},
+	"cactus": {"e": "cactus", "f": "mort", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1, 1, 1)},
+	"buisson": {"e": "hetre", "f": "hetre", "m": .0, "h": .1, "t": Color(.86, .92, .86), "t2": Color(1.0, .97, .80)},
+	"hibiscus": {"e": "hetre", "f": "hibiscus", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .97, .86)},
+	"roseaux": {"e": "hetre", "f": "roseau", "m": .0, "h": .1, "t": Color(1, 1, 1), "t2": Color(1.0, .96, .76)},
 	"dore": {"e": "erable", "f": "dore", "m": .34, "h": .9, "t": Color(1, 1, 1), "t2": Color(1.0, .88, .80), "tr": .6},
 }
 const ROC := {

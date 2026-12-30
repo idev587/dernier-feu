@@ -2,6 +2,7 @@ class_name Decor
 ## Donne un arbre ou un rocher prêt à poser. Les modèles sont dans decor/ (fabriqués par outils/assemble.gd).
 
 const ARBRES := ["chene", "erable", "bouleau", "saule", "cerisier", "pommier", "vieux", "dore"]
+const NATURE := ["hetre", "jacaranda", "acacia", "palmier_1", "palmier_2", "aride", "cactus"]
 const ROCHERS := ["moussu", "bloc", "dalles", "dressee", "galets", "fleuri", "arche", "piton"]
 
 # Les bouleaux poussent par trois : trois arbres séparés, qu'on abat un par un.
@@ -24,6 +25,8 @@ static func fichiers(especes: Array) -> Array:
 static func chemin(espece: String) -> String:
 	if espece in ARBRES or espece in TOUFFE_DE_BOULEAUX:
 		return "res://decor/arbres/%s.scn" % espece
+	if espece in NATURE:
+		return "res://decor/nature/%s.scn" % espece
 	return "res://decor/rochers/%s.scn" % espece
 
 
