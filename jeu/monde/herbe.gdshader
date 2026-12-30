@@ -56,6 +56,8 @@ void fragment() {
 	vec3 c = teinte * ombre;
 	NORMAL = normale;
 	ALBEDO = c * mix(0.62, 1.62, COLOR.r) * mix(0.86, 1.14, COLOR.g);
+	// le dos d'une feuille ne doit pas être dans l'ombre de la feuille elle-même : la lumière la traverse
+	LIGHT_VERTEX += (VIEW_MATRIX * vec4(VERS_LE_SOLEIL, 0.0)).xyz * 0.10;
 	BACKLIGHT = c * COLOR.r * 1.10 * contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.30 * COLOR.r;

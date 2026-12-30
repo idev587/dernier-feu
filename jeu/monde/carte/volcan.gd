@@ -77,7 +77,7 @@ func fait_la_lueur() -> void:
 	var l := OmniLight3D.new()
 	l.name = "Lueur"
 	l.light_color = Color(1.0, 0.36, 0.10)
-	l.light_energy = 14.0
+	l.light_energy = 7.0
 	l.omni_range = rayon * 3.4
 	l.omni_attenuation = 0.9
 	l.position = centre + Vector3.UP * 9.0

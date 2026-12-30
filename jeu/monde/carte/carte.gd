@@ -101,6 +101,13 @@ static func sous_bois(x: float, z: float) -> float:
 	return maxf(_biomes[k + 2], _teintes[k]) / 255.0
 
 
+## 0 : dans l'ombre d'une montagne, 1 : au soleil.
+static func soleil(x: float, z: float) -> float:
+	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
+	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
+	return _lumiere[(b * MOITIE + a) * 4] / 255.0
+
+
 ## L'ombre des arbres au-dessus de cet endroit, de 0 à 1.
 static func sous_les_arbres(x: float, z: float) -> float:
 	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)

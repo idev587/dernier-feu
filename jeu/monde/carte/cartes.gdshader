@@ -42,7 +42,9 @@ void fragment() {
 	vert = mix(vert, BLANC_NEIGE, neige_posee(ici.x * 0.75, haut * 0.6 + 0.2, ici.z) * 0.8) * mix(0.56, 1.0, ici.y);
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);      // éclairées comme le sol, des deux côtés
 	ALBEDO = vert * ao;
-	BACKLIGHT = vert * vec3(1.15, 1.10, 0.45) * 0.80 * ao * (0.35 + contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz));
+	// le dos d'une feuille ne doit pas être dans l'ombre de la feuille elle-même : la lumière la traverse
+	LIGHT_VERTEX += (VIEW_MATRIX * vec4(VERS_LE_SOLEIL, 0.0)).xyz * 0.14;
+	BACKLIGHT = vert * vec3(1.15, 1.10, 0.45) * 0.80 * ao * (0.10 + contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz));
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.12;
 	AO = ao;

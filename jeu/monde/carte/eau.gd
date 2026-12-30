@@ -104,6 +104,8 @@ func ruban(points: Array, apres_la_chute: bool, marge: float) -> ArrayMesh:
 		if i > 0:
 			parcouru += Vector3(p[0] - points[i - 1][0], p[2] - points[i - 1][2], p[1] - points[i - 1][1]).length()
 		var demi: float = p[3] / 2.0 + marge
+		if marge < 5.0 and not apres_la_chute:      # au bord de la falaise, l'eau ne déborde pas dans le vide
+			demi = p[3] / 2.0 + lerpf(-0.4, marge, clampf((n - 1 - i) / 12.0, 0.0, 1.0))
 		for k in TRAVERS:
 			var u := lerpf(-demi, demi, float(k) / (TRAVERS - 1))
 			s.set_normal(Vector3(sens.x, 0, sens.y))
@@ -186,7 +188,7 @@ func voile(ici: Vector3, sens: Vector3, chute: float, largeur: float, vitesse: f
 func embruns(place: Vector3, largeur: float) -> GPUParticles3D:
 	var g := GPUParticles3D.new()
 	g.name = "Embruns"
-	g.amount = 70
+	g.amount = 90
 	g.lifetime = 3.4
 	g.preprocess = 3.0
 	g.visibility_aabb = AABB(Vector3(-14, -3, -14), Vector3(28, 18, 28))
@@ -201,12 +203,12 @@ func embruns(place: Vector3, largeur: float) -> GPUParticles3D:
 	p.gravity = Vector3(0.3, -0.25, 0.2)
 	p.damping_min = 0.3
 	p.damping_max = 0.7
-	p.scale_min = 1.6
-	p.scale_max = 4.2
+	p.scale_min = 2.4
+	p.scale_max = 6.5
 	var courbe := Gradient.new()
 	courbe.set_color(0, Color(1, 1, 1, 0))
 	courbe.set_color(1, Color(1, 1, 1, 0))
-	courbe.add_point(0.25, Color(1, 1, 1, 0.20))
+	courbe.add_point(0.25, Color(1, 1, 1, 0.13))
 	var t := GradientTexture1D.new()
 	t.gradient = courbe
 	p.color_ramp = t
@@ -214,13 +216,13 @@ func embruns(place: Vector3, largeur: float) -> GPUParticles3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = preload("res://monde/effets/poussiere.png")
-	m.albedo_color = Color(0.88, 0.93, 0.96)
+	m.albedo_texture = preload("res://monde/effets/fumee.png")
+	m.albedo_color = Color(0.74, 0.80, 0.84)
 	m.vertex_color_use_as_albedo = true
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	m.proximity_fade_enabled = true
-	m.proximity_fade_distance = 0.8
+	m.proximity_fade_distance = 1.6
 	m.render_priority = 5
 	var q := QuadMesh.new()
 	q.material = m

@@ -1,13 +1,22 @@
 shader_type spatial;
 render_mode cull_disabled, blend_mix, depth_draw_never, shadows_disabled, ambient_light_disabled, unshaded;
 #include "res://monde/carte/carte.gdshaderinc"
-// La cascade : de longs filets d'eau blanche qui tombent. UV.x : en travers (0 à 1), UV.y : mètres parcourus depuis le haut.
+// La cascade : des milliers de filets d'eau qui se séparent en tombant, avec des trous entre eux.
+// UV.x : en travers (0 à 1), UV.y : mètres parcourus depuis le haut.
 uniform sampler2D ecume : filter_linear_mipmap, repeat_enable;
 uniform sampler2D vagues : filter_linear_mipmap, repeat_enable;
 uniform sampler2D fond : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float hauteur_chute = 17.0;
 uniform float decale = 0.0;
 varying vec3 monde;
+
+float des(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float bruit(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(des(i), des(i + vec2(1.0, 0.0)), f.x), mix(des(i + vec2(0.0, 1.0)), des(i + vec2(1.0)), f.x), f.y);
+}
 
 void vertex() {
 	float bas = UV.y / hauteur_chute;
@@ -18,20 +27,21 @@ void vertex() {
 void fragment() {
 	float bas = clamp(UV.y / hauteur_chute, 0.0, 1.0);
 	// l'eau accélère en tombant : les filets s'étirent vers le bas
-	float chemin = sqrt(max(UV.y, 0.0) + 0.6) * 2.4;
-	vec2 u = vec2(UV.x * 1.7 + decale, chemin * 0.42 - TIME * 0.95);
-	float f1 = texture(ecume, u * vec2(1.0, 0.36)).r;
-	float f2 = texture(ecume, u * vec2(2.3, 0.62) + 0.37 - vec2(0.0, TIME * 0.35)).r;
-	float f3 = texture(vagues, vec2(UV.x * 5.0 + decale, chemin * 0.30 - TIME * 0.8)).a;
-	float filets = f1 * 0.55 + f2 * 0.45 + (f3 - 0.5) * 0.35;
-	float bords = smoothstep(0.0, 0.16, UV.x + (f2 - 0.5) * 0.12) * (1.0 - smoothstep(0.84, 1.0, UV.x + (f1 - 0.5) * 0.12));
-	float dense = smoothstep(0.12, 0.62, filets + bas * 0.16);
-	vec3 bleu = vec3(0.23, 0.40, 0.44);
-	vec3 blanc = vec3(0.86, 0.91, 0.94);
-	float lumiere = mix(0.50, 1.0, texture(carte_lumiere, sur_la_carte(monde.xz)).r);
-	ALBEDO = mix(bleu, blanc, clamp(dense * 0.85 + bas * 0.25, 0.0, 1.0)) * lumiere;
+	float t = sqrt(max(UV.y, 0.0) + 0.5) * 2.2 - TIME * 2.6;
+	float x = UV.x + decale * 3.0 + (bruit(vec2(UV.x * 5.0 + decale * 9.0, t * 0.16)) - 0.5) * 0.10 * bas;
+	float gros = bruit(vec2(x * 9.0, t * 0.22));
+	float moyen = bruit(vec2(x * 27.0 + 7.0, t * 0.50));
+	float fin = bruit(vec2(x * 74.0 + 3.0, t * 1.05));
+	float brin = bruit(vec2(x * 190.0, t * 1.9));
+	float filets = gros * 0.36 + moyen * 0.30 + fin * 0.22 + brin * 0.12;
+	float bord = min(UV.x, 1.0 - UV.x) * 2.0 + (moyen - 0.5) * 0.34 + (fin - 0.5) * 0.18;
+	float dense = smoothstep(0.34, 0.66, filets) ;
+	float pale = smoothstep(0.42, 0.74, moyen * 0.45 + fin * 0.35 + brin * 0.20 + bas * 0.10);
+	float soleil_ici = textureLod(carte_lumiere, sur_la_carte(monde.xz), 2.0).r;
+	vec3 lumiere = mix(vec3(0.34, 0.40, 0.48), vec3(1.0, 0.97, 0.90), soleil_ici);
+	ALBEDO = mix(vec3(0.20, 0.30, 0.33), vec3(0.80, 0.85, 0.87), pale) * lumiere;
 	float z = texture(fond, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
-	float doux = z <= 0.0 ? 1.0 : clamp((VERTEX.z - v.z / v.w) / 0.35, 0.0, 1.0);
-	ALPHA = bords * mix(0.62, 0.97, dense) * doux * smoothstep(0.0, 0.5, UV.y);
+	float doux = z <= 0.0 ? 1.0 : clamp((VERTEX.z - v.z / v.w) / 0.5, 0.0, 1.0);
+	ALPHA = smoothstep(0.04, 0.34, bord) * mix(0.30, 0.90, dense) * mix(1.0, 0.86, bas) * doux * smoothstep(0.0, 0.5, UV.y);
 }

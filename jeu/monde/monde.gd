@@ -82,20 +82,21 @@ func _process(delta: float) -> void:
 
 ## L'air est clair dans la plaine, et chargé d'humidité dans la jungle, sous les séquoias et dans le marais.
 func air_du_biome(yeux: Vector3, delta: float) -> void:
-	var voulu := lerpf(0.0004, 0.0068, Carte.sous_bois(yeux.x, yeux.z))
+	var voulu := lerpf(0.0004, 0.0044, Carte.sous_bois(yeux.x, yeux.z))
 	voulu = lerpf(voulu, 0.0105, Carte.lieu(yeux.x, yeux.z, 0))          # le marais fume
 	var reglages: Environment = $Ciel.environment
 	var k := 1.0 if delta <= 0.0 else 1.0 - exp(-0.6 * delta)
 	reglages.volumetric_fog_density = lerpf(reglages.volumetric_fog_density, voulu, k)
 
-	# Sous les arbres, l'œil s'habitue : on y voit clair, et les trouées de ciel éblouissent.
+	# À l'ombre des arbres ou d'une montagne, l'œil s'habitue : on y voit clair, et les trouées de ciel éblouissent.
 	var ombre := 0.0
-	for p: Vector2 in [Vector2.ZERO, Vector2(7, 0), Vector2(-7, 0), Vector2(0, 7), Vector2(0, -7)]:
-		ombre += Carte.sous_les_arbres(yeux.x + p.x, yeux.z + p.y) / 5.0
-	var dedans := smoothstep(0.15, 0.70, ombre) * Carte.sous_bois(yeux.x, yeux.z)
+	for p: Vector2 in [Vector2.ZERO, Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9)]:
+		ombre += maxf(Carte.sous_les_arbres(yeux.x + p.x, yeux.z + p.y), 1.0 - Carte.soleil(yeux.x + p.x, yeux.z + p.y)) / 5.0
+	var dedans := smoothstep(0.35, 0.88, ombre)
+	var touffu := Carte.sous_bois(yeux.x, yeux.z)           # en pleine jungle, encore plus
 	k = 1.0 if delta <= 0.0 else 1.0 - exp(-0.9 * delta)
-	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * lerpf(1.0, 1.65, dedans), k)
-	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * lerpf(1.0, 1.9, dedans), k)
+	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * lerpf(1.0, lerpf(1.40, 1.75, touffu), dedans), k)
+	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * lerpf(1.0, lerpf(2.2, 3.3, touffu), dedans), k)
 
 
 func fait_le_soleil() -> void:
@@ -199,7 +200,7 @@ func fait_le_ciel() -> void:
 	# Un air un peu chargé tout près : dans la forêt, on voit les rayons du soleil passer entre les arbres.
 	reglages.volumetric_fog_enabled = true
 	reglages.volumetric_fog_density = 0.0004            # plus dense sous les arbres, voir air_du_biome()
-	reglages.volumetric_fog_albedo = Color(0.86, 0.93, 1.0)
+	reglages.volumetric_fog_albedo = Color(0.66, 0.79, 1.0)
 	reglages.volumetric_fog_anisotropy = 0.62
 	reglages.volumetric_fog_length = 96.0
 	reglages.volumetric_fog_detail_spread = 1.6

@@ -349,6 +349,8 @@ static func espece_ici(x: float, z: float, de: float, choix: float) -> String:
 	var y := Carte.hauteur(x, z)
 	if y < 1.0 or Carte.niveaux[k / 4] > y - 0.03:
 		return ""                       # sous l'eau
+	if Carte.normale(x, z).y < 0.72:
+		return ""                       # trop raide : tout roulerait en bas
 	var sable := Carte._biomes[k] / 255.0
 	var roche := Carte._biomes[k + 1] / 255.0
 	var foret := Carte._biomes[k + 2] / 255.0

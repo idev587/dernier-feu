@@ -64,7 +64,7 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.25;
 	ROUGHNESS = mix(clamp(o.g * 1.0, 0.55, 1.0), 0.97, m);
 	SPECULAR = mix(0.32, 0.18, m);
-	AO = ao;
+	AO = mix(0.42, 1.0, ao);
 	AO_LIGHT_AFFECT = 0.30;
 	// neige sur le dessus des branches, et un peu du côté du vent
 	float blanc = ici.x > 0.0 ? neige_posee(ici.x, nm.y * 0.75 + nord * 0.30, b) : 0.0;

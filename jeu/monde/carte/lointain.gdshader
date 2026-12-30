@@ -129,12 +129,12 @@ void fragment() {
 	// au loin, une forêt est plus sombre qu'un arbre seul : les couronnes se font de l'ombre entre elles
 	float masse = smoothstep(90.0, 380.0, -VERTEX.z) * (1.0 - blanc);
 	couleur *= mix(vec3(1.0), vec3(0.60, 0.70, 0.74), masse);
-	ALBEDO = couleur * mix(0.28, 0.84, smoothstep(0.1, 0.95, creux));
+	ALBEDO = couleur * mix(0.38, 0.86, smoothstep(0.1, 0.95, creux));
 	BACKLIGHT = couleur * vec3(1.15, 1.10, 0.42) * 0.55 * creux * (1.0 - 0.6 * masse) * contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	vec3 nv = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	NORMAL = dot(nv, nv) > 0.01 ? normalize(nv) : vec3(0.0, 0.0, 1.0);
 	ROUGHNESS = 0.72;
-	SPECULAR = 0.26 * creux;
-	AO = creux;
+	SPECULAR = 0.10 * creux;
+	AO = mix(0.25, 1.0, creux);
 	AO_LIGHT_AFFECT = 0.70;
 }

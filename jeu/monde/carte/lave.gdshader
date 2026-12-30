@@ -32,12 +32,12 @@ void fragment() {
 	vec2 p = monde.xz + vec2(TIME * 0.10, TIME * 0.06);
 	p += (vec2(bruit(p * 0.35), bruit(p * 0.35 + 9.0)) - 0.5) * 3.2;
 	float f = min(fissure(p * 0.17, TIME * 0.05), fissure(p * 0.55, TIME * 0.09) * 1.3);
-	float bouillon = smoothstep(0.60, 0.85, bruit(p * 0.16 - TIME * 0.03));       // par endroits la croûte a fondu
-	float feu = max(1.0 - smoothstep(0.0, 0.20, f), bouillon * (0.6 + 0.4 * bruit(p * 1.8 + TIME * 0.4)));
+	float bouillon = smoothstep(0.66, 0.90, bruit(p * 0.16 - TIME * 0.03));       // par endroits la croûte a fondu
+	float feu = max(1.0 - smoothstep(0.0, 0.13, f), bouillon * (0.6 + 0.4 * bruit(p * 1.8 + TIME * 0.4)));
 	feu *= 0.75 + 0.35 * bruit(p * 0.8 - TIME * 0.25);
-	vec3 c = mix(vec3(0.55, 0.035, 0.0), vec3(1.0, 0.42, 0.06), smoothstep(0.35, 1.0, feu));
+	vec3 c = mix(vec3(0.60, 0.030, 0.0), vec3(1.0, 0.27, 0.02), smoothstep(0.45, 1.05, feu));
 	ALBEDO = vec3(0.028, 0.022, 0.020) * mix(0.6, 1.5, bruit(p * 3.0));
-	EMISSION = c * feu * feu * 7.0;
+	EMISSION = c * feu * feu * 4.2;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
 }

@@ -10,7 +10,7 @@ uniform vec3 teinte2 : source_color = vec3(1.0);
 uniform float eclat = 1.0;
 uniform float traverse = 0.45;
 uniform float seuil = 0.40;
-uniform float lustre = 0.44;
+uniform float lustre = 0.26;
 uniform float souple = 0.0;            // saule : les longs fils se balancent
 uniform float attache = 1.0;           // 0 = petite plante posée par terre, pas un arbre
 uniform vec4 distances = vec4(-2.0, -1.0, 1000.0, 1001.0);   // apparaît entre x et y, disparaît entre z et w
@@ -66,10 +66,12 @@ void fragment() {
 	// en zone froide, la neige se dépose sur les rameaux
 	float haut = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	alb = mix(alb, BLANC_NEIGE, neige_posee(ici.x * 0.74, haut * 0.75 + 0.20, fract(var * 3.7)) * 0.88) * mix(0.56, 1.0, ici.y);
-	ALBEDO = alb * mix(0.34, 0.86, ao);
+	ALBEDO = alb * mix(0.56, 0.92, ao);
+	// le dos d'une feuille ne doit pas être dans l'ombre de la feuille elle-même : la lumière la traverse
+	LIGHT_VERTEX += (VIEW_MATRIX * vec4(VERS_LE_SOLEIL, 0.0)).xyz * 0.28;
 	BACKLIGHT = alb * vec3(1.15, 1.10, 0.42) * traverse * 1.7 * ao * contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	ROUGHNESS = 0.50;
+	ROUGHNESS = 0.58;
 	SPECULAR = lustre * ao;
-	AO = ao;
+	AO = mix(0.34, 1.0, ao);
 	AO_LIGHT_AFFECT = 0.70;
 }

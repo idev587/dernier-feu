@@ -339,17 +339,17 @@ def lacet(H, m, depart, sens, pente=.33):
 def trace_les_sentiers(H, niveau, B, cote):
     """Des sentiers de terre entre les lieux de l'île. Ils évitent les pentes et l'eau, et se rejoignent quand c'est pratique."""
     from skimage.graph import route_through_array
-    chemin = np.zeros((N, N), np.float32); pieds = []
+    chemin = np.zeros((N, N), np.float32); pieds = []; traces = []
     for m, w, sens in ((VOLCAN, np.arctan2(34 - VOLCAN[1], -120 - VOLCAN[0]), 1), (PIC_ROUGE, np.arctan2(34 - PIC_ROUGE[1], -214 - PIC_ROUGE[0]), -1), (PIC_BLANC, np.arctan2(300 - PIC_BLANC[1], -330 - PIC_BLANC[0]), 1), (PIC_VERT, np.arctan2(60 - PIC_VERT[1], 420 - PIC_VERT[0]), 1)):
-        P, h = lacet(H, m, w, sens); H = taille_un_sentier(H, P, h, 2.3, 1.9, 1.5, chemin); pieds.append(tuple(P[0])); dis('lacet', len(P) * 2, 'm, de', h[0].round(), 'à', h[-1].round())
+        P, h = lacet(H, m, w, sens); H = taille_un_sentier(H, P, h, 2.3, 1.9, 1.5, chemin); pieds.append(tuple(P[0])); traces.append(P[::4]); dis('lacet', len(P) * 2, 'm, de', h[0].round(), 'à', h[-1].round())
     c = 8; h = gaussian_filter(H, 5)[c // 2::c, c // 2::c]; gz, gx = np.gradient(h, c); p = np.hypot(gx, gz); eau = (niveau - H)[c // 2::c, c // 2::c]; cout = 1 + (p / .13) ** 2 + 30 * (eau > .15) * (1 - doux(1.6, 2.6, eau) * 0) + 60 * (eau > 2.4) + 200 * (cote[c // 2::c, c // 2::c] < 20) + .5 * np.clip(somme(90, 641, 2)[c // 2::c, c // 2::c], -1, 1) + .4; cout += 60 * (B['marais'][c // 2::c, c // 2::c] > .5); cout = np.clip(cout, .5, None)
     case = lambda x, z: (int((z + N // 2) / c), int((x + N // 2) / c)); depart = (-1 - ARRIVEE[0], ARRIVEE[1] + 14)
     V, R_, W, F = pieds; lieux = [(depart, V), (V, W), (depart, R_), (R_, (-560 * E, -200 * E)), (depart, (-200 * E, -470 * E)), ((-200 * E, -470 * E), (-520 * E, -440 * E)), (depart, (380 * E, -300 * E)), ((380 * E, -300 * E), (620 * E, -520 * E)), ((380 * E, -300 * E), F), (F, V), ((-560 * E, -200 * E), (-520 * E, -440 * E)), ((620 * E, -520 * E), (300 * E, -560 * E))]
     long_ = 0
     for a, b in lieux:
         t, _ = route_through_array(cout, case(*a), case(*b), fully_connected=True, geometric=True); t = np.array(t); cout[t[:, 0], t[:, 1]] = np.minimum(cout[t[:, 0], t[:, 1]], .45); P = np.c_[(t[:, 1] + .5) * c - N // 2, (t[:, 0] + .5) * c - N // 2].astype(float); P = gaussian_filter1d(P, 2.2, axis=0, mode='nearest'); P = courbe(P, 2.)
-        q = lambda m_: map_coordinates(m_, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); hs = q(H); n_ = map_coordinates(niveau, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=0); hs = np.where(n_ > hs, np.maximum(hs, n_ - .45), hs); hs = gaussian_filter(hs, 6, mode='nearest'); H = taille_un_sentier(H, P, hs, 1.5, .55, .5, chemin); long_ += len(P) * 2
-    dis('sentiers', long_, 'm'); return H.astype(np.float32), chemin
+        q = lambda m_: map_coordinates(m_, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=1); hs = q(H); n_ = map_coordinates(niveau, [P[:, 1] + N // 2, P[:, 0] + N // 2], order=0); hs = np.where(n_ > hs, np.maximum(hs, n_ - .45), hs); hs = gaussian_filter(hs, 6, mode='nearest'); H = taille_un_sentier(H, P, hs, 1.5, .55, .5, chemin); long_ += len(P) * 2; traces.append(P[::4])
+    dis('sentiers', long_, 'm'); return H.astype(np.float32), chemin, [[[round(-1 - float(a), 1), round(float(b), 1)] for a, b in P] for P in traces]
 
 
 def creuse_les_etangs(H, niveau, lit_d):
@@ -423,12 +423,12 @@ if __name__ == '__main__' and '--plan' not in sys.argv:                       # 
     dis('la rivière et le lac'); H, niveau, lit_d, dl, riv = creuse_l_eau(H, cote)
     H, etangs = creuse_les_etangs(H, niveau, lit_d); H, marais = fait_le_marais(H, niveau, B)
     H = np.where(np.minimum(np.minimum(lit_d, (dl - 1) * 66), 99) > 14, H, gaussian_filter(H, .8)).astype(np.float32)
-    H, B['chemin'] = trace_les_sentiers(H, niveau, B, cote)
+    H, B['chemin'], sentiers = trace_les_sentiers(H, niveau, B, cote)
     M = lambda a: a[:, ::-1].copy(); H, cote, niveau, lit_d, dl, falaise = map(M, (H, cote, niveau, lit_d, dl, falaise)); B = {k: M(v) for k, v in B.items()}; riv = [[[round(-1 - q[0], 2)] + q[1:] for q in b] for b in riv]      # du dessin au jeu
     for e in etangs + [marais]: e['centre'][0] = round(-1 - e['centre'][0], 2); e['rive'] = [[round(-1 - a, 2), b] for a, b in e['rive']]
     cratere['centre'][0] = round(-1 - cratere['centre'][0], 2)
     np.savez(BROUILLON + 'relief.npz', H=H, cote=cote, niveau=niveau, lit_d=lit_d, dl=dl, falaise=falaise, **{'b_' + k: v for k, v in B.items()}); C, sens = lieu_de_la_cascade(); cascade = {'place': [round(-1 - float(C[0]), 2), round(float(C[1]), 2)], 'sens': [round(-float(sens[0]), 4), round(float(sens[1]), 4)], 'haut': riv[0][-1][2], 'bas': riv[1][0][2], 'largeur': riv[0][-1][3]}; print(cascade)
-    json.dump({'riviere': riv, 'etangs': etangs, 'marais': marais, 'cratere': cratere, 'cascade': cascade}, open(BROUILLON + 'eau.json', 'w'))
+    json.dump({'riviere': riv, 'etangs': etangs, 'marais': marais, 'cratere': cratere, 'sentiers': sentiers, 'cascade': cascade}, open(BROUILLON + 'eau.json', 'w'))
     dis('sommet', H.max().round(1), 'fond', H.min().round(1), 'terre', round(float((H > 0).sum() / 1e6), 2), 'km²')
 
 
@@ -632,8 +632,12 @@ def ecrit(D):
     import cv2
     H = D['H']; C = cartes(D); dis('ombres'); om = ombres(np.maximum(H, 0), *SOLEIL.astype(np.float64)); ao = creux(np.maximum(H, D['niveau'] - .2), np.array([2., 5, 11, 22, 45, 80])); S = plante(D, C)
     can = np.zeros((N, N), np.float32); r_ = dict(cocotier_1=1.6, cocotier_2=1.8, aride=1., paletuvier_1=3.4, paletuvier_2=2.9, bouleau=1.5, hetre=2.7, geant=4.6, sequoia=2.0, jungle_1=4.6, jungle_2=4.5, elance=1.5, arborescente_1=1.8, arborescente_2=2.0, cycas_1=1.0, cycas_2=1.2)
+    ht = dict(cocotier_1=6.3, cocotier_2=7.8, aride=3.6, bouleau=5.4, hetre=7.0, geant=20., sequoia=12., jungle_1=12., jungle_2=8.6, elance=9.5, arborescente_1=3.5, arborescente_2=5.3, cycas_1=1.8, cycas_2=4.3, paletuvier_1=5.9, paletuvier_2=4.1, chene=5.0, vieux=4.4, erable=5.6, dore=4.6, saule=3.8)      # hauteur du milieu de la couronne
+    loin_ = -SOLEIL[[0, 2]] / SOLEIL[1]                       # l'ombre d'une couronne tombe à côté de l'arbre, à l'opposé du soleil
     for e in ARBRES:
-        for a, _, b, _, t in S[e]: i, j, r = int(a - .4) + N // 2, int(b + .5) + N // 2, r_.get(e, 3.) * t; cv2.circle(can, (i + 1, j + 2), int(r + .5), 1., -1, cv2.LINE_AA)
+        for a, _, b, _, t in S[e]:
+            r = r_.get(e, 3.) * t; haut_ = ht.get(e, 5.) * t
+            for q in (.72, 1.0, 1.26): cv2.circle(can, (int(a + loin_[0] * haut_ * q + N / 2 + .5), int(b + loin_[1] * haut_ * q + N / 2 + .5)), max(int(r * (.92 if q == 1. else .72) + .5), 1), 1., -1, cv2.LINE_AA)
     can = gaussian_filter(can, 1.2); q = lambda a: cv2.resize(np.float32(a), (N // 2, N // 2), interpolation=cv2.INTER_AREA); T = C['T']
     for nom, im in (('biomes', T(*(q(C[k]) for k in ('sable', 'roche', 'foret', 'herbe')))), ('teintes', T(*(q(C[k]) for k in ('rouge', 'rocaille', 'dore', 'humide')))), ('lieux', T(*(q(C[k]) for k in ('marais', 'volcan', 'pic_rouge', 'chemin')))), ('lumiere', T(q(om), q(ao), q(can), q(C['neige'])))): cv2.imwrite(SORTIE + nom + '.png', im[..., [2, 1, 0, 3]])
     (np.round(H * 128) / 128).astype('<f4').tofile(BROUILLON + 'hauteurs.f32'); cv2.resize(D['niveau'], (N // 2, N // 2), interpolation=cv2.INTER_NEAREST).astype('<f4').tofile(BROUILLON + 'niveaux.f32')

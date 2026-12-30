@@ -17,5 +17,5 @@ void light() {
 	float n = clamp(nl, 0.0, 1.0);
 	float V = 0.25 / max(mix(n * nv * 2.0, n + nv, a) * 0.5, 0.02);
 	float F = 0.04 + 0.22 * pow(1.0 - clamp(dot(h, LIGHT), 0.0, 1.0), 5.0);
-	SPECULAR_LIGHT += recu * min(D * V * F * n, 1.6) * SPECULAR_AMOUNT;
+	SPECULAR_LIGHT += recu * min(D * V * F * n, 1.6) * SPECULAR_AMOUNT * 0.45;
 }
