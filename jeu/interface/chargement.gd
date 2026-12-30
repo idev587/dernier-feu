@@ -9,6 +9,7 @@ func _ready() -> void:
 	dessine()
 	await get_tree().process_frame
 	ouvre_les_gros_fichiers()
+	var nuages := Nuages.installe(get_tree())          # le ciel se dessine pendant que les arbres se chargent
 
 	var especes := Decor.fichiers(Decor.ARBRES)        # les rochers attendent en réserve, pour plus tard
 	for e: String in especes:
@@ -20,6 +21,8 @@ func _ready() -> void:
 		Decor.garde(especes[i], ResourceLoader.load_threaded_get(c))
 		barre.value = 100.0 * (i + 1) / especes.size()
 
+	while not nuages.fini:
+		await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://monde/monde.tscn")
 

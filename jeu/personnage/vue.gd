@@ -91,12 +91,12 @@ func secoue(delta: float) -> void:
 	_coup_vitesse += (-_coup * 210.0 - _coup_vitesse * 17.0) * minf(delta, 0.02)
 	_coup += _coup_vitesse * minf(delta, 0.02)
 
-	var tendu := frappe.geste(1.0) - frappe.geste(-1.0)          # droite moins gauche
-	var avance := frappe.geste(1.0).y + frappe.geste(-1.0).y - 0.35 * (frappe.geste(1.0).x + frappe.geste(-1.0).x)
+	# Le corps tourne avec les épaules : un peu vers l'arrière quand le poing se charge, puis il accompagne le coup.
+	var corps := frappe.corps()
 	var f := _secousse * _secousse
 	var b := Vector3(sin(_temps * 53.0) + sin(_temps * 31.0 + 1.0), sin(_temps * 47.0 + 2.0) + sin(_temps * 29.0), sin(_temps * 41.0 + 4.0)) * f
-	camera.position += Vector3(-tendu.y * 0.018 + b.x * 0.010, -avance * 0.012 + b.y * 0.012, -avance * 0.055)
-	camera.rotation += Vector3(_coup.y * 0.55 - avance * 0.010 + b.y * 0.010, _coup.x * 0.40 + tendu.y * 0.016 + b.x * 0.008, -tendu.y * 0.020 + b.z * 0.012)
+	camera.position += Vector3(-corps.x * 0.020 + b.x * 0.010, -corps.y * 0.014 + b.y * 0.012, -corps.y * 0.055)
+	camera.rotation += Vector3(_coup.y * 0.55 - corps.y * 0.012 + b.y * 0.010, _coup.x * 0.40 + corps.x * 0.021 + b.x * 0.008, -corps.x * 0.019 + b.z * 0.012)
 
 
 func avance_la_foulee(delta: float) -> void:

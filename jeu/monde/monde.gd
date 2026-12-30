@@ -99,7 +99,7 @@ func remplissage(nom: String, angles: Vector3, couleur: Color, force: float) -> 
 func une_lumiere(nom: String) -> DirectionalLight3D:
 	var l := DirectionalLight3D.new()
 	l.name = nom
-	l.rotation_degrees = Vector3(-46, 128, 0)
+	l.rotation_degrees = Nuages.SOLEIL
 	l.light_color = Color(1.0, 0.945, 0.86)
 	l.light_energy = 1.75
 	l.shadow_enabled = true
@@ -112,8 +112,10 @@ func une_lumiere(nom: String) -> DirectionalLight3D:
 
 func fait_le_ciel() -> void:
 	var matiere := ShaderMaterial.new()
-	matiere.shader = preload("res://monde/ciel.gdshader")
-	matiere.set_shader_parameter("brume", COULEUR_BRUME)
+	matiere.shader = preload("res://monde/ciel/ciel.gdshader")
+	var cartes := Nuages.installe(get_tree()).textures()
+	for i in cartes.size():
+		matiere.set_shader_parameter("carte_%d" % i, cartes[i])
 
 	var ciel := Sky.new()
 	ciel.sky_material = matiere

@@ -5,22 +5,28 @@ extends RigidBody3D
 ## 1. Il craque et commence à pencher, retenu par les dernières fibres.
 ## 2. Il bascule autour de la cassure, de plus en plus vite.
 ## 3. À mi-chemin, la physique du moteur prend le relais : il s'écrase, rebondit, s'appuie sur ce qu'il trouve.
-## 4. Couché, il perd ses feuilles, puis le tronc s'enfonce et disparaît. La souche reste.
+## 4. Couché, il perd ses feuilles, puis ses branches : le tronc nu se pose au sol.
+## 5. Trois minutes plus tard, le tronc et la souche disparaissent.
+
+const DEDANS := preload("res://monde/interieur.gdshader")
 
 signal au_sol
 
-enum Etape { CRAQUE, BASCULE, TOMBE, COUCHE, PART }
+enum Etape { CRAQUE, BASCULE, TOMBE, COUCHE, PERD_SES_BRANCHES, TRONC, PART }
 
 const DUREE_CRAQUE := 1.15              # secondes avant que ça parte vraiment
 const ANGLE_CRAQUE := 0.060             # de combien il penche pendant qu'il craque
 const FORCE := 3.1                      # plus c'est grand, plus il bascule vite
 const ANGLE_LIBRE := 0.80               # à partir d'ici, vraie physique
-const REPOS := 3.4                      # temps couché avant de disparaître
-const DUREE_DEPART := 3.2
+const REPOS := 2.4                      # temps couché avant de perdre ses feuilles
+const DUREE_BRANCHES := 3.2             # temps pour que feuilles et branches disparaissent
+const DUREE_DEPART := 3.0               # temps pour que le tronc s'effrite, à la fin
 const GROS := 0.24                      # ce qui reste de l'épaisseur du feuillage une fois écrasé
 const DENTS := 0.15                     # longueur des éclats de la cassure
 
 static var _cassure: ShaderMaterial
+
+static var duree_tronc := 180.0         # le tronc et la souche restent 3 minutes
 
 var etape := Etape.CRAQUE
 var temps := 0.0
@@ -41,12 +47,17 @@ var _avant := Vector3.ZERO
 var _touche := false
 var _houppier := Vector3.ZERO           # centre du feuillage, dans le repère de l'arbre
 var _rayon_houppier := 1.5
+var _souche: Arbre                      # ce qui reste debout
+var _branches: Array[CollisionShape3D] = []     # formes solides des branches : elles s'écrasent puis disparaissent
+var _rayons: Array[float] = []
+var _sommet := Vector4.ZERO             # le bout du tronc, une fois les branches parties : x, y, z, rayon
 
 
 func commence(arbre: Arbre, h: float, direction: Vector3) -> void:
 	hauteur = h
 	vers = direction
 	espece = arbre.espece()
+	_souche = arbre
 	depart = arbre.global_transform
 	axe = Vector3.UP.cross(vers).normalized()
 
@@ -73,7 +84,7 @@ func commence(arbre: Arbre, h: float, direction: Vector3) -> void:
 	var c := arbre.centre(h)
 	var bord := arbre.rayon_vers(h, angle_local(arbre, vers))
 	charniere = arbre.to_global(Vector3(c.x, h, c.z)) + vers * bord * 0.7
-	Sons.joue(self, "craque", charniere, 0.0, randf_range(0.92, 1.05), 30.0)
+	Sons.joue(self, "craque", charniere, -10.0, randf_range(0.92, 1.05), 30.0)
 
 
 func angle_local(arbre: Arbre, direction: Vector3) -> float:
@@ -85,7 +96,7 @@ func angle_local(arbre: Arbre, direction: Vector3) -> float:
 func coupe_en_deux(arbre: Arbre) -> void:
 	var c := arbre.centre(hauteur)
 	var dents := clampf(c.w * 0.75, 0.05, DENTS)
-	var bout := disque(arbre)
+	var bout := disque(arbre, hauteur)
 
 	# La souche : une copie du tronc, dont on ne garde que le bas.
 	var souche := arbre.get_node("Bois0").duplicate() as MeshInstance3D
@@ -127,10 +138,10 @@ func pose_le_bout(parent: Node3D, modele: MeshInstance3D, forme: ArrayMesh, arbr
 
 
 ## Un disque finement découpé, de la forme exacte du tronc à cette hauteur.
-func disque(arbre: Arbre) -> ArrayMesh:
+func disque(arbre: Arbre, h: float) -> ArrayMesh:
 	const TOURS := 22
 	const COTES := 72
-	var c := arbre.centre(hauteur)
+	var c := arbre.centre(h)
 	var points := PackedVector3Array()
 	var normales := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -140,7 +151,7 @@ func disque(arbre: Arbre) -> ArrayMesh:
 		for k in COTES + 1:
 			var a := TAU * k / COTES
 			var d := Vector3(cos(a), 0, sin(a))
-			points.append(Vector3(c.x, hauteur, c.z) + d * arbre.rayon_vers(hauteur, a) * f * 0.985)
+			points.append(Vector3(c.x, h, c.z) + d * (arbre.rayon_vers(h, a) if h < Arbre.PLUS_HAUT_ETAGE else c.w * 1.06) * f * 0.985)
 			normales.append(d)
 			uv.append(Vector2(f, float(k) / COTES))
 			if t < TOURS and k < COTES:
@@ -181,7 +192,10 @@ func donne_une_forme(arbre: Arbre) -> void:
 			var suivant := Vector3(p[0], p[1], p[2])
 			add_child(capsule(bas, suivant, p[3] * 0.95))
 			bas = suivant
-	add_child(capsule(bas, _houppier + Vector3.UP * _rayon_houppier * 0.6, 0.09))
+	_sommet = Vector4(points[-1][0], points[-1][1], points[-1][2], points[-1][3])
+	var fleche := capsule(bas, _houppier + Vector3.UP * _rayon_houppier * 0.6, 0.09)
+	add_child(fleche)
+	_branches.append(fleche)
 
 	# Les branches s'écrasent : les boules sont bien plus petites que le feuillage.
 	var coeur := Vector3(lerpf(haut.x, _houppier.x, 0.5), _houppier.y, lerpf(haut.z, _houppier.z, 0.5))
@@ -211,6 +225,7 @@ func boule(place: Vector3, rayon: float) -> void:
 	n.shape = s
 	n.position = place
 	add_child(n)
+	_branches.append(n)
 
 
 # ---------------------------------------------------------------- le mouvement
@@ -226,7 +241,7 @@ func _physics_process(delta: float) -> void:
 			if temps >= DUREE_CRAQUE:
 				vitesse = 0.13
 				passe_a(Etape.BASCULE)
-				Sons.joue(self, "chute", charniere + Vector3.UP * 3.0, -2.0, randf_range(0.92, 1.05), 26.0)
+				Sons.joue(self, "chute", charniere + Vector3.UP * 3.0, -12.0, randf_range(0.92, 1.05), 26.0)
 				Effets.feuilles_qui_suivent(self, _houppier, _rayon_houppier, espece)
 		Etape.BASCULE:
 			vitesse += FORCE * sin(angle) * delta
@@ -245,24 +260,136 @@ func _physics_process(delta: float) -> void:
 				collision_layer = 1             # maintenant qu'il ne bouge plus, on peut marcher dessus
 		Etape.COUCHE:
 			if temps > REPOS:
+				passe_a(Etape.PERD_SES_BRANCHES)
+				degage_le_tronc()
+		Etape.PERD_SES_BRANCHES:
+			retient(delta)
+			perd_ses_branches(temps / DUREE_BRANCHES)
+			var calme := linear_velocity.length() < 0.05 and angular_velocity.length() < 0.05
+			if temps > DUREE_BRANCHES + 0.2 and (calme or temps > DUREE_BRANCHES + 3.0):
+				passe_a(Etape.TRONC)
+				pose_le_tronc()
+		Etape.TRONC:
+			if temps > duree_tronc:
 				passe_a(Etape.PART)
 				collision_layer = 0
-				Effets.feuilles(get_parent(), to_global(_houppier), Vector3.ONE * _rayon_houppier * 0.7, espece, 70, 0.4)
+				if is_instance_valid(_souche):
+					_souche.collision_layer = 0
 		Etape.PART:
 			var f := temps / DUREE_DEPART
-			for n in get_children():
-				if n is MeshInstance3D:
-					if n.name.begins_with("Fruits"):
-						n.visible = n.visible and f < 0.2
-					elif n.name.begins_with("Bois") or n.name == "BoutCasse":
-						n.set_instance_shader_parameter("reste", 1.0 - smoothstep(0.22, 1.0, f))
-					else:
-						n.set_instance_shader_parameter("reste", 1.0 - smoothstep(0.0, 0.45, f))
-			if f > 0.55:
-				global_position.y -= delta * 0.10
+			s_efface(self, f, -1.0)
+			if is_instance_valid(_souche):
+				s_efface(_souche, f, 0.0)
 			if f >= 1.0:
+				if is_instance_valid(_souche):
+					_souche.queue_free()
 				queue_free()
-	balance(delta)
+				return
+	if etape < Etape.TRONC:
+		balance(delta)
+
+
+# ---------------------------------------------------------------- après la chute
+## Les branches vont partir : on dit au shader où est le tronc, et la physique ne garde que lui.
+func degage_le_tronc() -> void:
+	Effets.feuilles(get_parent(), to_global(_houppier), Vector3.ONE * _rayon_houppier * 0.7, espece, 70, 0.4)
+
+	var points := PackedVector4Array()
+	for p in _souche.get_meta("axe"):
+		if points.size() < 16:
+			points.append(Vector4(p[0], p[1], p[2], p[3]))
+	var combien := points.size()
+	points.resize(16)
+	for n in _bois():
+		var m: ShaderMaterial = n.get_active_material(0).duplicate()
+		var dedans := ShaderMaterial.new()
+		dedans.shader = DEDANS
+		for x: ShaderMaterial in [m, dedans]:
+			x.set_shader_parameter("tronc", points)
+			x.set_shader_parameter("tronc_points", combien)
+		m.next_pass = dedans
+		n.set_surface_override_material(0, m)
+
+	# Le bout du tronc, là où partaient les grosses branches : cassé lui aussi.
+	var bout := MeshInstance3D.new()
+	bout.name = "BoutCasseHaut"
+	bout.mesh = disque(_souche, _sommet.y)
+	bout.extra_cull_margin = 0.5
+	add_child(bout)
+	bout.set_instance_shader_parameter("coupe", Vector4(_sommet.y, -1.0, 0.16, 0))
+	bout.set_instance_shader_parameter("agite", 0.0)
+
+	for b in _branches:
+		_rayons.append(b.shape.radius if b.shape is SphereShape3D else 0.0)
+	_branches[0].queue_free()                       # la flèche au-dessus du tronc
+
+	var pied := _souche.centre(hauteur)
+	var long := _sommet.y - hauteur
+	mass = 120.0
+	center_of_mass = Vector3((pied.x + _sommet.x) / 2.0, hauteur + long / 2.0, (pied.z + _sommet.z) / 2.0)
+	var tour := mass * (long * long / 12.0 + pied.w * pied.w / 4.0)
+	inertia = Vector3(tour, mass * pied.w * pied.w * 0.6, tour)
+	collision_layer = 0
+	freeze = false
+	sleeping = false
+	can_sleep = false
+
+
+func _bois() -> Array[MeshInstance3D]:
+	var l: Array[MeshInstance3D] = []
+	for n in get_children():
+		if n is MeshInstance3D and n.name.begins_with("Bois"):
+			l.append(n)
+	return l
+
+
+## f va de 0 à 1. À mesure que les branches cèdent, le tronc descend doucement jusqu'au sol.
+func perd_ses_branches(f: float) -> void:
+	for n in get_children():
+		if n is MeshInstance3D and is_instance_valid(n):
+			if n.name.begins_with("Fruits"):
+				n.visible = n.visible and f < 0.2
+			elif n.name.begins_with("Bois"):
+				n.set_instance_shader_parameter("reste", 1.0 - smoothstep(0.22, 1.0, f))
+				calme_le_vent(n, 1.0 - smoothstep(0.0, 0.8, f))
+			elif not n.name.begins_with("BoutCasse"):
+				n.set_instance_shader_parameter("reste", 1.0 - smoothstep(0.0, 0.45, f))
+			else:
+				n.set_instance_shader_parameter("agite", 1.0 - smoothstep(0.0, 0.8, f))
+	var ecrase := 1.0 - smoothstep(0.10, 0.75, f)
+	for i in range(1, _branches.size()):
+		if is_instance_valid(_branches[i]):
+			if ecrase <= 0.02:
+				_branches[i].queue_free()
+			else:
+				(_branches[i].shape as SphereShape3D).radius = _rayons[i] * ecrase
+
+
+func calme_le_vent(n: MeshInstance3D, force: float) -> void:
+	var m := n.get_surface_override_material(0) as ShaderMaterial
+	m.set_shader_parameter("agite", force)
+	(m.next_pass as ShaderMaterial).set_shader_parameter("agite", force)
+
+
+## Le tronc ne bouge plus : il devient un obstacle comme un autre, et on jette ce qui ne sert plus.
+func pose_le_tronc() -> void:
+	freeze = true
+	collision_layer = 1
+	for n in get_children():
+		if n is MeshInstance3D:
+			n.set_instance_shader_parameter("pousse", Vector3.ZERO)
+			if n.name.begins_with("Feuilles") or n.name.begins_with("Fruits"):
+				n.queue_free()
+
+
+## f de 0 à 1 : le bois tombe en miettes. fin : valeur de « reste » quand il n'y a plus rien.
+func s_efface(corps: Node3D, f: float, fin: float) -> void:
+	for n in corps.get_children():
+		if n is MeshInstance3D:
+			if n.name.begins_with("BoutCasse"):
+				n.set_instance_shader_parameter("reste", 1.0 - f)
+			else:
+				n.set_instance_shader_parameter("reste", lerpf(fin + 1.0, fin, f))
 
 
 ## Il tombe droit devant : les branches s'accrochent au sol et l'empêchent de rouler ou de rebondir comme une balle.
@@ -300,7 +427,7 @@ func touche_le_sol() -> void:
 	var ici := to_global(_houppier)
 	ici.y = 0.0
 	var pied := to_global(Vector3(center_of_mass.x, hauteur, center_of_mass.z))
-	Sons.joue(self, "impact", ici, 2.0, randf_range(0.93, 1.05), 45.0)
+	Sons.joue(self, "impact", ici, -8.0, randf_range(0.93, 1.05), 45.0)
 	Effets.poussiere_de_chute(get_parent(), pied, ici, _rayon_houppier)
 	Effets.feuilles(get_parent(), to_global(_houppier), Vector3(_rayon_houppier, _rayon_houppier * 0.5, _rayon_houppier) * 0.8, espece, 130, 2.6)
 	_elan += global_basis.inverse() * Vector3.DOWN * 9.0
@@ -318,7 +445,7 @@ func balance(delta: float) -> void:
 		tire = global_basis.inverse() * (-vers + Vector3.UP * 0.6) * vitesse * 0.42
 	elif etape == Etape.TOMBE and not _touche:
 		tire = global_basis.inverse() * (-linear_velocity.limit_length(9.0) * 0.075)
-	elif etape != Etape.CRAQUE:
+	elif etape == Etape.TOMBE or etape == Etape.COUCHE:
 		tire = global_basis.inverse() * Vector3.DOWN * (1.5 if espece == "saule" else 0.40)      # couché, les branches retombent
 	_elan += ((tire - _pousse) * 190.0 - _elan * 7.5) * delta
 	_pousse += _elan * delta

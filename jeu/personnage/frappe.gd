@@ -2,14 +2,8 @@ class_name Frappe
 extends Node
 ## Frapper à mains nues. Clic gauche : un coup ; on garde le bouton enfoncé : les coups s'enchaînent, une main après l'autre.
 ##
-## Un coup : le poing s'arme, part d'un trait, touche, reste collé un instant, puis revient.
+## Le mouvement lui-même est dans coup.gd. Ici : quand frapper, avec quelle main, et ce que ça touche.
 
-const ARME := 0.15                      # le bras recule
-const PART := 0.09                      # le poing file
-const COLLE := 0.075                    # il s'écrase sur le bois
-const REVIENT := 0.27
-const CONTACT := ARME + PART
-const DUREE := CONTACT + COLLE + REVIENT
 const CADENCE := 0.47                   # temps entre deux coups
 
 const PORTEE := 1.75                    # distance (m) à laquelle on peut toucher
@@ -22,8 +16,13 @@ var distance := BONNE_DISTANCE          # jusqu'où le poing doit aller
 
 var cote := 0.0                         # le tronc est un peu à droite (+) ou à gauche (-) du centre
 
+var impose := -1                        # pour les essais : toujours le même geste
+
 var _depuis := {-1.0: 9.0, 1.0: 9.0}    # temps écoulé depuis le début du coup, pour chaque main (-1 gauche, 1 droite)
 var _main := 1.0
+var _cles := {-1.0: [] as Array[Coup.Cle], 1.0: [] as Array[Coup.Cle]}
+var _genre := 0                         # le geste du dernier coup (Coup.Genre)
+var _bas := 0.10                        # de combien sous les yeux le coup arrive
 var _attente := 0.0
 var _demande := 0.0
 var _tenu := false
@@ -52,7 +51,7 @@ func _process(delta: float) -> void:
 	if (_demande > 0.0 or _tenu) and _attente <= 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		commence()
 
-	if not _touche and _depuis[_main] >= CONTACT:
+	if not _touche and _depuis[_main] >= Coup.CONTACT:
 		_touche = true
 		touche()
 
@@ -100,6 +99,11 @@ func commence() -> void:
 		else:
 			distance = maxf(d, 0.46)
 
+	# Jamais deux fois le même geste de suite : coup droit, crochet ou coup plongeant.
+	_genre = (_genre + randi_range(1, 2)) % 3 if impose < 0 else impose
+	_bas = randf_range(0.080, 0.135)
+	_cles[_main] = Coup.prepare(_genre, distance, cote * _main * 0.65, (0.1075 - _bas) * 0.65)
+
 
 func touche() -> void:
 	var r := vise()
@@ -108,7 +112,7 @@ func touche() -> void:
 		return
 
 	# Le coup arrive un peu du côté de la main qui frappe.
-	var ici: Vector3 = r.position + vue.camera.global_basis.x * _main * 0.022 + Vector3.UP * randf_range(-0.135, -0.080)
+	var ici: Vector3 = r.position + vue.camera.global_basis.x * _main * 0.022 + Vector3.DOWN * _bas
 	var sens := -vue.camera.global_basis.z
 	if r.collider is Arbre and r.collider.coups_restants > 0:
 		var arbre: Arbre = r.collider
@@ -133,24 +137,24 @@ func attend_la_chute(arbre: Arbre) -> void:
 
 
 # ---------------------------------------------------------------- pour les bras
-## Où en est la main : x = bras armé (0 à 1), y = bras tendu (0 à 1).
-func geste(main: float) -> Vector2:
-	var t: float = _depuis[main]
-	if t >= DUREE:
-		return Vector2.ZERO
-	if t < ARME:
-		return Vector2(smoothstep(0.0, 1.0, t / ARME), 0.0)
-	if t < CONTACT:
-		var f := pow((t - ARME) / PART, 1.7)
-		return Vector2(1.0 - f, f)
-	if t < CONTACT + COLLE:
-		var f := (t - CONTACT) / COLLE
-		return Vector2(0.0, 1.0 - 0.045 * sin(f * PI) - 0.02 * f)
-	var f := (t - CONTACT - COLLE) / REVIENT
-	return Vector2(0.0, 0.98 * (1.0 - smoothstep(0.0, 1.0, f)))
+## Où en est le coup de cette main (-1 gauche, 1 droite). Rien si elle ne frappe pas.
+func coup(main: float) -> Coup.Etat:
+	if _depuis[main] >= Coup.DUREE or _cles[main].is_empty():
+		return null
+	return Coup.etat(_cles[main], _depuis[main])
 
 
 ## L'autre main se met en garde pendant qu'on frappe.
 func garde() -> float:
 	var t: float = minf(_depuis[1.0], _depuis[-1.0])
-	return smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(DUREE * 0.8, DUREE + 0.25, t)) if t < DUREE + 0.25 else 0.0
+	return smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(Coup.DUREE * 0.8, Coup.DUREE + 0.25, t))
+
+
+## Le corps pendant le coup : x = de quel côté il tourne (+ : poing droit), y = de combien il avance.
+func corps() -> Vector2:
+	var r := Vector2.ZERO
+	for main: float in [-1.0, 1.0]:
+		var e := coup(main)
+		if e:
+			r += Vector2(e.torse * main, e.tendu + minf(e.torse, 0.0) * 0.4) * e.poids
+	return r

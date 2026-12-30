@@ -13,6 +13,7 @@ class Attitude:
 	var dos: Vector3               # vers où regarde le dos de la main
 	var plis: PackedFloat32Array   # index, majeur, annulaire, auriculaire, pouce
 	var ecart: float               # doigts serrés (0) ou écartés
+	var pouce := 0.0               # 1 : le pouce se referme sur l'index et le majeur (vrai poing)
 
 	func _init(p: Vector3, d: Vector3, z: Vector3, l: Array, e := 0.0) -> void:
 		poignet = p
@@ -25,8 +26,10 @@ class Attitude:
 		var l := []
 		for i in 5:
 			l.append(lerpf(plis[i], autre.plis[i], k))
-		return Attitude.new(poignet.lerp(autre.poignet, k), pointe.lerp(autre.pointe, k),
+		var m := Attitude.new(poignet.lerp(autre.poignet, k), pointe.lerp(autre.pointe, k),
 				dos.lerp(autre.dos, k), l, lerpf(ecart, autre.ecart, k))
+		m.pouce = lerpf(pouce, autre.pouce, k)
+		return m
 
 
 ## Tout ce que fait une main avec une tenue.
@@ -59,16 +62,6 @@ static func mains_vides() -> Tenue:
 
 
 # ---------------------------------------------------------------- coup de poing
-## Le bras recule, le poing se ferme.
-static func poing_arme() -> Attitude:
-	return Attitude.new(Vector3(0.262, -0.168, -0.270), Vector3(-0.16, 0.34, -0.93), Vector3(0.34, 0.86, 0.36), [1.52, 1.56, 1.58, 1.58, 0.52], -0.20)
-
-
-## Le bras est tendu, le poing touche ce qui est à cette distance des yeux.
-static func poing_tendu(distance: float, cote := 0.0) -> Attitude:
-	return Attitude.new(Vector3(0.060 + cote * 0.65, -0.098, -distance + 0.165), Vector3(-0.20, 0.32, -1.0), Vector3(0.45, 0.85, 0.30), [1.56, 1.60, 1.62, 1.62, 0.56], -0.20)
-
-
 ## La main qui ne frappe pas remonte un peu, poing fermé.
 static func garde() -> Attitude:
 	return Attitude.new(Vector3(0.232, -0.172, -0.392), Vector3(-0.38, 0.72, -0.58), Vector3(0.24, 0.66, 0.70), [1.42, 1.46, 1.48, 1.50, 0.44], -0.18)

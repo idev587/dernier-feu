@@ -14,7 +14,9 @@ static func prepare(parent: Node, place: Vector3) -> void:
 		var g := grains(parent, place, 1, 0.5, f)
 		regle(g, {"taille": Vector2(0.01, 0.01), "epaisseur": -100.0, "gravite": 0.0})
 	nuage(parent, place, 1, 0.5, Vector2(0.01, 0.01), 0.0, Vector3.ZERO, Vector3.UP, Vector2.ZERO, Color(0.72, 0.60, 0.44, 0.15))
-	for matiere: Material in [PlancheVolante.forme().surface_get_material(0), Chute.matiere_de_la_cassure()]:
+	var dedans := ShaderMaterial.new()
+	dedans.shader = Chute.DEDANS
+	for matiere: Material in [PlancheVolante.forme().surface_get_material(0), Chute.matiere_de_la_cassure(), dedans]:
 		var n := MeshInstance3D.new()
 		var b := BoxMesh.new()
 		b.size = Vector3.ONE * 0.01

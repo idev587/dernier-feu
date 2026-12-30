@@ -5,13 +5,14 @@ extends StaticBody3D
 ## Chaque coup creuse le tronc, fait trembler l'arbre et donne des planches.
 ## Au dernier coup, l'arbre se casse à la hauteur des creux et tombe (voir chute.gd). La souche reste.
 
-const COUPS := 10                       # coups de poing pour l'abattre
+const COUPS := 13                       # coups de poing pour l'abattre
 const PLANCHES_PAR_COUP := 2
 const PLANCHES_DE_LA_CHUTE := 6
 
 const DIRECTIONS := 32                  # précision du contour du tronc (voir assemble.gd)
 const PREMIER_ETAGE := 0.2
 const ETAGE := 0.1
+const PLUS_HAUT_ETAGE := 2.3            # au-dessus, on se contente du rayon moyen
 
 var coups_restants := COUPS
 var chute: Chute = null                 # le haut de l'arbre, une fois qu'il tombe

@@ -21,8 +21,8 @@ class Cote:
 	var elan := Vector3.ZERO
 	var pointe: Vector3
 	var dos: Vector3
-	var arme := 0.0             # coup de poing : bras armé
-	var tendu := 0.0            # coup de poing : bras tendu
+	var coup: Coup.Etat = null  # le coup de poing en cours
+	var autre: Coup.Etat = null # celui de l'autre main : le corps tourne, cette épaule recule
 
 
 const POUCE := 0.42
@@ -167,19 +167,20 @@ func attitude(c: Cote, delta: float) -> Tenues.Attitude:
 
 ## Mélange le coup de poing à la pose du moment.
 func frappe_avec(c: Cote, a: Tenues.Attitude) -> Tenues.Attitude:
-	var g := vue.frappe.geste(c.signe)
-	c.arme = g.x
-	c.tendu = g.y
+	c.coup = vue.frappe.coup(c.signe)
+	c.autre = vue.frappe.coup(-c.signe)
+	var part := c.coup.poids if c.coup else 0.0
 
-	var garde := vue.frappe.garde() * (1.0 - g.x - g.y)
-	a = a.melange(Tenues.garde(), garde * 0.75)
-	if g.x > 0.0:
-		a = a.melange(Tenues.poing_arme(), g.x)
-	if g.y > 0.0:
-		a = a.melange(Tenues.poing_tendu(vue.frappe.distance, vue.frappe.cote * c.signe), g.y)
+	# La main libre remonte en garde, et recule quand l'autre épaule avance.
+	a = a.melange(Tenues.garde(), vue.frappe.garde() * 0.75 * (1.0 - part))
+	if c.autre:
+		a.poignet += Vector3(0.012, 0.010, 0.050) * c.autre.torse * c.autre.poids * (1.0 - part)
+	if c.coup:
+		a = a.melange(c.coup.main, part)
 
 	# Quelque chose juste devant nous ? On ramène les mains pour ne pas les enfoncer dedans.
-	var serre := clampf(0.72 - vue.frappe.devant, 0.0, 0.40) * (1.0 - g.y)
+	var tendu := c.coup.tendu * part if c.coup else 0.0
+	var serre := clampf(0.72 - vue.frappe.devant, 0.0, 0.40) * (1.0 - tendu)
 	a.poignet += Vector3(0.10, -0.28, 0.80) * serre
 	return a
 
@@ -197,7 +198,7 @@ func place_le_bras(c: Cote, a: Tenues.Attitude, delta: float) -> void:
 	var suit := 1.0 - exp(-15.0 * delta)
 
 	# Un coup de poing part d'un trait : le ressort s'efface.
-	var vif := clampf(c.tendu * 2.5 + c.arme * 0.5, 0.0, 1.0)
+	var vif := c.coup.poids if c.coup else 0.0
 	c.place = c.place.lerp(vise, vif)
 	c.elan *= 1.0 - vif
 	suit = maxf(suit, vif)
@@ -205,14 +206,22 @@ func place_le_bras(c: Cote, a: Tenues.Attitude, delta: float) -> void:
 	c.dos = c.dos.lerp(a.dos.normalized() * miroir + Vector3(regard.x * 2.0, 0, 0), suit)
 
 	# Épaule, coude, poignet : un triangle dont on connaît les trois côtés.
-	var epaule := (EPAULE + Vector3(0.05, 0.03, -0.14 - maxf(vue.frappe.distance - Frappe.BONNE_DISTANCE, 0.0)) * c.tendu + Vector3(0.02, 0.0, 0.05) * c.arme) * miroir
+	var epaule := EPAULE
+	var ecarte := 0.0
+	if c.coup:
+		var loin := maxf(vue.frappe.distance - Frappe.BONNE_DISTANCE, 0.0) * c.coup.tendu
+		epaule += (c.coup.epaule + Vector3(0, 0, -loin)) * c.coup.poids
+		ecarte = c.coup.coude * c.coup.poids
+	if c.autre:
+		epaule.z += 0.045 * c.autre.torse * c.autre.poids
+	epaule *= miroir
 	var vers := c.place - epaule
 	var d := clampf(vers.length(), 0.12, (c.l1 + c.l2) * 0.995)
 	var axe := vers.normalized()
 	var poignet := epaule + axe * d
 	var long := (c.l1 * c.l1 - c.l2 * c.l2 + d * d) / (2.0 * d)
 	var haut := sqrt(maxf(c.l1 * c.l1 - long * long, 0.0001))
-	var bas := Vector3(0.62 * c.signe, -1.0, 0.18)
+	var bas := Vector3((0.62 + 0.85 * ecarte) * c.signe, -1.0, 0.18)
 	bas = (bas - axe * bas.dot(axe)).normalized()
 	var coude := epaule + axe * long + bas * haut
 
@@ -248,7 +257,18 @@ func plie_les_doigts(c: Cote, a: Tenues.Attitude) -> void:
 			r = c.repos[nom] * r
 			if doigt == 1 and q == 1:
 				r = Quaternion(Vector3.BACK, -(POUCE - 0.26 + pli * 1.7) * c.signe) * r        # ramène le pouce près de l'index
+			if doigt == 1 and a.pouce > 0.0:
+				r = r.slerp(pouce_ferme(q, c), a.pouce)
 			squelette.set_bone_pose_rotation(c.os[nom], r)
+
+
+## Le pouce d'un vrai poing : couché sur l'index et le majeur repliés. Angles calculés pour toucher les doigts sans les traverser.
+func pouce_ferme(q: int, c: Cote) -> Quaternion:
+	var repos: Quaternion = c.repos["d1%d" % q]
+	match q:
+		1: return Quaternion.from_euler(Vector3(0.038, -0.191 * c.signe, 0.088 * c.signe)) * repos
+		2: return repos * Quaternion(Vector3.RIGHT, -0.927)
+	return repos * Quaternion(Vector3.RIGHT, -0.567)
 
 
 ## Un repère : Y le long de l'os, Z vers le dos de la main.

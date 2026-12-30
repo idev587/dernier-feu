@@ -6,6 +6,7 @@ render_mode cull_disabled;
 // UV.x : 0 au centre, 1 au bord.
 
 instance uniform float graine = 0.0;
+instance uniform float agite = 1.0;
 instance uniform float reste = 1.0;
 varying vec3 brut;
 varying float bord;
@@ -16,7 +17,7 @@ void vertex() {
 	p.y = dents(p.xz);
 	p -= vec3(NORMAL.x, 0.0, NORMAL.z) * entaille(p) * bord * bord;       // NORMAL : vers l'extérieur du tronc
 	brut = p;
-	VERTEX = p + vent_dans_l_arbre(p, MODEL_MATRIX, graine, TIME);
+	VERTEX = p + vent_dans_l_arbre(p, MODEL_MATRIX, graine, TIME) * agite;
 	NORMAL = vec3(0.0, coupe.y < 0.0 ? 1.0 : -1.0, 0.0);
 }
 

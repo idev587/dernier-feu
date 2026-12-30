@@ -5,6 +5,11 @@ func _initialize() -> void:
 	joue()
 
 func joue() -> void:
+	# Le ciel d'abord (il a besoin d'être vraiment dessiné), puis on le fige. CIEL=2048 pour la vraie finesse.
+	var ciel := Nuages.installe(self, 1024 if OS.get_environment('SANS').contains('fin') else 2048)
+	ciel.fige = true
+	await ciel.pret
+	ciel._en_cours = -1
 	RenderingServer.render_loop_enabled = false
 	var monde: Node = load("res://monde/monde.tscn").instantiate()
 	root.add_child(monde)
@@ -68,6 +73,19 @@ func joue() -> void:
 				cl.button_index = MOUSE_BUTTON_LEFT
 				cl.pressed = a[0] == "c"
 				Input.parse_input_event(cl)
+			"B":                                    # va devant le bout du tronc couché de cette espèce
+				for o in monde.get_node("Terrain").get_children():
+					if o is Chute and o.espece == r:
+						var h: Vector3 = o.to_global(Vector3(o._sommet.x, o._sommet.y, o._sommet.z))
+						var y: Vector3 = o.global_basis.y
+						y = Vector3(y.x, 0, y.z).normalized()
+						p.global_position = Vector3(h.x, 0.05, h.z) + y * 1.0 + y.rotated(Vector3.UP, -PI / 2) * 1.35
+						p.velocity = Vector3.ZERO; p.reset_physics_interpolation()
+						var d: Vector3 = h - y * 0.7 - p.global_position
+						vue.lacet = atan2(-d.x, -d.z); vue.tangage = -atan2(1.55, Vector2(d.x, d.z).length())
+			"z": Engine.time_scale = float(r)       # ralenti : z0.1
+			"G": vue.frappe.impose = int(r)         # impose le geste : 0 droit, 1 crochet, 2 plongeant
+			"t": Chute.duree_tronc = float(r)       # combien de temps reste le tronc au sol
 			"F":                                    # frappe un arbre à distance : Fchene,9 — il tombera vers la droite de l'image
 				var l := r.split(",")
 				for o in monde.get_node("Terrain").get_children():

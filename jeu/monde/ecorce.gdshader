@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://monde/vent.gdshaderinc"
 #include "res://monde/entaille.gdshaderinc"
+#include "res://monde/tronc.gdshaderinc"
 // Écorce : photo + relief, mousse qui pousse au pied, sur le dessus et du côté à l'ombre.
 uniform sampler2D couleur : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -12,7 +13,7 @@ uniform float haut_mousse = 2.5;
 uniform vec3 teinte_mousse : source_color = vec3(0.40, 0.50, 0.22);
 uniform vec3 bois_nu : source_color = vec3(0.62, 0.47, 0.32);
 instance uniform float graine = 0.0;   // chaque arbre a ses propres taches
-instance uniform float reste = 1.0;    // l'arbre tombé s'effrite : le bout des branches d'abord, le tronc à la fin
+instance uniform float reste = 1.0;    // voir tronc.gdshaderinc
 varying vec3 pos;
 varying vec3 nor;
 varying vec3 brut;                     // position d'origine dans le repère de l'arbre
@@ -29,15 +30,12 @@ void vertex() {
 	nor = NORMAL;
 	brut = VERTEX;
 	VERTEX -= normalize(vec3(NORMAL.x, NORMAL.y * 0.3, NORMAL.z) + 0.0001) * entaille(brut);
-	VERTEX += vent_dans_l_arbre(brut, MODEL_MATRIX, graine, TIME);
+	VERTEX += vent_dans_l_arbre(brut, MODEL_MATRIX, graine, TIME) * agite;
 }
 
 void fragment() {
 	if (coupe.y != 0.0 && (brut.y - dents(brut.xz)) * coupe.y < 0.0) discard;
-	if (reste < 1.0) {
-		float loin = smoothstep(0.10, 2.4, length(brut.xz) + max(brut.y - 2.0, 0.0) * 0.45);
-		if (br(brut * vec3(26.0, 11.0, 26.0)) * 0.42 + (1.0 - loin) * 0.58 < 1.0 - reste) discard;
-	}
+	if (reste < 1.0 && disparu(brut, reste)) discard;
 	vec3 c = texture(couleur, UV).rgb;
 	vec3 n = texture(relief, UV).rgb;
 	vec3 o = texture(orm, UV).rgb;

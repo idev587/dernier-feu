@@ -38,12 +38,14 @@ float entaille(vec3 p) {
 }
 
 // Hauteur de la cassure : des dents de bois arraché, plus longues par endroits.
-float dents(vec2 p) {
-	vec3 q = vec3(p + 3.0, coupe.x);
+float dents_a(vec2 p, float hauteur, float taille) {
+	vec3 q = vec3(p + 3.0, hauteur);
 	float a = bruit3(q * vec3(17.0, 17.0, 1.0));
 	float b = bruit3(q * vec3(48.0, 48.0, 1.0) + 9.0);
-	return coupe.x + coupe.z * (a * a * 2.1 + b * 0.55 - 0.75);
+	return hauteur + taille * (a * a * 2.1 + b * 0.55 - 0.75);
 }
+
+float dents(vec2 p) { return dents_a(p, coupe.x, coupe.z); }
 
 // Fibres arrachées : 0 dans une fente, 1 sur une crête. Elles suivent le tronc.
 float fibres(vec3 p) {

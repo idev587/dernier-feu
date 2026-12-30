@@ -1,37 +1,43 @@
 extends Node3D
-## Fait tomber chaque espèce plusieurs fois, sans images, et note comment elle se couche.
+## Fait tomber chaque espèce plusieurs fois, sans images, et note comment le tronc nu se pose.
 ##   gdl /jeu --fixed-fps 60 res://essai/chutes.tscn
 func _ready() -> void:
 	await get_tree().process_frame
+	Chute.duree_tronc = 2.0
 	var sol := StaticBody3D.new(); var f := CollisionShape3D.new(); f.shape = WorldBoundaryShape3D.new(); sol.add_child(f); add_child(sol)
 	var cam := Camera3D.new(); add_child(cam); cam.position = Vector3(0, 1.7, 500)
 	var suivis := []
 	var i := 0
+	var ips := float(Engine.physics_ticks_per_second)
 	for e: String in Decor.fichiers(Decor.ARBRES):
 		for t in 3:
 			Decor.pose(self, e, Vector3(i * 30, 0, t * 30), t * 77.0)
 			var a: Arbre = get_child(get_child_count() - 1)
 			var vers := Vector3.RIGHT.rotated(Vector3.UP, t * 1.3)
-			for k in 10: a.recoit_un_coup(a.global_position + Vector3.UP * 1.55 - vers * 0.6, vers)
-			var s := {"e": e, "a": a, "v": vers, "c": a.chute, "sol": -1.0, "repos": -1.0, "pied_max": 0.0}
-			a.chute.au_sol.connect(func() -> void: s.sol = Engine.get_physics_frames() / float(Engine.physics_ticks_per_second))
+			for k in Arbre.COUPS: a.recoit_un_coup(a.global_position + Vector3.UP * 1.55 - vers * 0.6, vers)
+			var s := {"e": e, "a": a, "v": vers, "c": a.chute, "sol": -1.0, "couche": -1.0, "vite": 0.0, "fini": false, "tronc": -1.0}
+			a.chute.au_sol.connect(func() -> void: s.sol = Engine.get_physics_frames() / ips)
 			suivis.append(s)
 		i += 1
-	var debut := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
-	for n in Engine.physics_ticks_per_second * 14:
+	var debut := Engine.get_physics_frames() / ips
+	for n in int(ips) * 24:
 		await get_tree().physics_frame
+		var t := Engine.get_physics_frames() / ips
 		for s in suivis:
-			if not is_instance_valid(s.c): continue
+			if not is_instance_valid(s.c):
+				if not s.fini:
+					s.fini = true
+					print("%-10s parti à %.1f s, souche partie : %s" % [s.e, t - debut, not is_instance_valid(s.a) or s.a.is_queued_for_deletion()])
+				continue
 			var c: Chute = s.c
-			var pied := c.to_global(Vector3(c.center_of_mass.x, c.hauteur, c.center_of_mass.z))
-			if c.etape == Chute.Etape.TOMBE: s.pied_max = maxf(s.pied_max, pied.y - c.hauteur)
-			if c.etape == Chute.Etape.COUCHE and s.repos < 0.0:
-				s.repos = Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
-				var y: Vector3 = c.global_basis.y
-				var plat := Vector3(y.x, 0, y.z).normalized()
-				print("%-10s impact %.2f s  repos %.2f s  incliné %3d°  dévie %4d°  pied avance %.2f  côté %.2f  haut %.2f  rebond pied %.2f  roule %3d°" % [s.e, s.sol - debut, s.repos - debut,
-					roundi(rad_to_deg(asin(y.y))), roundi(rad_to_deg(plat.signed_angle_to(s.v, Vector3.UP))), (pied - s.a.global_position).dot(s.v), (pied - s.a.global_position).dot(s.v.cross(Vector3.UP)), pied.y, s.pied_max,
-					roundi(rad_to_deg((c.global_basis * Basis(c.axe, -PI / 2 + asin(y.y)) ).get_rotation_quaternion().get_angle()))])
+			if c.etape == Chute.Etape.COUCHE and s.couche < 0: s.couche = t
+			if c.etape == Chute.Etape.PERD_SES_BRANCHES: s.vite = maxf(s.vite, c.linear_velocity.length())
+			if c.etape == Chute.Etape.TRONC and s.tronc < 0:
+				s.tronc = t
+				var pc: Vector4 = s.a.centre(c.hauteur)
+				var p: Vector3 = c.to_global(Vector3(pc.x, pc.y, pc.z)); var h: Vector3 = c.to_global(Vector3(c._sommet.x, c._sommet.y, c._sommet.z))
+				var y := (h - p).normalized()
+				print("%-10s impact %.2f  couché %.2f  tronc posé %.2f | long %.2f  incliné %3d°  pied à %.2f (rayon %.2f)  bout à %.2f (rayon %.2f)  dévie %3d°  avance %.2f  vitesse max %.2f" % [s.e, s.sol - debut, s.couche - debut, t - debut, p.distance_to(h), roundi(rad_to_deg(asin(y.y))), p.y, pc.w, h.y, c._sommet.w, roundi(rad_to_deg(Vector3(y.x, 0, y.z).normalized().signed_angle_to(s.v, Vector3.UP))), (p - s.a.global_position).dot(s.v), s.vite])
 	for s in suivis:
-		if s.repos < 0: print(s.e, " jamais au repos, impact ", s.sol - debut)
+		if not s.fini: print(s.e, " JAMAIS parti, étape ", s.c.etape)
 	get_tree().quit()
