@@ -56,7 +56,7 @@ func pierre(nom: String, groupe: String) -> ShaderMaterial:
 	m.set_shader_parameter("relief", load("res://decor/%s/%s_relief.webp" % [groupe, nom]))
 	m.set_shader_parameter("teinte", PIERRES[nom][0])
 	m.set_shader_parameter("mousse", PIERRES[nom][1])
-	m.set_shader_parameter("coulures", 1.0 if groupe == "prehisto" else 0.0)
+	m.set_shader_parameter("coulures", 1.0 if groupe == "rocs" else 0.0)
 	ResourceSaver.save(m, c)
 	return load(c)
 

@@ -1,8 +1,8 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://monde/scan.gdshader" id="1_4h2u2"]
-[ext_resource type="Texture2D" path="res://decor/prehisto/amas_couleur.webp" id="2_pm8ig"]
-[ext_resource type="Texture2D" path="res://decor/prehisto/amas_relief.webp" id="3_5rxre"]
+[ext_resource type="Texture2D" path="res://decor/rocs/amas_couleur.webp" id="2_pm8ig"]
+[ext_resource type="Texture2D" path="res://decor/rocs/amas_relief.webp" id="3_5rxre"]
 
 [resource]
 render_priority = 0

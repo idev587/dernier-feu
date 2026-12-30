@@ -7,7 +7,7 @@ extends Node3D
 
 const NOMS := ["mousse_a", "mousse_b", "paroi_a", "paroi_b", "paroi_c", "falaise_ocre", "bloc_ocre", "bloc_ocre_b", "tronc_mort", "branche", "souche_a", "souche_b",
 	"rond_a", "rond_b", "rond_c", "rond_d", "amas"]
-const PREHISTO := ["rond_a", "rond_b", "rond_c", "rond_d", "amas"]
+const ROCS := ["rond_a", "rond_b", "rond_c", "rond_d", "amas"]
 const CASE := 32
 
 var formes := {}                        # nom → mesh
@@ -23,7 +23,7 @@ static func fichiers() -> Array[String]:
 	var l: Array[String] = []
 	for nom: String in NOMS:
 		var k := 0
-		var dossier := "prehisto" if nom in PREHISTO else "falaises"
+		var dossier := "rocs" if nom in ROCS else "falaises"
 		while ResourceLoader.exists("res://decor/%s/%s_%d.scn" % [dossier, nom, k]):
 			l.append("res://decor/%s/%s_%d.scn" % [dossier, nom, k])
 			k += 1

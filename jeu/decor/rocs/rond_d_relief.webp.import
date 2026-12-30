@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://diqme5c2lsxsv"
-path="res://.godot/imported/rond_a_couleur.webp-5e6b29db101a784f1ea1ae36f6d3508f.ctex"
+uid="uid://di55sh1am5c00"
+path="res://.godot/imported/rond_d_relief.webp-00febcf5f606adc35e5c7308720f3943.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://decor/prehisto/rond_a_couleur.webp"
-dest_files=["res://.godot/imported/rond_a_couleur.webp-5e6b29db101a784f1ea1ae36f6d3508f.ctex"]
+source_file="res://decor/rocs/rond_d_relief.webp"
+dest_files=["res://.godot/imported/rond_d_relief.webp-00febcf5f606adc35e5c7308720f3943.ctex"]
 
 [params]
 

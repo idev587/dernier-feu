@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 R = '/home/claude/zuujis-cc0/'; J = '/home/claude/depot/jeu/'; S = J + 'sources/scans/'
-os.makedirs(S, exist_ok=True); [os.makedirs(J + 'decor/' + d, exist_ok=True) for d in ('flore', 'falaises')]
+os.makedirs(S, exist_ok=True); [os.makedirs(J + 'decor/' + d, exist_ok=True) for d in ('flore', 'falaises', 'rocs')]
 #  nom du jeu: modèle, variantes gardées, triangles maximum, taille, découpe (noir = fond noir, arm = rugosité à 255, pleine = aucune)
 PLANTES = {
     'fougere': ('fern_02', [0, 1, 2, 3], 900, 1.15, 'arm'), 'ortie': ('nettle_plant', [4, 5, 0], 850, 3.2, 'noir'), 'oseille': ('weed_plant_02', [0, 1, 2], 450, 2.0, 'noir'),
@@ -57,7 +57,7 @@ def etale(c, a):
 
 
 infos = {}
-for groupe, L in (('flore', PLANTES), ('falaises', SOLIDES), ('prehisto', ROCS)):
+for groupe, L in (('flore', PLANTES), ('falaises', SOLIDES), ('rocs', ROCS)):
     for nom, (modele, var, cible, taille, x) in L.items():
         if len(sys.argv) > 1 and nom not in sys.argv[1:]: continue
         V, t = gltf(modele); n = 1024 if groupe == 'flore' else x; diff = image(t, 'diff', n); nor = image(t, 'nor_gl', 1024); arm = image(t, 'arm', 1024); rug = (arm.split()[1] if arm else image(t, 'rough', 1024).split()[0])
@@ -66,7 +66,7 @@ for groupe, L in (('flore', PLANTES), ('falaises', SOLIDES), ('prehisto', ROCS))
             if x == 'noir': a = np.uint8(np.clip((c.max(2).astype(float) - 14) * 14, 0, 255)); a = np.uint8(ndimage.grey_closing(a, 3))
             if x == 'arm': a = np.uint8(np.clip((236 - np.asarray(arm)[..., 1].astype(float)) * 9, 0, 255))
             c = etale(c, a) if x != 'pleine' else c; diff = Image.merge('RGBA', (*Image.fromarray(c).split(), Image.fromarray(a)))
-        if groupe == 'prehisto': diff = gris(diff)
+        if groupe == 'rocs': diff = gris(diff)
         diff.save(J + f'decor/{groupe}/{nom}_couleur.webp', quality=92, method=4, exact=True); r = nor.split(); Image.merge('RGB', (r[0], r[1], rug)).save(J + f'decor/{groupe}/{nom}_relief.webp', quality=94, method=4)
         res = []
         for k, v in enumerate(var or range(len(V))):

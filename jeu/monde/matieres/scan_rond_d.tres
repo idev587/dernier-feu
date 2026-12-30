@@ -1,8 +1,8 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://monde/scan.gdshader" id="1_aeoli"]
-[ext_resource type="Texture2D" path="res://decor/prehisto/rond_d_couleur.webp" id="2_wdm52"]
-[ext_resource type="Texture2D" path="res://decor/prehisto/rond_d_relief.webp" id="3_om2cl"]
+[ext_resource type="Texture2D" path="res://decor/rocs/rond_d_couleur.webp" id="2_wdm52"]
+[ext_resource type="Texture2D" path="res://decor/rocs/rond_d_relief.webp" id="3_om2cl"]
 
 [resource]
 render_priority = 0
