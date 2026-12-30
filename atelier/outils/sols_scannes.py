@@ -10,7 +10,7 @@ G, P = 'polyhaven-textures-ground-and-terrain', 'polyhaven-textures-stone'
 #         nom            dépôt                         dossier                 mètres par carreau
 A = 'ambientcg-materials-ground'
 SOLS = [('mousse', A + '-2', 'Ground037', 2.8), ('pre', A, 'Ground003', 2.4), ('sous_bois', G, 'brown_mud_leaves_01', 2.0), ('sequoia', A + '-3', 'Ground048', 2.2),
-        ('terre', G + '-4', 'rocks_ground_03', 2.4), ('roche', P + '-3', 'rock_face_03', 5.0), ('roche_moussue', P, 'aerial_rocks_02', 9.0), ('falaise', P, 'cliff_side', 6.0),
+        ('terre', G + '-4', 'rocks_ground_03', 2.4), ('roche', P + '-3', 'rock_face_03', 5.0), ('roche_moussue', P, 'aerial_rocks_02', 6.0), ('falaise', P, 'cliff_side', 6.0),
         ('galets', G + '-2', 'ganges_river_pebbles', 1.6), ('sable', A + '-2', 'Ground026', 3.4), ('feuilles', A + '-2', 'Ground023', 2.0), ('neige', 'ambientcg-materials-snow', 'Snow007C', 3.2)]
 N = 2048
 

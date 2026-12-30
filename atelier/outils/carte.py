@@ -469,6 +469,9 @@ def plante(D, C):
     c = (.6 * B['rocaille'] + .5 * pied + .18 * libre + .25 * B['sequoia']) * (p > .10) * (p < .5) * (H > 6) * (H < 160) * doux(40, 60, d) * (bord > 14); a_, b_ = seme(c, 46., 9_000, 47); dis('amas', len(a_))
     for a, b in zip(a_, b_): t = float(g.uniform(.55, 1.5)); pose('amas_0', a, b, 1.3 * t, vers(a, b) + g.normal(0, 14), t); [rond(a + g.normal(0, 5) * t, b + g.normal(0, 5) * t, t * g.uniform(.25, .8), .12) for _ in range(5)]
 
+    # au départ : une belle famille de rochers à gauche, et une plus petite au bord de l'eau
+    for a, b, t in ((100., -339.5, 1.35), (103.2, -342.2, .62), (98.0, -337.0, .40), (101.6, -344.6, .26), (90.2, -330., .75), (88.6, -331.8, .36), (91.5, -332.4, .22)): rond(a, b, t, .14)
+
     # ---------------- les anciens rochers sculptés : surtout en montagne
     ch = (.03 + .9 * C['roche'] * mont + .25 * doux(.2, .6, mont) + .05 * jungle + .10 * B['rocaille']) * (H > .4) * (C['eau'] < .5) * doux(8, 16, d) * np.clip(.35 + 1.2 * somme(60, 333, 3), .06, 1) * .8 * (1 - .9 * doux(130, 190, H)); rx, rz = seme(ch, 11., 42_000, 13); dis('rochers', len(rx))
     for a, b in zip(rx, rz): e = ('moussu', 'bloc', 'piton')[g.choice(3, p=(.40, .42, .18))]; m_ = G(mont, a, b); t = float(np.clip(np.exp(g.normal(.1, .32)) * (1 + 1.1 * m_ * (g.random() < .5)), .6, 3.2)); S[e].append([a, h(a, b) - .07 * t - G(p, a, b) * .55 * t, b, g.random() * 360, t])

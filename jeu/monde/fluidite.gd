@@ -64,6 +64,9 @@ func applique() -> void:
 		if ciel:
 			ciel.environment.ssil_enabled = false
 	if niveau >= 2:
+		var air := get_parent().get_node_or_null("Ciel") as WorldEnvironment
+		if air:
+			air.environment.volumetric_fog_enabled = false        # plus de rayons de soleil dans la forêt
 		ecran.msaa_3d = Viewport.MSAA_2X
 		var soleil := get_parent().get_node_or_null("Soleil") as DirectionalLight3D
 		if soleil:

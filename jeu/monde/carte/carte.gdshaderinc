@@ -20,5 +20,5 @@ vec3 normale_du_sol(vec2 p, float e) {
 }
 
 // La neige se pose sur ce qui regarde vers le haut. haut : la pente (1 = à plat), n : un bruit entre 0 et 1.
-float neige_posee(float neige, float haut, float n) { return smoothstep(0.42, 0.62, neige * (0.55 + 0.65 * smoothstep(0.15, 0.75, haut)) + (n - 0.5) * 0.35); }
+float neige_posee(float neige, float haut, float n) { return smoothstep(0.42, 0.62, neige * (0.32 + 0.88 * smoothstep(0.15, 0.75, haut)) + (n - 0.5) * 0.35); }
 const vec3 BLANC_NEIGE = vec3(0.42, 0.480, 0.565);
