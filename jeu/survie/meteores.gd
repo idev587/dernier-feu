@@ -48,7 +48,7 @@ func _ready() -> void:
 	Effets.regle(_trainee, {"boite": Vector3.ONE * 0.7, "direction": Vector3.UP, "ouverture": 1.0, "vitesse": Vector2(0.5, 4.0), "taille": Vector2(0.6, 2.2), "gravite": 0.4, "frein": 0.6, "rebond": 0.0, "epaisseur": -500.0})
 	_lumiere = OmniLight3D.new()
 	_lumiere.light_color = BLEU
-	_lumiere.omni_range = 16.0
+	_lumiere.omni_range = 24.0
 	_lumiere.omni_attenuation = 1.2
 	_lumiere.visible = false
 	add_child(_lumiere)
@@ -94,8 +94,8 @@ func _process(delta: float) -> void:
 	elif pierre != null:
 		var reste := fin - Partie.temps
 		var bat := 0.75 + 0.25 * sin(Partie.temps * 2.2)
-		_lumiere.light_energy = 3.0 * bat * smoothstep(0.0, 60.0, reste) * lerpf(1.6, 0.8, Journee.lumieres().jour)
-		(_colonne.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("force", smoothstep(9.0, 30.0, partie.joueur.global_position.distance_to(place)) * 0.75)
+		_lumiere.light_energy = 9.0 * bat * smoothstep(0.0, 60.0, reste) * lerpf(1.6, 0.8, Journee.lumieres().jour)
+		(_colonne.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("force", smoothstep(9.0, 30.0, partie.joueur.global_position.distance_to(place)) * lerpf(3.2, 1.2, Journee.lumieres().jour))
 		if not _vue and partie.joueur.global_position.distance_to(place) < 12.0:
 			_vue = true
 			partie.a_fait("meteorite")
@@ -117,16 +117,23 @@ func tombe(ou := Vector3.INF) -> void:
 	if place == Vector3.INF:
 		prochaine = 20.0
 		return
-	var a := randf() * TAU
-	_depart = place + Vector3(cos(a) * 420.0, 520.0, sin(a) * 420.0)
+	# Elle arrive de derrière l'endroit où elle va tomber : en regardant par là, on la voit traverser tout le ciel.
+	var vers := place - partie.joueur.global_position
+	vers = Vector3(vers.x, 0, vers.z).normalized().rotated(Vector3.UP, randf_range(-0.7, 0.7))
+	_depart = place + vers * 420.0 + Vector3.UP * 520.0
 	_vol = 0.0
 	_boule.position = _depart
 	_boule.visible = true
 	_boule.reset_physics_interpolation()
 	_trainee.restart()
 	_trainee.emitting = true
-	partie.tableau.dit("Une étoile filante ! Regarde le ciel")
+	partie.tableau.dit("Une étoile filante ! Regarde vers %s" % cap(vers))
 	Sons.joue_ici(self, "meteore", -10.0)
+
+
+## « le nord-est » : pour dire de quel côté regarder.
+static func cap(vers: Vector3) -> String:
+	return ["le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest"][posmod(roundi(atan2(vers.x, -vers.z) / (PI / 4.0)), 8)]
 
 
 func vole(delta: float) -> void:
@@ -154,13 +161,14 @@ func atterrit(reste := 8, duree := RESTE) -> void:
 	pierre = Gisement.new()
 	pierre.etoile = true
 	pierre.solide = 14
+	pierre.taille = 1.45
 	pierre.reste = 14 if reste == 8 else reste
 	var n := Carte.normale(place.x, place.z).lerp(Vector3.UP, 0.3).normalized()
 	var x := n.cross(Vector3.BACK).normalized()
 	pierre.transform = Transform3D(Basis(x, n, x.cross(n)), place - n * 0.30)
 	add_child(pierre)
-	partie.vegetation.flore.batit(place, 1.6)
-	_lumiere.position = place + Vector3.UP * 2.4
+	partie.vegetation.flore.batit(place, 2.4)
+	_lumiere.position = place + Vector3.UP * 3.0
 	_lumiere.visible = true
 	_colonne.position = place + Vector3.UP * 199.0
 	_colonne.visible = true

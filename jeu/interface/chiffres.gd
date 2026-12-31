@@ -20,10 +20,11 @@ func _ready() -> void:
 	_serie = VBoxContainer.new()
 	_serie.add_theme_constant_override("separation", 1)
 	_serie.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_serie.offset_left = -136
-	_serie.offset_top = -30
+	_serie.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_serie.offset_top = 62
 	add_child(_serie)
 	_serie_texte = Style.ombre(Style.texte("", 34, Style.AMBRE))
+	_serie_texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_serie.add_child(_serie_texte)
 	_serie_barre = ProgressBar.new()
 	_serie_barre.show_percentage = false
@@ -120,5 +121,5 @@ func _process(delta: float) -> void:
 	if _serie.visible:
 		_serie_texte.text = "×%d" % s.combien
 		_serie_barre.value = s.reste / Serie.DUREE
-		_serie.pivot_offset = Vector2(0, _serie.size.y / 2.0)
+		_serie.pivot_offset = _serie.size / 2.0
 		_serie.scale = Vector2.ONE * (1.0 + 0.45 * _bond * _bond)

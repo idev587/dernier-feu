@@ -80,21 +80,18 @@ static func eclair(monde: Node, place: Vector3) -> void:
 	monde.add_child(l)
 	l.global_position = place + Vector3.UP
 	var boule := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 1.0
-	s.height = 2.0
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(5.0, 2.6, 0.9, 0.9)
-	s.material = m
-	boule.mesh = s
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.0
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://survie/eclair.gdshader")
+	m.render_priority = 9
+	q.material = m
+	boule.mesh = q
 	boule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.add_child(boule)
-	boule.scale = Vector3.ONE * 0.4
+	boule.scale = Vector3.ONE * 1.2
 	var t := l.create_tween()
-	t.tween_property(boule, "scale", Vector3.ONE * 3.6, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	t.parallel().tween_property(m, "albedo_color", Color(1.0, 0.25, 0.05, 0.0), 0.22)
+	t.tween_property(boule, "scale", Vector3.ONE * 5.0, 0.20).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.parallel().tween_method(func(f: float) -> void: m.set_shader_parameter("force", f), 1.0, 0.0, 0.26)
 	t.parallel().tween_property(l, "light_energy", 0.0, 0.42)
 	t.tween_callback(l.queue_free)

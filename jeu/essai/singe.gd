@@ -20,6 +20,8 @@ func _initialize() -> void:
 	for q in {"planche": 900, "fibre": 600, "pierre": 200, "silex": 60, "ble": 40, "compost": 5, "mais": 10, "patate": 6, "carotte": 9}: partie.inventaire.sac.ajoute(q, {"planche": 900, "fibre": 600, "pierre": 200, "silex": 60, "ble": 40, "compost": 5, "mais": 10, "patate": 6, "carotte": 9}[q])
 	for g in Culture.PLANTES: partie.inventaire.sac.ajoute(g, 12)
 	for o in ["hache", "pioche", "faucille", "seau"]: partie.inventaire.ajoute(o, 1)
+	for q: Dictionary in Schemas.LISTE: partie.progres.connus[q.cle] = true
+	partie.progres.dons.poids = 60; partie.progres.applique()
 	partie.inventaire.sac.ajoute("arbre_chene", 6)
 	var compte := {}
 	var fin := Partie.temps + minutes * 60.0
@@ -63,7 +65,7 @@ func _initialize() -> void:
 		controle(quoi)
 	print("actions : ", compte)
 	print("constructions ", partie.batiments.toutes().size(), ", maisons ", partie.batiments.groupes.size(), ", arbres coupés ", partie.vegetation.abattus().size(), ", rochers cassés ", partie.vegetation.scans.casses.size(), ", objectif « ", partie.objectif(), " »")
-	Partie.sauve = true; partie.enregistre(); var d := partie.lis(); Partie.sauve = false
+	Partie.sauve = true; partie.enregistre(true); var d := partie.lis(); Partie.sauve = false
 	print("sauvegarde relue : ", not d.is_empty(), " ", d.get("batiments", {}).get("maisons", []).size(), " maisons")
 	DirAccess.remove_absolute(Partie.FICHIER); DirAccess.remove_absolute(Partie.FICHIER + ".avant")
 	print("=== ", "RIEN À SIGNALER" if plaintes.is_empty() else str(plaintes))

@@ -29,7 +29,7 @@ func _initialize() -> void:
 		await confort()
 		await vol()
 		await le_ciel()
-		await atelier()
+		if not 'court' in OS.get_cmdline_user_args(): await atelier()
 		await schemas()
 	await corps()
 	await sauvegarde()
@@ -328,13 +328,15 @@ func corps() -> void:
 	verifie("courir fatigue", partie.vie.endurance < 90.0, partie.vie.endurance)
 	Input.action_release("avance"); Input.action_release("courir"); await attends(3.0)
 	verifie("on récupère", partie.vie.endurance > 90.0, partie.vie.endurance)
-	var ici := p.global_position
+	var bord := p.global_position                          # au bord de la rivière, les pieds dans l'eau
+	var ici := Carte.arrivee
 	partie.va(ici + Vector3.UP * 6.0); await attends(2.0)
 	print("       tombé de ", ici, " à ", p.global_position, " sol ", Carte.hauteur(ici.x, ici.z))
 	verifie("tomber de 6 m fait mal", partie.vie.sante < 95.0 and partie.vie.vivant, partie.vie.sante)
 	var objets := partie.inventaire.sac.cases.filter(func(c): return c != null).size()
 	var lit: Piece = partie.batiments.libres.filter(func(q): return q.quoi == "lit")[0]
 	lit.agit(partie)
+	partie.va(bord); await attends(0.3)                     # il meurt les pieds dans l'eau : son sac flotte, on doit pouvoir le reprendre
 	partie.vie.perd(500.0, "faim"); await attends(1.5)
 	verifie("mort", not partie.vie.vivant and partie.inventaire.sac.est_vide() and p.fige)
 	partie.ecran_de_mort.revient(); await attends(0.5)
@@ -343,13 +345,14 @@ func corps() -> void:
 	sacs = [sacs.back()] if not sacs.is_empty() else []
 	verifie("le sac est resté", sacs.size() == 1 and sacs[0].sac.cases.filter(func(c): return c != null).size() == objets, sacs.size())
 	if sacs.size() == 1:
-		partie.va(sacs[0].global_position + Vector3(1.2, 0.2, 0)); await attends(0.3); await regarde(sacs[0].global_position + Vector3.UP * 0.2)
-		print("     « ", partie.recolte.cible.get("texte"), " »")
+		partie.va(sacs[0].global_position + Vector3(1.2, 0.2, 0)); await attends(1.2); await regarde(sacs[0].global_position + Vector3.UP * 0.2)
+		print("     « ", partie.recolte.cible.get("texte"), " »  sac ", sacs[0].global_position, " joueur ", p.global_position, " vise ", vue.frappe.regarde(3.4).get("collider"), " libre ", partie.recolte.libre(), " outil ", partie.inventaire.outil(), " assis ", p.assis)
 		await touche("interagir"); await attends(0.2); partie.fenetre.tout_prendre(); await attends(0.1); partie.fenetre.ferme(); await attends(0.3)
 		verifie("on reprend tout", partie.inventaire.sac.cases.filter(func(c): return c != null).size() == objets and not is_instance_valid(sacs[0]), etat())
 
 func sauvegarde() -> void:
 	print("--- sauvegarde")
+	partie.largage.retire()                                # un colis encore fermé ne se garde pas, exprès
 	var avant := [partie.batiments.toutes().size(), partie.inventaire.sac.donnees(), partie.vie.faim, p.global_position, partie._etape, Partie.temps]
 	var coupes := partie.vegetation.abattus().size()
 	var t0 := Time.get_ticks_usec(); partie.enregistre(); print("     enregistrer : ", (Time.get_ticks_usec() - t0) / 1000.0, " ms")
@@ -697,7 +700,7 @@ func schemas() -> void:
 	var coffre := pose_ici("coffre", ici.x - 3, ici.z); coffre.sac.ajoute("planche", 50); coffre.sac.ajoute("fibre", 50); await attends(0.7)
 	i.ajoute("planche", 4)
 	verifie("on fabrique avec ce qu'il y a dans le coffre", i.fabrique(Recettes.pour("seau")) and coffre.sac.combien_de("planche") == 44 and n("planche") == 0, [coffre.sac.combien_de("planche"), n("planche")]); await attends(3.0)
-	partie.va(ici + Vector3(0, 0.1, 25)); await attends(0.7); verifie("de loin, le coffre ne compte plus", i.coffres.is_empty())
+	partie.va(plat(ici.x, ici.z + 34) + Vector3.UP * 0.1); await attends(0.7); verifie("de loin, le coffre ne compte plus", i.coffres.is_empty())
 	# le poids
 	var dons: int = g.dons.poids; g.dons.poids = 0; g.applique(); i.sac.cases.fill(null); i.ajoute("planche", 200); await attends(0.2)
 	verifie("50 kg de planches", absf(i.poids - 50.0) < 0.01, i.poids)
@@ -752,6 +755,7 @@ func schemas() -> void:
 	await attends(8.0); verifie("et on ramasse le bois", n("planche") > bois + 20, n("planche") - bois)
 	i.epingle = "etabli"; await attends(0.2); verifie("l'épingle s'affiche", partie.tableau._epingle.visible)
 	i.epingle = ""
+	partie.va(ici + Vector3(0, 0.1, 6)); await attends(0.5)
 
 
 func reveil() -> void:

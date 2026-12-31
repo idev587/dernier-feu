@@ -705,7 +705,7 @@ func pose_un_sac(objets: Array, place := joueur.global_position) -> void:
 			place.y = maxf(vu.position.y if not vu.is_empty() else h, h)
 		if cause_perdue(place):
 			place = monde.volcan._sur if monde.volcan._sur != Vector3.ZERO else Carte.arrivee
-		elif Carte.eau(place.x, place.z) > h + 1.2:
+		elif Carte.eau(place.x, place.z) > h + 0.45:
 			place.y = maxf(Carte.eau(place.x, place.z) - 0.25, h)          # il flotte, on peut le reprendre en nageant
 		elif place.y < h + 0.6:
 			place.y = h

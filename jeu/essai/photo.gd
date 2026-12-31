@@ -186,7 +186,7 @@ func joue() -> void:
 				RenderingServer.render_loop_enabled = true
 				root.disable_3d = false
 				for i in 3: await process_frame
-				printerr(r, ' ', Time.get_ticks_msec())
+				printerr(r, ' ', Time.get_ticks_msec(), ' exposition ', snappedf(monde.get_node('Ciel').environment.tonemap_exposure, 0.01), ' clarté ', snappedf(monde.get_node('Ciel').environment.ambient_light_energy, 0.01), ' ombre ', snappedf(monde._ombre, 0.01), ' arbres ', Carte.sous_les_arbres(p.global_position.x, p.global_position.z), ' soleil ', Carte.soleil(p.global_position.x, p.global_position.z), ' ici ', p.global_position.snappedf(0.1))
 				root.get_texture().get_image().save_jpg("/jeu/.essais/%s.jpg" % r, 0.92)
 				RenderingServer.render_loop_enabled = false
 				root.disable_3d = true

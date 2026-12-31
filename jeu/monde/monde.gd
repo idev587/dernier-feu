@@ -150,11 +150,15 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 	var ombre := 0.0
 	for p: Vector2 in [Vector2.ZERO, Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9)]:
 		ombre += maxf(Carte.sous_les_arbres(yeux.x + p.x, yeux.z + p.y), 1.0 - Carte.soleil(yeux.x + p.x, yeux.z + p.y)) / 5.0
-	var dedans := smoothstep(0.35, 0.88, ombre)
+	_regarde_l_ombre -= delta
+	if _regarde_l_ombre <= 0.0 and journee:
+		_regarde_l_ombre = 0.3
+		_ombre = ombre_des_arbres(yeux)
+	ombre = maxf(ombre, _ombre * 0.80)
 	var touffu := Carte.sous_bois(yeux.x, yeux.z)           # en pleine jungle, encore plus
 	k = 1.0 if delta <= 0.0 else 1.0 - exp(-0.9 * delta)
-	var ouverture := lerpf(1.0, lerpf(1.60, 1.70, touffu), dedans)
-	var clarte := lerpf(1.0, lerpf(2.7, 3.7, touffu), dedans)
+	var ouverture := lerpf(1.0, lerpf(1.60, 1.70, touffu), smoothstep(0.22, 0.86, ombre))
+	var clarte := lerpf(1.0, lerpf(2.7, 3.7, touffu), smoothstep(0.10, 0.80, ombre))      # à la lisière aussi, l'ombre reste lisible
 	if partie and partie.batiments.a_l_abri(yeux):          # dans une maison, l'œil s'ouvre encore plus
 		ouverture = 2.15
 		clarte = lerpf(3.0, 4.6, journee._dernier.jour)
@@ -166,6 +170,42 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 		k = 1.0 - exp(-2.4 * delta)
 	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * ouverture, k)
 	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * clarte, k)
+
+
+var _ombre := 0.0
+var _regarde_l_ombre := 0.0
+var _houppiers := {}                    # modèle d'arbre → [centre du feuillage, rayon]
+
+## La carte connaît l'ombre des forêts, pas celle d'un arbre seul. On regarde donc si un feuillage est entre le soleil
+## et l'endroit qu'on a devant les pieds : 0 en plein soleil, 1 tout à l'ombre.
+func ombre_des_arbres(yeux: Vector3) -> float:
+	var debut := Time.get_ticks_usec()
+	var soleil: Vector3 = journee._dernier.astre
+	if soleil.y < 0.08 or Journee.nuit():
+		return 0.0
+	var avant: Vector3 = -personnage.get_node("Vue").camera.global_basis.z
+	avant = Vector3(avant.x, 0, avant.z).normalized()
+	var points: Array[Vector3] = [yeux, yeux + avant * 2.5 + Vector3.DOWN * 1.4, yeux + avant * 6.0 + Vector3.DOWN * 1.2]
+	var ombres: Array[float] = [0.0, 0.0, 0.0]
+	for p: Vegetation.Plant in vegetation._presents:
+		for a: Variant in p.noeuds:
+			if not is_instance_valid(a) or a.coups_restants <= 0:
+				continue
+			var nom: String = a.get_meta("fichier", "")
+			if not _houppiers.has(nom):
+				var f := a.get_node_or_null("Feuilles0") as MeshInstance3D
+				var b := f.mesh.get_aabb() if f else AABB()
+				_houppiers[nom] = [b.get_center(), (b.size.x + b.size.z) * 0.21]
+			var h: Array = _houppiers[nom]
+			var rayon: float = h[1] * p.taille
+			var centre: Vector3 = a.global_transform * (h[0] as Vector3)
+			for i in 3:
+				var d := centre - points[i]
+				var t := d.dot(soleil)
+				if t > 0.0:
+					ombres[i] += maxf(1.25 - (d - soleil * t).length() / maxf(rayon, 0.1), 0.0) * 1.6
+	Fluidite.mesure("ombre", Time.get_ticks_usec() - debut)
+	return (minf(ombres[0], 1.0) + minf(ombres[1], 1.0) + minf(ombres[2], 1.0)) / 3.0
 
 
 func fait_le_soleil() -> void:

@@ -109,7 +109,7 @@ def pioche_etoile():
 def longue_vue():
     """Trois tubes qui s'emboîtent, le long de Y ; on regarde par le bas."""
     f = Forme(126); lai = (1., 1., 1., 1); tour(f, [(.0175, -.140), (.0225, -.138), (.0225, -.118), (.0185, -.112), (.0185, -.020)], 'laiton', 26, (.3, 1.), lai); tour(f, [(.0215, -.024), (.0240, -.020), (.0240, -.006), (.0225, .0), (.0225, .110)], 'laiton', 26, (.3, 1.), lai); tour(f, [(.0262, .100), (.0285, .104), (.0285, .118), (.0268, .122), (.0268, .236), (.0300, .240), (.0300, .262), (.0275, .265)], 'laiton', 26, (.3, 1.), lai)
-    f.rondin((0, .126, 0), (0, .232, 0), .0280, .0280, 22, 3, 'bois', 0, .55, False, .22); ficelle(f, .004, .096, .0232, .0232, 13, 0, .0024); q = np.linspace(0, 6.283, 25)
+    tour(f, [(.0270, .123), (.0292, .127), (.0292, .231), (.0270, .235)], 'bois', 26, (.30, .16), (.52, .46, .42, 1)); ficelle(f, .004, .096, .0232, .0232, 13, 0, .0024); q = np.linspace(0, 6.283, 25)
     for y, sg, ra in ((.262, 1, .0272), (-.139, -1, .0172)): f.ajoute('brillant', np.vstack([[0, y, 0], np.c_[np.cos(q) * ra, np.full(25, y), np.sin(q) * ra]]), np.tile([0, sg, 0], (26, 1)), np.zeros((26, 2)), np.c_[np.zeros(24, int), np.arange(1, 25), np.arange(2, 26)] if sg < 0 else np.c_[np.zeros(24, int), np.arange(2, 26), np.arange(1, 25)], (.10, .16, .22, .02))
     return f
 

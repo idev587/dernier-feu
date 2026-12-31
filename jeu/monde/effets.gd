@@ -34,7 +34,16 @@ static func prepare(parent: Node, place: Vector3) -> void:
 		nuage(parent, place, 1, 0.5, Vector2(0.01, 0.01), 0.0, Vector3.ZERO, Vector3.UP, Vector2.ZERO, c)
 	var dedans := ShaderMaterial.new()
 	dedans.shader = Chute.DEDANS
-	for matiere: Material in [PlancheVolante.forme().surface_get_material(0), Chute.matiere_de_la_cassure(), dedans]:
+	var toutes: Array[Material] = [PlancheVolante.forme().surface_get_material(0), Chute.matiere_de_la_cassure(), dedans]
+	for f: String in ["ob_fibre", "ob_baie", "ob_pierre", "ob_fiole", "ob_etoile", "ob_charbon"]:       # ce qui vole vers le sac
+		var forme := Modeles.forme(f)
+		for i in forme.get_surface_count():
+			toutes.append(forme.surface_get_material(i))
+	for s: Shader in [preload("res://survie/point_faible.gdshader"), preload("res://survie/eclair.gdshader"), preload("res://survie/bulle.gdshader")]:
+		var neuf := ShaderMaterial.new()
+		neuf.shader = s
+		toutes.append(neuf)
+	for matiere in toutes:
 		var n := MeshInstance3D.new()
 		var b := BoxMesh.new()
 		b.size = Vector3.ONE * 0.01

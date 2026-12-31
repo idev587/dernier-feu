@@ -522,7 +522,7 @@ func liste_des_recettes(ou: String) -> void:
 			continue
 		var fois := partie.inventaire.combien_de_fois(r.cout)
 		rangee.add_child(bouton_epingle(r.quoi))
-		if not Objets.fiche(r.quoi).has("usure"):
+		if Objets.genre(r.quoi) != Objets.Genre.OUTIL:
 			var cinq := Style.bouton("×5", fabrique.bind(r, 5), 20)
 			cinq.disabled = fois < 2
 			cinq.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -79,7 +79,7 @@ func creuse(place: Vector3, force := 1) -> void:
 			creux[i] = Vector4(nouveau.x, nouveau.y, nouveau.z, minf(c.w + de_plus, maximum))
 			montre_les_creux()
 			return
-	creux.append(Vector4(place.x, place.y, place.z, de_plus * 1.5))
+	creux.append(Vector4(place.x, place.y, place.z, minf(de_plus * 1.5, maximum)))
 	montre_les_creux()
 
 
