@@ -60,13 +60,14 @@ func contenu() -> Variant:
 
 func montre(choisie := false) -> void:
 	var c = contenu()
-	_style.border_color = Style.AMBRE if choisie else Color(1, 1, 1, 0.0)
+	var q: int = c.get("q", 0) if c != null else 0
+	_style.border_color = Style.AMBRE if choisie else Color(Objets.QUALITES[q][2], 0.75) if q > 0 else Color(1, 1, 1, 0.0)
 	_image.texture = Objets.image(c.quoi) if c != null else null
 	_nombre.text = str(c.combien) if c != null and c.combien > 1 else ""
 	_usure.visible = c != null and c.has("etat")
 	if _usure.visible:
 		var f := Objets.fiche(c.quoi)
-		var part: float = float(c.etat) / float(f.get("usure", f.get("eau", 1)))
+		var part: float = float(c.etat) / (float(f.get("usure", f.get("eau", 1))) * (Objets.QUALITES[q][1] if f.has("usure") else 1.0))
 		_usure.size.x = (cote - 18) * clampf(part, 0.0, 1.0)
 		_usure.color = Color(0.36, 0.66, 1.0) if f.has("eau") else Color(0.55, 0.85, 0.40).lerp(Color(0.95, 0.35, 0.25), 1.0 - part)
 

@@ -1,7 +1,7 @@
 class_name Fenetre
 extends CanvasLayer
 ## La fenêtre du sac (Tab). À gauche : ce qu'on a. À droite : ce qu'on peut faire ici —
-## fabriquer, cuisiner devant un feu, ranger dans un coffre, semer dans une parcelle.
+## fabriquer, apprendre des schémas, améliorer ses compétences, cuisiner devant un feu, écraser au mortier, ranger dans un coffre, semer dans une parcelle.
 
 const COLONNES := 9
 
@@ -20,7 +20,11 @@ var _refaire := false
 var _barre_feu: Label
 var _atelier: Label                     # ce qui est en train d'être fabriqué
 var _avance: ProgressBar
-var _page := "fabriquer"                # fabriquer, toi ou defis, quand on ouvre juste son sac
+var _page := "fabriquer"                # fabriquer, schemas, toi ou defis, quand on ouvre juste son sac
+var _schema := ""                       # le schéma dont on lit la fiche
+var _fiche: VBoxContainer
+var _tuiles := {}                       # schéma → sa tuile
+var _poids: Label
 var _defile: ScrollContainer
 var _hauteur := 0
 
@@ -48,6 +52,9 @@ func _ready() -> void:
 	var titre := Style.texte("Ton sac", 30)
 	titre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tete.add_child(titre)
+	tete.add_theme_constant_override("separation", 16)
+	_poids = Style.texte("", 20, Style.GRIS)
+	tete.add_child(_poids)
 	tete.add_child(Style.bouton("Ranger", func() -> void: partie.inventaire.sac.trie(Inventaire.BARRE), 18))
 	var grille := GridContainer.new()
 	grille.columns = COLONNES
@@ -72,7 +79,7 @@ func _ready() -> void:
 	gauche.add_child(_aide)
 
 	_droite = panneau("")
-	_droite.custom_minimum_size.x = 540
+	_droite.custom_minimum_size.x = 590
 	_atelier = Style.texte(" ", 18, Style.AMBRE)
 	gauche.add_child(_atelier)
 	_avance = ProgressBar.new()
@@ -175,13 +182,16 @@ func _process(_delta: float) -> void:
 	_avance.visible = not file.is_empty()
 	_atelier.text = " "
 	if not file.is_empty():
-		_avance.value = 1.0 - file[0].reste / file[0].recette.duree
+		_avance.value = 1.0 - file[0].reste * partie.inventaire.adresse / file[0].recette.duree
 		_atelier.text = "En cours : %s%s" % [Objets.nom(file[0].recette.quoi), "   (encore %d après)" % (file.size() - 1) if file.size() > 1 else ""]
 	if _barre_feu and piece and piece.foyer:
 		_barre_feu.text = "Le feu brûle encore %d s" % int(piece.foyer.bois) if piece.foyer.brule() else "Il pleut dessus : il lui faut un toit." if piece.foyer.noye else "Le feu est éteint : ajoute une planche."
 
 
 func montre() -> void:
+	var i := partie.inventaire
+	_poids.text = "%s / %d kg" % [String.num(i.poids, 1).trim_suffix(".0"), roundi(i.poids_max)]
+	_poids.add_theme_color_override("font_color", Style.ROUGE if i.poids > i.poids_max else Style.AMBRE if i.poids > i.poids_max * 0.85 else Style.GRIS)
 	for c in _cases:
 		c.montre(c.numero == partie.inventaire.choisi and c.numero < Inventaire.BARRE)
 	for c in _autres:
@@ -224,27 +234,29 @@ func montre_la_droite() -> void:
 			b.disabled = partie.inventaire.combien_de("planche") < 1
 			_droite.add_child(b)
 			liste_des_recettes(quoi)
-		"compost":
-			_droite.add_child(Style.texte("Bac à compost", 30))
-			liste_des_recettes("compost")
+		"compost", "mortier", "etabli":
+			_droite.add_child(Style.texte(Pieces.nom(quoi), 30))
+			_droite.add_child(Style.texte(Pieces.FICHES[quoi].aide, 18, Style.GRIS))
+			liste_des_recettes(quoi)
 		"parcelle":
 			liste_des_graines()
 		_:
 			var onglets := HBoxContainer.new()
 			onglets.add_theme_constant_override("separation", 8)
 			_droite.add_child(onglets)
-			for o: Array in [["fabriquer", "Fabriquer"], ["toi", "Toi" + ("  (%d)" % partie.progres.points if partie.progres.points > 0 else "")], ["defis", "Défis"]]:
-				var b := Style.bouton(o[1], ouvre_la_page.bind(o[0]), 23)
+			for o: Array in [["fabriquer", "Fabriquer"], ["schemas", "Schémas" + ("  (%d)" % partie.progres.savoir if partie.progres.savoir > 0 else "")], ["toi", "Toi" + ("  (%d)" % partie.progres.points if partie.progres.points > 0 else "")], ["defis", "Défis"]]:
+				var b := Style.bouton(o[1], ouvre_la_page.bind(o[0]), 21)
 				b.modulate = Color.WHITE if _page == o[0] else Color(1, 1, 1, 0.50)
 				onglets.add_child(b)
 			match _page:
 				"toi": page_toi()
+				"schemas": page_schemas()
 				"defis": page_defis()
 				_:
 					liste_des_recettes("main")
-					var note := Style.texte("Pour bâtir une maison, un feu, un four ou des cultures : ferme le sac et appuie sur B.", 18, Style.GRIS)
+					var note := Style.texte("Pour bâtir une maison, un feu, un mortier ou des cultures : ferme le sac et appuie sur B.", 18, Style.GRIS)
 					note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					note.custom_minimum_size.x = 480
+					note.custom_minimum_size.x = 540
 					_droite.add_child(note)
 
 
@@ -257,12 +269,12 @@ func ouvre_la_page(nom: String) -> void:
 
 
 ## Une liste qu'on fait défiler ; elle garde sa place quand la page est refaite.
-func defile(haut := 590.0) -> VBoxContainer:
+func defile(haut := 600.0) -> VBoxContainer:
 	if is_instance_valid(_defile):
 		_hauteur = _defile.scroll_vertical
 	_defile = ScrollContainer.new()
 	_defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_defile.custom_minimum_size = Vector2(560, haut)
+	_defile.custom_minimum_size = Vector2(590, haut)
 	_droite.add_child(_defile)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 9)
@@ -280,40 +292,164 @@ func remets_la_hauteur(d: ScrollContainer, ou: int) -> void:
 
 func page_toi() -> void:
 	var g := partie.progres
-	_droite.add_child(Style.texte("Niveau %d" % g.niveau, 30, Style.AMBRE))
+	var tete := HBoxContainer.new()
+	_droite.add_child(tete)
+	var n := Style.texte("Niveau %d" % g.niveau, 30, Style.AMBRE)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(n)
+	tete.add_child(Style.texte("%d point%s à dépenser" % [g.points, "s" if g.points > 1 else ""] if g.points > 0 else "Un point à chaque niveau", 21, Style.VERT if g.points > 0 else Style.GRIS))
 	_droite.add_child(barre(g.xp, Progres.palier(g.niveau), 9, Style.AMBRE))
 	_droite.add_child(Style.texte("%d sur %d d'expérience" % [int(g.xp), int(Progres.palier(g.niveau))], 18, Style.GRIS))
-	_droite.add_child(Style.texte("%d point%s à dépenser" % [g.points, "s" if g.points > 1 else ""] if g.points > 0 else "Un point à chaque niveau", 21, Style.VERT if g.points > 0 else Style.GRIS))
+	var liste := defile(612.0)
+	liste.add_theme_constant_override("separation", 5)
 	for d: String in Progres.DONS:
+		var fiche: Array = Progres.DONS[d]
 		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", Style.boite(Style.CASE, 12, 12))
-		_droite.add_child(p)
+		p.add_theme_stylebox_override("panel", Style.boite(Style.CASE, 12, 3))
+		liste.add_child(p)
 		var rangee := HBoxContainer.new()
 		rangee.add_theme_constant_override("separation", 14)
 		p.add_child(rangee)
+		var signe := Style.image(load("res://interface/signes/%s.svg" % fiche[3]), 34)
+		signe.modulate = Style.AMBRE if g.dons[d] > 0 else Style.GRIS
+		rangee.add_child(signe)
 		var colonne := VBoxContainer.new()
 		colonne.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		colonne.add_theme_constant_override("separation", 0)
+		colonne.add_theme_constant_override("separation", -4)
 		rangee.add_child(colonne)
-		colonne.add_child(Style.texte("%s   %d / %d" % [Progres.DONS[d][0], g.dons[d], Progres.DONS[d][2]], 23))
-		colonne.add_child(Style.texte(Progres.DONS[d][1] + " par point", 18, Style.GRIS))
-		var b := Style.bouton("  +  ", ameliore.bind(d), 24)
-		b.disabled = g.points <= 0 or g.dons[d] >= Progres.DONS[d][2]
+		colonne.add_child(Style.texte(fiche[0], 21))
+		colonne.add_child(Style.texte(fiche[1], 16, Style.GRIS))
+		var v := Style.texte(g.valeur(d), 25, Style.BLANC if g.dons[d] == 0 else Style.VERT)
+		v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rangee.add_child(v)
+		var b := Style.bouton(" + ", ameliore.bind(d), 24)
+		b.disabled = g.points <= 0 or g.dons[d] >= fiche[2]
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rangee.add_child(b)
-	for n in range(g.niveau + 1, Progres.MAXI):
-		var neuf := Progres.nouveautes(n)
-		if not neuf.is_empty():
-			var l := Style.texte("Au niveau %d : %s" % [n, ", ".join(neuf)], 18, Style.GRIS)
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size.x = 520
-			_droite.add_child(l)
-			break
+
+
+# ---------------------------------------------------------------- les schémas
+## Une rangée de tuiles par niveau. On clique sur une tuile pour lire sa fiche, en bas, et l'apprendre.
+func page_schemas() -> void:
+	var g := partie.progres
+	_droite.add_child(Style.texte("%d point%s de schéma" % [g.savoir, "s" if g.savoir > 1 else ""], 23, Style.VERT if g.savoir > 0 else Style.GRIS))
+	var liste := defile(498.0)
+	liste.add_theme_constant_override("separation", 6)
+	_tuiles.clear()
+	var par_niveau := {}
+	for s: Dictionary in Schemas.LISTE:
+		if not par_niveau.has(s.niveau):
+			par_niveau[s.niveau] = []
+		par_niveau[s.niveau].append(s)
+	for n: int in par_niveau:
+		var rangee := HBoxContainer.new()
+		rangee.add_theme_constant_override("separation", 7)
+		liste.add_child(rangee)
+		var repere := Style.texte("Niv. %d" % n, 18, Style.AMBRE if g.niveau >= n else Style.GRIS)
+		repere.custom_minimum_size.x = 58
+		rangee.add_child(repere)
+		for s: Dictionary in par_niveau[n]:
+			var t := TuileDeSchema.new()
+			t.fenetre = self
+			t.cle = s.cle
+			_tuiles[s.cle] = t
+			rangee.add_child(t)
+	_fiche = VBoxContainer.new()
+	_fiche.add_theme_constant_override("separation", 4)
+	_fiche.custom_minimum_size.y = 128
+	_droite.add_child(_fiche)
+	if _schema == "":
+		for s: Dictionary in Schemas.LISTE:
+			if g.refus(s.cle) == "":
+				_schema = s.cle
+				break
+		if _schema != "":
+			montre_la_tuile(_schema)
+	montre_la_fiche()
+
+
+## Fait défiler la liste jusqu'à ce schéma.
+func montre_la_tuile(cle: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(_defile) and _tuiles.has(cle) and is_instance_valid(_tuiles[cle]):
+		_tuiles[cle].montre()
+		_defile.ensure_control_visible(_tuiles[cle])
+
+
+func choisit_le_schema(cle: String) -> void:
+	var avant := _schema
+	_schema = cle
+	for c: String in [avant, cle]:
+		if _tuiles.has(c):
+			_tuiles[c].montre()
+	Sons.joue_ici(self, "clic", -20.0)
+	montre_la_fiche()
+
+
+func montre_la_fiche() -> void:
+	for n in _fiche.get_children():
+		n.queue_free()
+	if _schema == "":
+		_fiche.add_child(Style.texte("Clique sur un schéma pour voir ce qu'il débloque.", 18, Style.GRIS))
+		return
+	var g := partie.progres
+	var s := Schemas.fiche(_schema)
+	var rangee := HBoxContainer.new()
+	rangee.add_theme_constant_override("separation", 14)
+	_fiche.add_child(rangee)
+	var nom := Style.texte(s.nom, 25)
+	nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rangee.add_child(nom)
+	var refus := g.refus(_schema)
+	if g.connus.has(_schema):
+		rangee.add_child(Style.texte("Appris", 21, Style.VERT))
+	else:
+		var b := Style.bouton("Apprendre  (%d points)" % s.points if refus == "" or refus.begins_with("Il manque") else refus, apprends, 20)
+		b.disabled = refus != ""
+		rangee.add_child(b)
+	var donne: Array = s.donne.map(func(q: String) -> String: return Pieces.nom(q) if Pieces.FICHES.has(q) else Objets.nom(q))
+	var premier: String = s.donne[0]
+	var ligne := Style.texte(("Donne : " + ", ".join(donne) + ".  " if donne.size() > 1 else "") + (Pieces.FICHES[premier].aide if Pieces.FICHES.has(premier) else Objets.aide(premier)), 17, Style.GRIS)
+	ligne.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ligne.custom_minimum_size.x = 580
+	_fiche.add_child(ligne)
+	var cout := HBoxContainer.new()
+	cout.add_theme_constant_override("separation", 5)
+	_fiche.add_child(cout)
+	Tableau.montre_un_cout(cout, Pieces.FICHES[premier].cout if Pieces.FICHES.has(premier) else Recettes.pour(premier).get("cout", {}), partie.inventaire, 24, 17)
+	if g.connus.has(_schema):
+		cout.add_child(bouton_epingle(premier))
+
+
+func apprends() -> void:
+	if partie.progres.apprends(_schema):
+		Sons.joue_ici(self, "schema", -9.0)
+		_refaire = true
+
+
+## La punaise : le prix reste affiché à l'écran pendant qu'on cherche les matériaux.
+func bouton_epingle(quoi: String) -> Button:
+	var mis := partie.inventaire.epingle == quoi
+	var b := Style.bouton("", func() -> void:
+		partie.inventaire.epingle = "" if mis else quoi
+		_refaire = true
+		Sons.joue_ici(self, "clic", -20.0), 18)
+	b.icon = load("res://interface/signes/epingle.svg")
+	b.expand_icon = true
+	b.custom_minimum_size = Vector2(44, 40)
+	for etat: String in ["normal", "hover", "pressed"]:
+		var boite := Style.boite(Color(1, 1, 1, 0.05 if etat == "normal" else 0.14), 10, 7)
+		b.add_theme_stylebox_override(etat, boite)
+	b.modulate = Color(0.55, 0.80, 1.0) if mis else Color(1, 1, 1, 0.55)
+	b.tooltip_text = "Garder le prix affiché à l'écran"
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return b
 
 
 func ameliore(don: String) -> void:
 	if partie.progres.depense(don):
-		Sons.joue_ici(self, "fini", -14.0, 1.3)
+		Sons.joue_ici(self, "note", -11.0, 1.2)
 
 
 func barre(valeur: float, maxi_: float, haut: float, couleur: Color) -> ProgressBar:
@@ -352,43 +488,69 @@ func page_defis() -> void:
 
 
 func liste_des_recettes(ou: String) -> void:
-	var liste := defile(590.0 if ou == "main" else 480.0)
-	for r: Dictionary in Recettes.de(ou):
-		var ferme: bool = partie.progres.niveau < r.get("niveau", 1)
+	var g := partie.progres
+	var liste := defile(600.0 if ou == "main" else 540.0 if ou in ["mortier", "etabli"] else 480.0)
+	var recettes := Recettes.de(ou)
+	recettes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(g.connait(a.quoi)) * 100 - Recettes.LISTE.find(a) > int(g.connait(b.quoi)) * 100 - Recettes.LISTE.find(b))
+	for r: Dictionary in recettes:
+		var ferme := not g.connait(r.quoi)
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", Style.boite(Style.CASE, 12, 10))
 		liste.add_child(p)
 		p.modulate = Color(1, 1, 1, 0.45) if ferme else Color.WHITE
 		var rangee := HBoxContainer.new()
-		rangee.add_theme_constant_override("separation", 14)
+		rangee.add_theme_constant_override("separation", 9)
 		p.add_child(rangee)
-		rangee.add_child(Style.image(Objets.image(r.quoi), 64))
+		rangee.add_child(Style.image(Objets.image(r.quoi), 62))
 		var colonne := VBoxContainer.new()
 		colonne.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		colonne.alignment = BoxContainer.ALIGNMENT_CENTER
 		colonne.add_theme_constant_override("separation", 2)
 		rangee.add_child(colonne)
-		colonne.add_child(Style.texte(Objets.nom(r.quoi), 23))
+		colonne.add_child(Style.texte(Objets.nom(r.quoi) + ("  ×%d" % r.combien if r.get("combien", 1) > 1 else ""), 22))
 		var cout := HBoxContainer.new()
 		cout.add_theme_constant_override("separation", 5)
 		colonne.add_child(cout)
-		Tableau.montre_un_cout(cout, r.cout, partie.inventaire.sac, 26, 18)
+		Tableau.montre_un_cout(cout, r.cout, partie.inventaire, 25, 17)
 		p.mouse_entered.connect(func() -> void:
 			_aide_nom.text = Objets.nom(r.quoi)
 			_aide.text = Objets.aide(r.quoi))
-		var b := Style.bouton("Niveau %d" % r.niveau if ferme else {"feu": "Cuire", "marmite": "Cuisiner", "four": "Fondre"}.get(ou, "Fabriquer"), fabrique.bind(r))
-		b.disabled = ferme or not partie.inventaire.sac.a_tout(r.cout)
+		if ferme:
+			var s := Style.bouton("Niveau %d" % Schemas.fiche(Schemas.pour(r.quoi)).niveau if g.niveau < Schemas.fiche(Schemas.pour(r.quoi)).niveau else "Apprendre", va_au_schema.bind(Schemas.pour(r.quoi)), 20)
+			s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			rangee.add_child(s)
+			continue
+		var fois := partie.inventaire.combien_de_fois(r.cout)
+		rangee.add_child(bouton_epingle(r.quoi))
+		if not Objets.fiche(r.quoi).has("usure"):
+			var cinq := Style.bouton("×5", fabrique.bind(r, 5), 20)
+			cinq.disabled = fois < 2
+			cinq.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			rangee.add_child(cinq)
+		var b := Style.bouton({"feu": "Cuire", "marmite": "Cuisiner", "four": "Fondre", "mortier": "Écraser"}.get(ou, "Fabriquer"), fabrique.bind(r), 20)
+		b.disabled = fois < 1
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rangee.add_child(b)
 
 
-func fabrique(r: Dictionary) -> void:
+func va_au_schema(cle: String) -> void:
+	piece = null
+	_schema = cle
+	ouvre_la_page("schemas")
+	await get_tree().process_frame
+	montre_la_tuile(cle)
+
+
+func fabrique(r: Dictionary, fois := 1) -> void:
 	if r.ou in ["feu", "marmite", "four"] and not piece.foyer.brule():
 		dis("Le feu est éteint : ajoute une planche.")
 		return
-	if partie.inventaire.fabrique(r):
-		Sons.joue_ici(self, "fabrique", -13.0, randf_range(0.95, 1.05))
+	var n := 0
+	while n < fois and partie.inventaire.fabrique(r):
+		n += 1
 		partie.a_fait("fabriquer_" + r.quoi)
+	if n > 0:
+		Sons.joue_ici(self, "pilon" if r.ou == "mortier" else "fabrique", -13.0, randf_range(0.95, 1.05))
 
 
 func liste_des_graines() -> void:
@@ -449,7 +611,8 @@ func explique(c: Case) -> void:
 	var o = c.contenu()
 	if o == null:
 		return
-	_aide_nom.text = Objets.nom(o.quoi)
+	var kilos: float = Objets.poids(o.quoi) * o.combien
+	_aide_nom.text = Objets.nom_entier(o) + "    %s kg" % String.num(kilos, 2 if kilos < 1.0 else 1).trim_suffix(".0")
 	_aide.text = Objets.aide(o.quoi)
 
 
@@ -514,3 +677,45 @@ class FondDeFenetre extends ColorRect:
 
 	func _drop_data(_ou: Vector2, d: Variant) -> void:
 		fenetre.jette(d)
+
+
+## Un schéma dans la grille : gris s'il est encore trop haut, ambre s'il est à portée, vert quand il est appris.
+class TuileDeSchema extends Panel:
+	var fenetre: Fenetre
+	var cle := ""
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(164, 66)
+		var i := Style.image(Schemas.image(cle), 54)
+		i.position = Vector2(4, 6)
+		i.size = Vector2(54, 54)
+		add_child(i)
+		var l := Style.texte("", 15, Style.AMBRE)
+		l.position = Vector2(62, 43)
+		add_child(l)
+		var n := Style.texte(Schemas.fiche(cle).nom, 15)
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		n.add_theme_constant_override("line_spacing", -5)
+		n.position = Vector2(62, 4)
+		add_child(n)
+		n.size = Vector2(98, 38)
+		montre()
+
+	func montre() -> void:
+		var g := fenetre.partie.progres
+		var su: bool = g.connus.has(cle)
+		var refus := g.refus(cle)
+		var choisi: bool = fenetre._schema == cle
+		add_theme_stylebox_override("panel", Style.bordee(Color(0.62, 0.90, 0.48, 0.16) if su else Style.CASE_VIVE if refus == "" else Style.CASE,
+			Color.WHITE if choisi else Color(0.62, 0.90, 0.48, 0.55) if su else Style.AMBRE if refus == "" else Color(1, 1, 1, 0.0), 10, 2))
+		(get_child(0) as CanvasItem).modulate = Color.WHITE if su or refus == "" else Color(0.55, 0.56, 0.60, 0.65)
+		(get_child(1) as Label).text = "" if su else "%d points" % Schemas.fiche(cle).points
+		(get_child(2) as Label).modulate.a = 1.0 if su or refus == "" else 0.55
+		(get_child(1) as Label).add_theme_color_override("font_color", Style.AMBRE if refus == "" else Style.GRIS)
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			var encore: bool = fenetre._schema == cle and e.double_click
+			fenetre.choisit_le_schema(cle)
+			if encore:
+				fenetre.apprends()

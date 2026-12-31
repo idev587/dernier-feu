@@ -17,6 +17,11 @@ var course := 0.0                       # 0 en marche, 1 en pleine course
 var souris := Vector2.ZERO              # vitesse récente de la souris, pour les bras
 var choc := 0.0                         # enfoncement au moment où on retombe
 
+var abaisse := 0.0                      # de combien les yeux descendent (accroupi, glissade)
+var glisse := 0.0                       # 1 en pleine glissade
+var recul_champ := 0.0                  # un petit coup de zoom qui se calme (choc, trouvaille)
+var longue_vue := 0.0                   # 1 : l'œil dans la longue-vue
+
 var frappe: Frappe                      # les coups de poing
 
 var _secousse := 0.0                    # 0 à 1 : l'image tremble, puis se calme
@@ -39,14 +44,22 @@ func _ready() -> void:
 	add_child(frappe)
 	joueur.atterri.connect(_atterri)
 	joueur.saute.connect(_saute)
+	joueur.se_hisse.connect(func(duree: float) -> void:
+		frappe.geste("grimpe")
+		Sons.joue_ici(self, "cueille_1", -17.0, 0.62)
+		_choc_vitesse -= 0.35)
+	joueur.glissade.connect(func() -> void:
+		Sons.joue_ici(self, "cueille_%d" % randi_range(1, 3), -9.0, 0.55)
+		_choc_vitesse -= 0.9)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## « _input » et non « _unhandled_input » : la caméra reçoit la souris avant l'interface, rien à l'écran ne peut la bloquer.
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Touches.en_jeu() and not (joueur.fige and Touches.essai):
-		lacet -= e.relative.x * SOURIS * Options.souris
-		tangage = clampf(tangage - e.relative.y * SOURIS * Options.souris, -LIMITE, LIMITE)
+		var vite := SOURIS * Options.souris * lerpf(1.0, 0.25, longue_vue)
+		lacet -= e.relative.x * vite
+		tangage = clampf(tangage - e.relative.y * vite, -LIMITE, LIMITE)
 		souris += e.relative
 
 
@@ -55,9 +68,12 @@ func _process(delta: float) -> void:
 	joueur.tangage = tangage
 	avance_la_foulee(delta)
 
-	# Ressort du choc : ça descend vite et ça remonte en douceur.
-	_choc_vitesse += (-choc * 170.0 - _choc_vitesse * 21.0) * delta
-	choc += _choc_vitesse * delta
+	# Ressort du choc : ça descend vite et ça remonte en douceur. Par petits pas : après une image très longue, il ne s'emballe pas.
+	var pas_ := ceili(minf(delta, 0.25) / 0.017)
+	for k in pas_:
+		var d := minf(delta, 0.25) / pas_
+		_choc_vitesse += (-choc * 170.0 - _choc_vitesse * 21.0) * d
+		choc += _choc_vitesse * d
 
 	# La tête monte et descend à chaque pas. En marchant, c'est rond ; en courant, on décolle un peu
 	# et le bas du mouvement est plus sec : c'est le pied qui se pose.
@@ -73,16 +89,24 @@ func _process(delta: float) -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, lacet), corps)
 
 	var marche_cote := joueur.velocity.dot(global_basis.x) / Personnage.COURSE
-	_penche = lerpf(_penche, -marche_cote * 0.022, 1.0 - exp(-7.0 * delta))
+	glisse = lerpf(glisse, 1.0 if joueur.en_glissade else 0.0, 1.0 - exp(-10.0 * delta))
+	abaisse = lerpf(abaisse, 0.86 if joueur.en_glissade else 0.72 if joueur.baisse else 0.0, 1.0 - exp(-13.0 * delta))
+	var virage := clampf(souris.x * 0.00016, -0.020, 0.020) * pas          # on se penche dans les virages
+	_penche = lerpf(_penche, -marche_cote * 0.034 - virage + glisse * 0.055, 1.0 - exp(-8.0 * delta))
+	var grimpe := sin(joueur.hisse * PI) if joueur.hisse < 1.0 else 0.0
+	var remous := sin(Time.get_ticks_msec() * 0.0011) * 0.012 if joueur.plonge else 0.0
+	recul_champ = lerpf(recul_champ, 0.0, 1.0 - exp(-11.0 * delta))
 
-	camera.position = Vector3(cote, YEUX + haut + choc + suit_le_sol(corps.y, delta), 0)
+	camera.position = Vector3(cote, YEUX - abaisse + haut * (1.0 - glisse) + choc + suit_le_sol(corps.y, delta), 0)
 	camera.rotation = Vector3(
-		tangage + choc * 0.35 + (foulee - 0.5) * pas * lerpf(0.0030, 0.0075, course),
+		tangage + choc * 0.35 + (foulee - 0.5) * pas * lerpf(0.0030, 0.0075, course) - grimpe * 0.13,
 		0.0,
-		_penche + cos(phase) * pas * lerpf(0.0022, 0.0062, course))
-	camera.fov = Options.champ * lerpf(1.0, CHAMP_COURSE / CHAMP, course)
+		_penche + cos(phase) * pas * lerpf(0.0022, 0.0062, course) * (1.0 - glisse) + grimpe * 0.045 + remous)
+	camera.fov = Options.champ * (lerpf(1.0, CHAMP_COURSE / CHAMP, maxf(course, glisse * 1.6)) - recul_champ) * lerpf(1.0, 0.22, longue_vue)
 	secoue(delta)
 
+	if joueur.en_glissade:
+		pas = 0.0
 	souris = souris.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * delta))
 
 
@@ -95,13 +119,14 @@ func suit_le_sol(corps_y: float, delta: float) -> float:
 		_yeux_vitesse = 0.0
 		return 0.0
 
+	delta = minf(delta, 0.034)
 	if joueur.au_sol:
 		_yeux_vitesse += ecart * SUIVI * SUIVI * delta
 		_yeux_y += (_yeux_vitesse + 2.0 * SUIVI * ecart) * delta
 	else:                                                 # en l'air ou à la nage : pas de bosse à absorber
 		_yeux_vitesse = joueur.velocity.y
 		_yeux_y = corps_y - ecart * exp(-16.0 * delta)
-	_yeux_y = clampf(_yeux_y, corps_y - 0.30, corps_y + 0.30)
+	_yeux_y = clampf(_yeux_y, corps_y - 0.55, corps_y + 0.45)      # une marche avalée d'un coup : les yeux montent en douceur
 	return _yeux_y - corps_y
 
 

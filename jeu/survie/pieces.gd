@@ -6,19 +6,20 @@ enum Genre { FONDATION, PLANCHER, MUR, PORTE, TOIT, PIGNON, ESCALIER, PERRON, BA
 const L := 3.0                          # une pièce de maison fait 3 m sur 3 m
 const PENTE := 2.0                      # un toit monte de 2 m
 
-# Les familles de la barre de construction (touches 1 à 4), et leurs pièces dans l'ordre.
+# Les familles de la barre de construction (touches 1 à 5), et leurs pièces dans l'ordre.
 const FAMILLES := [
 	["Bois", ["fondation", "perron", "mur", "mur_porte", "porte", "mur_fenetre", "toit", "pignon", "plancher", "escalier", "barriere"]],
 	["Pierre", ["fondation_pierre", "mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "toit_ardoise", "pignon_pierre"]],
-	["Meubles", ["coffre", "lit", "etagere", "table", "chaise", "torche", "lanterne"]],
-	["Feu, eau et champ", ["feu", "marmite", "four", "tonneau", "puits", "parcelle", "compost", "epouvantail"]],
+	["Meubles", ["coffre", "lit", "etagere", "table", "chaise", "torche", "lanterne", "lampe_etoile"]],
+	["Ateliers", ["mortier", "feu", "four", "etabli", "marmite", "compost", "baril"]],
+	["Eau et champ", ["parcelle", "tonneau", "puits", "epouvantail"]],
 ]
 const ORDRE := ["fondation", "perron", "mur", "mur_porte", "porte", "mur_fenetre", "toit", "pignon", "plancher", "escalier", "barriere",
 	"fondation_pierre", "mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "toit_ardoise", "pignon_pierre",
-	"coffre", "lit", "etagere", "table", "chaise", "torche", "lanterne",
-	"feu", "marmite", "four", "tonneau", "puits", "parcelle", "compost", "epouvantail"]
+	"coffre", "lit", "etagere", "table", "chaise", "torche", "lanterne", "lampe_etoile",
+	"mortier", "feu", "four", "etabli", "marmite", "compost", "baril", "parcelle", "tonneau", "puits", "epouvantail"]
 
-# niveau : à partir de quand on peut la construire. large : la place qu'elle prend. nu : le rayon où plus rien ne pousse.
+# Ce qui se débloque, et quand : voir schemas.gd. large : la place qu'elle prend. nu : le rayon où plus rien ne pousse.
 const FICHES := {
 	"fondation": {"nom": "Fondation", "genre": Genre.FONDATION, "cout": {"planche": 16}, "aide": "Le plancher de départ. Les suivantes se collent aux premières."},
 	"perron": {"nom": "Marches d'entrée", "genre": Genre.PERRON, "cout": {"planche": 6}, "aide": "Contre le bord d'une fondation, pour monter."},
@@ -38,22 +39,26 @@ const FICHES := {
 	"parcelle": {"nom": "Parcelle de culture", "genre": Genre.LIBRE, "cout": {"planche": 10, "fibre": 6}, "aide": "Pour semer blé, maïs, légumes et baies."},
 	"compost": {"nom": "Bac à compost", "genre": Genre.LIBRE, "cout": {"planche": 12, "fibre": 6}, "aide": "Transforme fibres et baies en compost."},
 
-	"fondation_pierre": {"nom": "Fondation en pierre", "genre": Genre.FONDATION, "cout": {"pierre": 24, "planche": 4}, "niveau": 6, "aide": "Un sol dallé, sur un vrai mur de pierre."},
-	"mur_pierre": {"nom": "Mur en pierre", "genre": Genre.MUR, "cout": {"pierre": 16}, "niveau": 6, "aide": "Se mélange avec les murs en bois."},
-	"mur_porte_pierre": {"nom": "Mur en pierre avec entrée", "genre": Genre.MUR, "cout": {"pierre": 14, "planche": 4}, "niveau": 6, "aide": "On y met une porte en bois."},
-	"mur_fenetre_pierre": {"nom": "Mur en pierre avec fenêtre", "genre": Genre.MUR, "cout": {"pierre": 14, "planche": 4}, "niveau": 6, "aide": "Laisse entrer la lumière."},
-	"toit_ardoise": {"nom": "Toit en ardoise", "genre": Genre.TOIT, "cout": {"pierre": 14, "planche": 6}, "niveau": 7, "aide": "Sur les murs. R : dans quel sens il penche."},
-	"pignon_pierre": {"nom": "Pignon en pierre", "genre": Genre.PIGNON, "cout": {"pierre": 9}, "niveau": 7, "aide": "Le triangle qui ferme le côté du toit."},
+	"fondation_pierre": {"nom": "Fondation en pierre", "genre": Genre.FONDATION, "cout": {"pierre": 24, "planche": 4}, "aide": "Un sol dallé, sur un vrai mur de pierre."},
+	"mur_pierre": {"nom": "Mur en pierre", "genre": Genre.MUR, "cout": {"pierre": 16}, "aide": "Se mélange avec les murs en bois."},
+	"mur_porte_pierre": {"nom": "Mur en pierre avec entrée", "genre": Genre.MUR, "cout": {"pierre": 14, "planche": 4}, "aide": "On y met une porte en bois."},
+	"mur_fenetre_pierre": {"nom": "Mur en pierre avec fenêtre", "genre": Genre.MUR, "cout": {"pierre": 14, "planche": 4}, "aide": "Laisse entrer la lumière."},
+	"toit_ardoise": {"nom": "Toit en ardoise", "genre": Genre.TOIT, "cout": {"pierre": 14, "planche": 6}, "aide": "Sur les murs. R : dans quel sens il penche."},
+	"pignon_pierre": {"nom": "Pignon en pierre", "genre": Genre.PIGNON, "cout": {"pierre": 9}, "aide": "Le triangle qui ferme le côté du toit."},
 
-	"etagere": {"nom": "Étagère", "genre": Genre.LIBRE, "cout": {"planche": 14}, "niveau": 3, "large": Vector3(1.15, 1.6, 0.30), "aide": "18 cases pour ranger, contre un mur."},
-	"table": {"nom": "Table", "genre": Genre.LIBRE, "cout": {"planche": 10}, "niveau": 2, "large": Vector3(1.5, 0.6, 0.8), "aide": "Pour se sentir chez soi."},
-	"chaise": {"nom": "Chaise", "genre": Genre.LIBRE, "cout": {"planche": 6}, "niveau": 2, "large": Vector3(0.4, 0.8, 0.4), "aide": "E pour s'asseoir : on récupère plus vite."},
-	"lanterne": {"nom": "Lanterne", "genre": Genre.LIBRE, "cout": {"planche": 4, "lingot": 1, "fibre": 4}, "niveau": 8, "large": Vector3(0.12, 1.6, 0.12), "aide": "Une belle lumière qui ne s'éteint jamais."},
-	"marmite": {"nom": "Marmite", "genre": Genre.LIBRE, "cout": {"lingot": 5, "pierre": 8, "planche": 6}, "niveau": 7, "large": Vector3(0.9, 1.0, 0.9), "nu": 0.8, "aide": "Pour de vrais plats, qui donnent des bonus."},
-	"four": {"nom": "Four", "genre": Genre.LIBRE, "cout": {"pierre": 40, "silex": 6, "planche": 10}, "niveau": 5, "large": Vector3(1.2, 1.4, 1.2), "nu": 1.0, "aide": "Fond le minerai des montagnes en fer."},
-	"tonneau": {"nom": "Tonneau", "genre": Genre.LIBRE, "cout": {"planche": 14, "fibre": 8}, "niveau": 3, "large": Vector3(0.62, 0.8, 0.62), "nu": 0.45, "aide": "Se remplit quand il pleut. On y boit et on y puise."},
-	"puits": {"nom": "Puits", "genre": Genre.LIBRE, "cout": {"pierre": 45, "planche": 16, "fibre": 12}, "niveau": 9, "large": Vector3(1.6, 1.6, 1.6), "nu": 1.1, "aide": "De l'eau douce partout, sans fin."},
-	"epouvantail": {"nom": "Épouvantail", "genre": Genre.LIBRE, "cout": {"planche": 5, "fibre": 30}, "niveau": 4, "large": Vector3(0.4, 1.4, 0.3), "nu": 0.3, "aide": "Les cultures à moins de 10 m poussent un quart plus vite."},
+	"etagere": {"nom": "Étagère", "genre": Genre.LIBRE, "cout": {"planche": 14}, "large": Vector3(1.15, 1.6, 0.30), "aide": "18 cases pour ranger, contre un mur."},
+	"table": {"nom": "Table", "genre": Genre.LIBRE, "cout": {"planche": 10}, "large": Vector3(1.5, 0.6, 0.8), "aide": "Pour se sentir chez soi."},
+	"chaise": {"nom": "Chaise", "genre": Genre.LIBRE, "cout": {"planche": 6}, "large": Vector3(0.4, 0.8, 0.4), "aide": "E pour s'asseoir : on récupère plus vite."},
+	"lanterne": {"nom": "Lanterne", "genre": Genre.LIBRE, "cout": {"planche": 4, "lingot": 1, "fibre": 4}, "large": Vector3(0.12, 1.6, 0.12), "aide": "Une belle lumière qui ne s'éteint jamais."},
+	"marmite": {"nom": "Marmite", "genre": Genre.LIBRE, "cout": {"lingot": 4, "pierre": 8, "planche": 6}, "large": Vector3(0.9, 1.0, 0.9), "nu": 0.8, "aide": "Pour de vrais plats, qui donnent des bonus."},
+	"four": {"nom": "Four", "genre": Genre.LIBRE, "cout": {"pierre": 40, "silex": 6, "planche": 10}, "large": Vector3(1.2, 1.4, 1.2), "nu": 1.0, "aide": "Fond le minerai des montagnes en fer."},
+	"tonneau": {"nom": "Tonneau", "genre": Genre.LIBRE, "cout": {"planche": 14, "fibre": 8}, "large": Vector3(0.62, 0.8, 0.62), "nu": 0.45, "aide": "Se remplit quand il pleut. On y boit et on y puise."},
+	"mortier": {"nom": "Mortier et pilon", "genre": Genre.LIBRE, "nu": 0.55, "cout": {"pierre": 35, "planche": 6, "fibre": 8}, "large": Vector3(0.6, 0.7, 0.6), "aide": "Écrase baies, silex et charbon : remèdes, narcotique, poudres."},
+	"etabli": {"nom": "Établi", "genre": Genre.LIBRE, "nu": 1.2, "cout": {"planche": 40, "pierre": 20, "lingot": 5, "fibre": 20}, "large": Vector3(1.7, 1.2, 0.8), "aide": "Pour fabriquer les outils en fer, et mieux encore."},
+	"baril": {"nom": "Baril de poudre", "genre": Genre.LIBRE, "nu": 0.55, "cout": {"planche": 10, "poudre_noire": 12, "fibre": 6}, "large": Vector3(0.6, 0.8, 0.6), "aide": "E pour allumer la mèche, puis cours ! Casse arbres, rochers et filons à 7 m, pas tes murs."},
+	"lampe_etoile": {"nom": "Lampe d'étoile", "genre": Genre.LIBRE, "nu": 0.5, "cout": {"etoile": 5, "cristal": 4, "perle": 2, "lingot": 4}, "large": Vector3(0.5, 1.6, 0.5), "aide": "Une lumière bleue qui éclaire tout autour de la maison."},
+	"puits": {"nom": "Puits", "genre": Genre.LIBRE, "cout": {"pierre": 40, "planche": 16, "ciment": 8}, "large": Vector3(1.6, 1.6, 1.6), "nu": 1.1, "aide": "De l'eau douce partout, sans fin."},
+	"epouvantail": {"nom": "Épouvantail", "genre": Genre.LIBRE, "cout": {"planche": 5, "fibre": 30}, "large": Vector3(0.4, 1.4, 0.3), "nu": 0.3, "aide": "Les cultures à moins de 10 m poussent un quart plus vite."},
 
 	# pas dans la barre
 	"caisse": {"nom": "Colis", "genre": Genre.LIBRE, "cout": {}},
@@ -161,6 +166,14 @@ static func fabrique(quoi: String) -> Array:
 			return [cylindre(0.84, 0.83), boite(Vector3(0.14, 1.6, 0.14), Vector3(-0.70, 1.4, 0)), boite(Vector3(0.14, 1.6, 0.14), Vector3(0.70, 1.4, 0)), boite(Vector3(2.0, 0.4, 1.3), Vector3(0, 2.24, 0))]
 		"epouvantail":
 			return [cylindre(0.10, 1.7)]
+		"mortier":
+			return [cylindre(0.30, 0.62)]
+		"etabli":
+			return [boite(Vector3(1.8, 0.92, 0.78), Vector3(0, 0.46, 0)), boite(Vector3(1.8, 0.7, 0.10), Vector3(0, 1.25, -0.34))]
+		"baril":
+			return [cylindre(0.31, 0.88)]
+		"lampe_etoile":
+			return [cylindre(0.20, 0.5), [cylindre(0.05, 1.7)[0], Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 0))]]
 		"caisse":
 			return [boite(Vector3(0.9, 0.88, 0.9), Vector3(0, 0.44, 0))]
 		"mur":

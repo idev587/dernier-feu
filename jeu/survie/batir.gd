@@ -1,7 +1,7 @@
 class_name Batir
 extends Node3D
 ## Le mode construction (touche B) : la pièce choisie apparaît en transparence là où on regarde. Verte : on peut ; rouge : non.
-## Clic : poser. R : tourner. Molette : changer de pièce. 1 à 4 : bois, pierre, meubles, feu et champ. X gardé enfoncé : démonter.
+## Clic : poser. R : tourner. Molette : changer de pièce. 1 à 5 : bois, pierre, meubles, ateliers, champ. X gardé enfoncé : démonter.
 
 const DUREE_DEMONTER := 0.8
 
@@ -75,7 +75,7 @@ func suivante(sens: int) -> void:
 	choisit(Pieces.ORDRE.find(l[posmod(l.find(quoi_de(choisie)) + sens, l.size())]))
 
 
-## 1 à 4 : une autre famille, à la dernière pièce qu'on y avait choisie.
+## 1 à 5 : une autre famille, à la dernière pièce qu'on y avait choisie.
 func ouvre_famille(f: int) -> void:
 	if f < Pieces.FAMILLES.size():
 		choisit(Pieces.ORDRE.find(_derniere.get(f, Pieces.FAMILLES[f][1][0])))
@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 	choix = partie.batiments.cherche(quoi(), yeux, -vue.camera.global_basis.z, tours, vue.lacet)
 	if graine == "" and verrou(quoi()) != "":
 		choix.refus = verrou(quoi())
-	if choix.refus == "" and graine == "" and not partie.inventaire.sac.a_tout(Pieces.FICHES[quoi()].cout):
+	if choix.refus == "" and graine == "" and not partie.inventaire.a_tout(Pieces.FICHES[quoi()].cout):
 		choix.refus = "Il manque des matériaux"
 	montre()
 
@@ -133,8 +133,7 @@ func _process(delta: float) -> void:
 
 ## Ce qui empêche encore de construire cette pièce ("" : rien).
 func verrou(q: String) -> String:
-	var n: int = Pieces.FICHES[q].get("niveau", 1)
-	return "Niveau %d nécessaire" % n if partie.progres.niveau < n else ""
+	return "" if partie.progres.connait(q) else "Apprends d'abord le schéma  (Tab, Schémas)"
 
 
 func montre() -> void:
@@ -177,7 +176,7 @@ func pose() -> void:
 		if partie.inventaire.combien_de(graine) <= 0:
 			ouvre(false)
 	else:
-		partie.inventaire.sac.paie(Pieces.FICHES[nom].cout)
+		partie.inventaire.paie(Pieces.FICHES[nom].cout)
 		p = partie.batiments.pose(nom, choix)
 		Sons.joue(self, "pose_%d" % randi_range(1, 2), choix.place.origin, -8.0, randf_range(0.92, 1.06))
 		partie.a_fait(nom)
@@ -235,7 +234,7 @@ func demolit(p: Piece) -> void:
 			var reste := []                 # ce qui ne rentre pas dans notre sac reste là, par terre
 			for c: Variant in q.sac.cases:
 				if c != null:
-					var n := partie.inventaire.sac.ajoute(c.quoi, c.combien, c.get("etat", -1))
+					var n := partie.inventaire.sac.ajoute(c.quoi, c.combien, c.get("etat", -1), c.get("q", 0))
 					if n > 0:
 						c.combien = n
 						reste.append(c)

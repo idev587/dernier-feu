@@ -12,7 +12,7 @@ const PORTEE_OUTIL := 2.35
 const BONNE_DISTANCE := 0.74            # on fait un petit pas pour se mettre à cette distance du tronc
 const DISTANCE_OUTIL := 1.02
 
-signal gagne(quoi: String, combien: int)
+signal gagne(quoi: String, combien: int)      # seulement quand il n'y a pas de partie (essais)
 signal clic                             # un clic qui ne sert pas à frapper (pendant qu'on construit)
 
 var devant := 9.0                       # distance de ce qui est devant nous (pour ne pas enfoncer les mains dedans)
@@ -25,6 +25,11 @@ var outil := ""                         # l'outil dans la main droite
 var construit := false                  # en train de construire : le clic pose une pièce, il ne frappe pas
 
 var partie: Partie                      # vide dans les essais où il n'y a que des mains et un arbre
+
+var arret := 0.0                        # un bon coup : tout s'arrête un très court instant
+var _part := 1.0                        # le butin de ce coup est multiplié par ça (point faible)
+var _allure := 1.0                      # les gestes de cueillette vont plus vite quand on enchaîne
+var _cueille_a_droite := false
 
 var _depuis := {-1.0: 9.0, 1.0: 9.0}    # temps écoulé depuis le début du coup, pour chaque main (-1 gauche, 1 droite)
 var _main := 1.0
@@ -55,6 +60,10 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	delta = minf(delta, 0.045)              # comme les bras : après une saccade, le coup reste en accord avec le geste
+	if arret > 0.0:
+		arret -= delta
+		delta *= 0.04
 	_attente -= delta
 	if _abat > 0.0:
 		_abat -= delta
@@ -68,11 +77,13 @@ func _process(delta: float) -> void:
 			geste("cueille")
 	_demande -= delta
 	for m: float in _depuis:
-		_depuis[m] += delta
+		_depuis[m] += delta * (_allure if _gestes[m] != null and _gestes[m].contact != Coup.CONTACT and not _gestes[m].cles.is_empty() else 1.0)
 
 	var pret := Touches.en_jeu() and not joueur.fige and not construit
 	if not pret:
 		_tenu = false                       # en pause : le clic sur « Reprendre » ne doit pas donner un coup de poing
+	vue.longue_vue = move_toward(vue.longue_vue, 1.0 if _tenu and pret and outil == "longue_vue" else 0.0, delta * 5.5)
+	bras.visible = vue.longue_vue < 0.5
 	if (_demande > 0.0 or _tenu) and _attente <= 0.0 and pret:
 		commence()
 
@@ -112,6 +123,8 @@ func commence() -> void:
 	_demande = 0.0
 	if outil != "" and (bras.maniement.outil != outil or bras.maniement.range_):
 		_demande = 0.10                                     # l'outil n'est pas encore dans la main
+		return
+	if outil == "longue_vue":                               # on regarde dedans tant que le bouton est enfoncé
 		return
 	if Objets.famille(outil) == "seau":                     # le seau ne frappe pas : il se remplit, il arrose, ou on y boit
 		_attente = CADENCES.get(outil, CADENCES.seau)
@@ -166,10 +179,21 @@ func geste(nom: String) -> void:
 	if nom in ["plonge", "verse"] or nom == "boit" and Objets.famille(outil) == "seau":
 		bras.maniement.fais(nom)
 		return
-	if not _touche and _main == -1.0:
+	if nom == "grimpe" and outil == "":     # les deux mains sur le rebord
+		for m: float in _gestes:
+			_gestes[m] = Coup.geste(nom)
+			_depuis[m] = 0.0
+		return
+	var main := -1.0
+	if nom in ["cueille", "arrache"] and outil == "" and not construit:      # mains libres : une main après l'autre
+		_cueille_a_droite = not _cueille_a_droite
+		main = 1.0 if _cueille_a_droite else -1.0
+	if not _touche and _main == main:
 		return                              # cette main est occupée à frapper
-	_gestes[-1.0] = Coup.geste(nom)
-	_depuis[-1.0] = 0.0
+	if nom != "cueille" and nom != "arrache":
+		_allure = 1.0
+	_gestes[main] = Coup.geste(nom)
+	_depuis[main] = 0.0
 
 
 func touche() -> void:
@@ -188,6 +212,14 @@ func touche() -> void:
 	var ici: Vector3 = r.position + vue.camera.global_basis.x * _main * 0.022 + Vector3.DOWN * _bas
 	var sens := -vue.camera.global_basis.z
 	var roc := roc_de(r)
+	_part = 1.0
+	var recolte := partie != null and se_recolte(r, roc)
+	if recolte:
+		_part = partie.serie.coup(r, vue.camera)
+		if partie.serie.reussi:                              # en plein dessus
+			arret = 0.055
+			vue.recul_champ = 0.050
+			vue.tremble(0.12)
 	if r.collider is Arbre and r.collider.coups_restants > 0:
 		frappe_un_arbre(r.collider, ici, sens, r.normal)
 	elif roc != null and roc.est_en_bois():
@@ -205,6 +237,43 @@ func touche() -> void:
 	else:
 		Sons.joue(self, "coup_%d" % randi_range(1, 5), ici, -8.0, 0.8)
 		vue.tremble(0.12)
+	if recolte:
+		partie.a_fait("coup")
+		partie.serie.suite(r, vue.camera, not encore_la(r, roc))
+
+
+## Ce qu'on frappe donne-t-il quelque chose avec cet outil ?
+func se_recolte(r: Dictionary, roc: Scans.Roc) -> bool:
+	if r.collider is Arbre:
+		return r.collider.coups_restants > 0
+	if roc != null and roc.est_en_bois():
+		return true
+	if Objets.famille(outil) != "pioche":
+		return false
+	return r.collider is Gisement or roc != null or r.collider != null and r.collider.has_node("Pierre") or not r.collider is Piece and Carte.hauteurs.size() > 0 and r.normal.y < 0.80
+
+
+func encore_la(r: Dictionary, roc: Scans.Roc) -> bool:
+	if r.collider is Arbre:
+		return r.collider.coups_restants > 0
+	if r.collider is Gisement:
+		return r.collider.reste > 0
+	return roc == null or not roc.casse
+
+
+## Un gain : il jaillit de l'endroit du coup et file dans le sac.
+func donne(quoi: String, combien: float, ici: Vector3, normale: Vector3) -> void:
+	if partie == null:
+		gagne.emit(quoi, int(combien))
+		for i in mini(int(combien), 4):
+			PlancheVolante.lance(get_viewport(), ici, normale, 0.05 * i, quoi)
+		return
+	partie.gagne(quoi, combien * _part * partie.inventaire.rendement(), ici, normale, partie.serie.reussi)
+
+
+func tresor(source: String, ici: Vector3, normale: Vector3) -> void:
+	if partie:
+		partie.serie.cherche_un_tresor(source, ici, normale)
 
 
 func use_l_outil() -> void:
@@ -214,15 +283,14 @@ func use_l_outil() -> void:
 
 func frappe_un_arbre(arbre: Arbre, ici: Vector3, sens: Vector3, normale: Vector3) -> void:
 	var hache := Objets.famille(outil) == "hache"
-	var fer := outil == "hache_fer"
-	var planches := arbre.recoit_un_coup(ici, sens, Arbre.FORCE_HACHE * (2 if fer else 1) if hache else 1, Arbre.PLANCHES_HACHE * (3 if fer else 1) if hache else Arbre.PLANCHES_PAR_COUP)
+	var force := (Arbre.FORCE_HACHE * puissance() if hache else 1) + (1 if partie and partie.serie.reussi else 0)
+	var planches := arbre.recoit_un_coup(ici, sens, force, Arbre.PLANCHES_HACHE * puissance() if hache else Arbre.PLANCHES_PAR_COUP, "hache" if hache else "coup")
 	var dernier := arbre.coups_restants == 0
 	vue.tremble(0.42 if dernier else 0.28 if hache else 0.24)
 	use_l_outil()
 	if planches > 0:
-		for i in mini(planches, 4):
-			PlancheVolante.lance(arbre.get_parent(), ici, normale, 0.05 * i)
-		gagne.emit("planche", planches)
+		donne("planche", planches, ici, normale)
+		tresor("arbre", ici, normale)
 	if dernier:
 		attend_la_chute(arbre, hache)
 		if partie:
@@ -235,31 +303,27 @@ func frappe_un_arbre(arbre: Arbre, ici: Vector3, sens: Vector3, normale: Vector3
 
 ## Troncs couchés, branches et souches : un peu de bois à chaque coup, jusqu'à ce qu'il n'en reste rien.
 func frappe_du_bois_mort(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void:
-	var planches := 10 if outil == "hache_fer" else 5 if outil == "hache" else 1
+	var hache := Objets.famille(outil) == "hache"
 	Effets.eclats(partie.monde, ici, normale, "")
-	Sons.joue(self, "coup_%d" % randi_range(1, 5), ici, -3.0, randf_range(0.86, 0.98))
+	Sons.joue(self, "hache_%d" % randi_range(1, 4) if hache else "coup_%d" % randi_range(1, 5), ici, -5.0 if hache else -3.0, randf_range(0.90, 1.02))
 	vue.tremble(0.24)
 	use_l_outil()
-	for i in mini(planches, 3):
-		PlancheVolante.lance(partie.monde, ici, normale, 0.05 * i)
-	gagne.emit("planche", planches)
-	use_un_roc(roc, ici, 2 if Objets.famille(outil) == "hache" else 1)
+	donne("planche", 5 * puissance() if hache else 1, ici, normale)
+	tresor("bois", ici, normale)
+	use_un_roc(roc, ici, 1 + puissance() if hache else 1)
 
 
 func frappe_un_rocher(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void:
 	Effets.eclats_de_pierre(partie.monde, ici, normale)
-	Sons.joue(self, "pioche_%d" % randi_range(1, 3), ici, -7.0, randf_range(0.92, 1.08))
+	Sons.joue(self, "pic_%d" % randi_range(1, 4), ici, -6.0, randf_range(0.94, 1.06))
 	vue.tremble(0.30)
 	use_l_outil()
-	for i in 2:
-		PlancheVolante.lance(partie.monde, ici, normale, 0.05 * i, "pierre")
-	var fer := 2 if outil == "pioche_fer" else 1
-	gagne.emit("pierre", randi_range(2, 4) * fer)
-	if randf() < 0.50 * fer:
-		PlancheVolante.lance(partie.monde, ici, normale, 0.10, "silex")
-		gagne.emit("silex", 1)
+	donne("pierre", randi_range(3, 5) * puissance(), ici, normale)
+	if randf() < 0.50 * puissance():
+		donne("silex", 1 + puissance() / 2, ici, normale)
+	tresor("roc", ici, normale)
 	if roc != null and roc.cassable():
-		use_un_roc(roc, ici, fer)
+		use_un_roc(roc, ici, puissance() + (1 if partie.serie.reussi else 0))
 
 
 ## Un filon de fer : il faut une pioche. Il revient au bout d'un moment.
@@ -269,18 +333,25 @@ func frappe_un_gisement(g: Gisement, ici: Vector3, normale: Vector3) -> void:
 		vue.tremble(0.14)
 		partie.tableau.dit("Du minerai de fer ! Il faut une pioche.")
 		return
-	var fer := 2 if outil == "pioche_fer" else 1
+	if g.etoile and outil in ["pioche"]:
+		Sons.joue(self, "pic_1", ici, -10.0, 1.3)
+		vue.tremble(0.16)
+		partie.tableau.dit("Trop dur pour la pierre : il faut une pioche en fer.")
+		return
 	Effets.eclats_de_pierre(partie.monde, ici, normale)
-	Sons.joue(self, "pioche_%d" % randi_range(1, 3), ici, -7.0, randf_range(1.0, 1.15))
+	Sons.joue(self, "pic_%d" % randi_range(1, 4), ici, -6.0, randf_range(1.04, 1.18))
 	vue.tremble(0.30)
 	use_l_outil()
-	for i in 2:
-		PlancheVolante.lance(partie.monde, ici, normale, 0.05 * i, "minerai")
-	gagne.emit("minerai", randi_range(1, 2) * fer)
+	if g.etoile:
+		Effets.etincelles(partie.monde, ici, normale, 16, Color(0.45, 0.75, 1.0))
+		donne("etoile", randi_range(1, 2), ici, normale)
+	else:
+		donne("minerai", randi_range(2, 3) * puissance(), ici, normale)
+		tresor("gisement", ici, normale)
 	if randf() < 0.5:
-		gagne.emit("pierre", fer)
-	g.recoit(fer)
-	partie.tableau.montre_la_solidite(float(g.reste) / Gisement.SOLIDITE)
+		donne("pierre", puissance(), ici, normale)
+	g.recoit(puissance() + (1 if partie.serie.reussi else 0))
+	partie.tableau.montre_la_solidite(float(g.reste) / g.solide)
 	if g.reste <= 0:
 		Effets.nuage(partie.monde, ici, 16, 1.4, Vector2(0.4, 0.9), 1.8, Vector3.ONE * 0.5, Vector3.UP, Vector2(0.4, 1.4), Color(0.60, 0.58, 0.54, 0.22))
 		Sons.joue(self, "eboule", ici, -8.0)
@@ -302,16 +373,27 @@ func use_un_roc(roc: Scans.Roc, ici: Vector3, force: int) -> void:
 		vue.tremble(0.35)
 
 
-## Quand l'arbre s'écrase, il donne ses dernières planches, et deux graines à replanter.
+## La force de l'outil tenu : 1 en pierre, 2 en fer, 3 en métal d'étoile.
+func puissance() -> int:
+	return 3 if outil.ends_with("_etoile") else 2 if outil.ends_with("_fer") else 1
+
+
+## Quand l'arbre s'écrase, c'est le gros lot : les planches jaillissent tout le long du tronc, avec deux graines à replanter.
 func attend_la_chute(arbre: Arbre, hache := false) -> void:
 	if arbre.chute == null:
 		return
 	var espece: String = arbre.get_meta("fichier", arbre.espece())
+	var chute := arbre.chute
+	var part := _part
 	arbre.chute.au_sol.connect(func() -> void:
-		gagne.emit("planche", Arbre.PLANCHES_DE_LA_CHUTE * (2 if hache else 1))
 		espece = espece.trim_suffix("_1").trim_suffix("_2").trim_suffix("_3") if espece.begins_with("bouleau") else espece
+		if partie == null:
+			gagne.emit("planche", Arbre.PLANCHES_DE_LA_CHUTE)
+			return
+		var n: int = partie.gagne("planche", Arbre.PLANCHES_DE_LA_CHUTE * (2 + puissance() if hache else 1) * part * partie.inventaire.rendement(), chute.milieu_du_tronc(), Vector3.UP, true)
 		if Objets.ARBRES.has(espece):
-			gagne.emit("arbre_" + espece, Arbre.GRAINES))
+			partie.gagne("arbre_" + espece, Arbre.GRAINES, chute.milieu_du_tronc(), Vector3.UP)
+		partie.tableau.bilan("Arbre abattu", n))
 
 
 # ---------------------------------------------------------------- pour les bras

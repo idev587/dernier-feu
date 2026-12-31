@@ -34,7 +34,7 @@ func espece() -> String:
 
 
 ## Un coup au point donné (dans le monde), dans la direction où va le poing ou la lame. Renvoie les planches gagnées.
-func recoit_un_coup(point: Vector3, direction: Vector3, force := 1, planches := PLANCHES_PAR_COUP) -> int:
+func recoit_un_coup(point: Vector3, direction: Vector3, force := 1, planches := PLANCHES_PAR_COUP, son := "coup") -> int:
 	if coups_restants <= 0:
 		return 0
 
@@ -52,7 +52,7 @@ func recoit_un_coup(point: Vector3, direction: Vector3, force := 1, planches := 
 	var ici := to_global(place)
 	Effets.eclats(get_parent(), ici, dehors, espece())
 	Effets.feuilles_du_houppier(self, 7)
-	Sons.joue(self, "coup_%d" % randi_range(1, 5), ici, -2.0, randf_range(0.94, 1.06))
+	Sons.joue(self, "%s_%d" % [son, randi_range(1, 4)], ici, -4.0 if son == "hache" else -2.0, randf_range(0.95, 1.05))
 
 	# L'arbre encaisse : il plie dans le sens du coup.
 	var plat := Vector3(direction.x, 0, direction.z).normalized()

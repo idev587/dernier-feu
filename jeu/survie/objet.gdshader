@@ -7,6 +7,7 @@ uniform sampler2D relief : repeat_enable, filter_linear_mipmap_anisotropic;     
 uniform float champ = 0.0;
 uniform vec3 teinte : source_color = vec3(1.0);
 uniform float metal = 0.0;
+uniform float lueur = 0.0;                                                        // le métal d'étoile : ses veines bleues brillent
 instance uniform vec4 voile : source_color, instance_index(0) = vec4(0.0);       // teinte par-dessus (pièce qu'on vise pour la démonter)
 instance uniform float mouille : instance_index(1) = 0.0;                         // la terre arrosée est plus sombre et brille un peu
 
@@ -23,7 +24,7 @@ void fragment() {
 	vec3 c = texture(couleur, UV).rgb * COLOR.rgb * teinte;
 	c *= mix(1.0, 0.46, mouille);
 	ALBEDO = mix(c, voile.rgb, voile.a);
-	EMISSION = voile.rgb * voile.a * 0.25;
+	EMISSION = voile.rgb * voile.a * 0.25 + c * smoothstep(0.10, 0.42, c.b - c.r) * lueur;
 	NORMAL_MAP = vec3(r.rg, 1.0);
 	NORMAL_MAP_DEPTH = 1.15;
 	ROUGHNESS = mix(clamp(r.b * 0.95, 0.42, 1.0), 0.38, mouille);

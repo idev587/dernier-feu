@@ -417,6 +417,12 @@ func retient(delta: float) -> void:
 		linear_velocity = Vector3(v.x * plat, v.y * (exp(-delta * 7.0) if v.y > 0.0 else 1.0), v.z * plat)
 
 
+## Un endroit du tronc couché : là d'où jaillit le bois.
+func milieu_du_tronc(f := 0.45) -> Vector3:
+	var ici := global_transform * Vector3(center_of_mass.x, lerpf(hauteur * taille, longueur * 0.62, f), center_of_mass.z)
+	return Vector3(ici.x, maxf(ici.y, sol_a(ici) + 0.45), ici.z)
+
+
 func passe_a(suite: Etape) -> void:
 	etape = suite
 	temps = 0.0

@@ -21,6 +21,7 @@ const LOTS := [
 	["graine_ble", 4, 9, 0, 1.0], ["graine_mais", 3, 7, 0, 1.0], ["graine_carotte", 4, 9, 0, 1.0], ["graine_patate", 3, 7, 0, 1.0],
 	["pain", 2, 5, 0, 1.5], ["banane", 6, 12, 0, 1.0], ["flambeau", 1, 1, 0, 1.0], ["compost", 3, 8, 0, 0.8],
 	["minerai", 8, 18, 1, 2.0], ["lingot", 3, 7, 1, 2.2], ["soupe", 2, 4, 1, 1.2], ["compote", 1, 3, 1, 1.0], ["tisane", 1, 3, 1, 1.0],
+	["resine", 2, 5, 0, 1.0], ["baie_noire", 8, 16, 0, 0.8], ["narcotique", 2, 4, 1, 0.9], ["baume", 1, 3, 1, 1.2], ["cristal", 2, 5, 1, 1.1], ["vieux_plan", 1, 1, 1, 1.3], ["poudre_noire", 6, 12, 2, 0.9], ["etoile", 2, 4, 3, 1.2], ["perle", 1, 2, 2, 0.8],
 	["ragout", 2, 4, 2, 1.4], ["tarte", 1, 3, 2, 1.4], ["hache_fer", 1, 1, 2, 0.9], ["pioche_fer", 1, 1, 2, 0.9], ["arrosoir", 1, 1, 2, 0.5],
 ]
 

@@ -108,9 +108,8 @@ func recolte(partie: Partie, facteur := 1.0) -> void:
 	if not mure():
 		return
 	for g: Array in PLANTES[graine].donne:
-		partie.inventaire.ajoute(g[0], roundi(randi_range(g[1], g[2]) * facteur * partie.progres.recolte()), true)
-		for i in 3:
-			PlancheVolante.lance(partie.monde, global_position + Vector3(randf_range(-0.6, 0.6), 0.6, randf_range(-0.6, 0.6)), Vector3.UP, 0.05 * i, g[0])
+		partie.gagne(g[0], randi_range(g[1], g[2]) * facteur, global_position + Vector3(randf_range(-0.6, 0.6), 0.6, randf_range(-0.6, 0.6)), Vector3.UP, true)
+	Effets.feuilles(partie.monde, global_position + Vector3.UP * 0.5, Vector3(0.7, 0.25, 0.7), "saule", 16, 1.6)
 	partie.a_fait("recolter")
 	if PLANTES[graine].has("baie"):
 		age = 0.5

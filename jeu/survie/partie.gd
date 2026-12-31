@@ -9,28 +9,37 @@ const CHAQUE := 45.0                    # sauvegarde automatique, en secondes
 # Les premiers pas, l'un après l'autre : [ce qu'on lit, ce qu'il faut faire, combien de fois]
 const OBJECTIFS := [
 	["Frappe un arbre pour avoir du bois  (clic gauche)", "bois", 5],
-	["Arrache des plantes pour avoir des fibres  (E)", "fibre", 16],
+	["Arrache des plantes pour avoir des fibres  (E, garde appuyé)", "fibre", 16],
 	["Ramasse des pierres, par terre ou sur un rocher  (E)", "pierre", 5],
-	["Trouve du silex dans les pierres  (E)", "silex", 2],
-	["Fabrique une hache et une pioche  (Tab)", "outils", 2],
+	["Fabrique une pioche  (Tab)", "fabriquer_pioche", 1],
+	["Vise le point qui brille quand tu frappes : il rapporte plus", "bon_coup", 5],
+	["Améliore une compétence  (Tab, puis Toi)", "competence", 1],
+	["Apprends le schéma de la hache  (Tab, puis Schémas)", "schema_hache", 1],
+	["Trouve du silex dans les pierres", "silex", 2],
+	["Fabrique une hache  (Tab)", "fabriquer_hache", 1],
 	["Bois dans l'eau douce : la rivière, le lac ou un étang  (E)", "boire", 1],
 	["Mange des baies ou des bananes  (F)", "manger", 1],
+	["Fais un feu de camp  (B)", "feu", 1],
 	["Pose ta première fondation  (B)", "fondation", 1],
 	["Monte des murs et un toit", "murs", 5],
-	["Fais un feu de camp", "feu", 1],
 	["Pose une parcelle et sème des graines", "semer", 1],
 	["Fabrique un seau et arrose tes cultures", "arroser", 1],
+	["Construis un mortier  (B, Ateliers)", "mortier", 1],
+	["Prépare un remède ou un narcotique dans ton mortier", "remede", 1],
+	["Fabrique un lit : tu reviendras là si tu meurs", "dormir", 1],
 	["Fais ta première récolte", "recolter", 1],
 	["Cuis un pain au feu de camp  (3 gerbes de blé)", "fabriquer_pain", 1],
-	["Fabrique un lit : tu reviendras là si tu meurs", "dormir", 1],
 	["Suis une colonne de lumière et ouvre un colis", "balise", 1],
 	["Explore l'île : trouve 4 lieux  (M : la carte)", "lieu", 4],
 	["Lis un vieux carnet, posé sur des pierres", "carnet", 1],
-	["Construis un four  (niveau 5)", "four", 1],
+	["Construis un four", "four", 1],
 	["Trouve du minerai de fer dans les montagnes  (pioche)", "minerai", 10],
 	["Fonds des lingots de fer dans ton four", "lingot", 5],
-	["Fabrique un outil en fer  (niveau 8)", "outil_en_fer", 1],
+	["Construis un établi", "etabli", 1],
+	["Fabrique un outil en fer à l'établi", "outil_en_fer", 1],
+	["Plonge et ouvre une huître au fond de l'eau  (C pour descendre)", "coquillage", 1],
 	["Cuisine un vrai plat dans une marmite", "plat_de_marmite", 1],
+	["Une nuit, suis une étoile filante jusqu'à sa météorite", "meteorite", 1],
 	["Rallume le dernier feu, au sommet du volcan", "dernier_feu", 1],
 ]
 
@@ -57,6 +66,10 @@ var gisements: Gisements
 var carnets: Carnets
 var largage: Largage
 var dernier_feu: DernierFeu
+var serie: Serie
+var chiffres: Chiffres
+var fonds: Fonds
+var meteores: Meteores
 
 var lit: Piece = null
 var fait := {}                          # objectif → combien de fois
@@ -108,8 +121,11 @@ func installe(monde_: Node3D) -> void:
 	monde.add_child(progres)
 	progres.monte.connect(func(n: int) -> void:
 		var neuf := Progres.nouveautes(n)
-		tableau.annonce("Niveau %d" % n, "1 point à dépenser (Tab)" + ("   ·   Débloqué : " + ", ".join(neuf) if not neuf.is_empty() else ""))
-		Sons.joue_ici(self, "fini", -9.0, 1.25))
+		tableau.annonce("Niveau %d" % n, "+1 compétence   ·   +%d points de schéma" % Schemas.points_du_niveau(n) + ("   ·   Nouveau : " + ", ".join(neuf) if not neuf.is_empty() else ""), true)
+		Sons.joue_ici(self, "niveau", -9.0))
+	progres.apprend.connect(func(cle: String) -> void:
+		a_fait("schema")
+		a_fait("schema_" + cle))
 	progres.defi.connect(func(nom: String, n: int) -> void:
 		tableau.dit("Défi réussi : %s %s   ·   +%d d'expérience" % [nom, ["I", "II", "III"][n - 1], int(Progres.PRIX[n - 1])])
 		Sons.joue_ici(self, "fini", -11.0, 1.0))
@@ -126,6 +142,13 @@ func installe(monde_: Node3D) -> void:
 	dernier_feu.position = Vector3(-229.2, Carte.hauteur(-229.2, 690.0), 690.0)
 	monde.add_child(dernier_feu)
 
+	fonds = Fonds.new()
+	fonds.partie = self
+	monde.add_child(fonds)
+	meteores = Meteores.new()
+	meteores.partie = self
+	monde.add_child(meteores)
+
 	exploration = Exploration.new()
 	exploration.partie = self
 	monde.add_child(exploration)
@@ -138,6 +161,12 @@ func installe(monde_: Node3D) -> void:
 	avis = Avis.new()
 	avis.name = "Avis"
 	monde.add_child(avis)
+	serie = Serie.new()
+	serie.partie = self
+	monde.add_child(serie)
+	chiffres = Chiffres.new()
+	chiffres.partie = self
+	monde.add_child(chiffres)
 	tableau = Tableau.new()
 	tableau.name = "Tableau"
 	tableau.partie = self
@@ -154,31 +183,9 @@ func installe(monde_: Node3D) -> void:
 	ecran_de_mort.partie = self
 	monde.add_child(ecran_de_mort)
 
-	vue.frappe.gagne.connect(func(quoi: String, combien: int) -> void:
-		combien = progres.plus(combien)
-		inventaire.ajoute(quoi, combien)
-		if quoi == "planche":
-			a_fait("bois"))
 	inventaire.change.connect(avis.montre)
-	inventaire.change.connect(func(quoi: String, n: int, _t: int) -> void:
-		if n > 0 and quoi in ["pierre", "fibre", "silex", "minerai"]:
-			a_fait(quoi, n))
 	inventaire.deborde.connect(func(quoi: String, n: int) -> void: pose_un_sac([{"quoi": quoi, "combien": n}]))
-	inventaire.fabriquee.connect(func(quoi: String) -> void:
-		var recette: Dictionary = Recettes.LISTE[Recettes.LISTE.find_custom(func(l: Dictionary) -> bool: return l.quoi == quoi)]
-		if quoi == "lingot":
-			a_fait("lingot")
-		elif Objets.genre(quoi) == Objets.Genre.NOURRITURE:
-			a_fait("plat")
-			if recette.ou == "marmite":
-				a_fait("plat_de_marmite")
-		else:
-			a_fait("fabriquer", 1, prix(recette.cout))
-		if quoi.ends_with("_fer"):
-			a_fait("outil_en_fer")
-		var ou := inventaire.sac.cases.slice(0, Inventaire.BARRE).find_custom(func(c: Variant) -> bool: return c != null and c.quoi == quoi)
-		if Objets.genre(quoi) == Objets.Genre.OUTIL and ou >= 0:
-			tableau.dit("%s : touche %d" % [Objets.nom(quoi), ou + 1]))
+	inventaire.fabriquee.connect(fabriquee)
 	inventaire.plein.connect(func() -> void: tableau.dit("Ton sac est plein"))
 	inventaire.casse.connect(func(quoi: String) -> void:
 		tableau.dit("%s s'est cassé%s" % [Objets.nom(quoi), "e" if Objets.famille(quoi) in ["hache", "pioche", "faucille"] else ""] if quoi != "flambeau" else "Ta torche s'est éteinte")
@@ -187,6 +194,8 @@ func installe(monde_: Node3D) -> void:
 		vue.frappe.outil = quoi
 		(vue.get_node("Camera/Bras") as Bras).prend(quoi))
 	vie.mort.connect(meurt)
+	vie.s_endort.connect(s_endort)
+	joueur.plonge_dans.connect(func(vitesse: float) -> void: Sons.joue_ici(self, "plouf", clampf(-20.0 + vitesse * 1.6, -20.0, -7.0), randf_range(0.92, 1.06)))
 	joueur.decolle.connect(func(oui: bool) -> void:
 		tableau.dit("Tu voles : Espace monte, Ctrl descend, Maj va vite  (P pour arrêter)" if oui else "Tu ne voles plus"))
 	vie.blesse.connect(func(combien: float, cause: String) -> void:
@@ -196,6 +205,8 @@ func installe(monde_: Node3D) -> void:
 
 	reprend()
 	_joue_ici = true
+	if _nouveau_systeme:
+		get_tree().create_timer(4.0, false).timeout.connect(func() -> void: tableau.annonce("Les schémas sont là", "Tab : dépense tes %d points de compétence et %d points de schéma" % [progres.points, progres.savoir]))
 
 
 func _process(delta: float) -> void:
@@ -203,6 +214,7 @@ func _process(delta: float) -> void:
 	ble.suis(joueur.global_position)
 	previens()
 	brule_la_torche(delta)
+	regarde_autour(delta)
 	if Journee.jours != _jour:
 		if _jour > 0 and Journee.jours > _jour:
 			a_fait("nuit")
@@ -213,6 +225,77 @@ func _process(delta: float) -> void:
 	if _prochaine <= 0.0:
 		_prochaine = CHAQUE
 		enregistre()
+
+
+# ---------------------------------------------------------------- gagner quelque chose
+const COMPTES := ["pierre", "fibre", "silex", "minerai", "etoile"]
+
+## Ce qu'on récolte jaillit, puis vole jusqu'au sac ; le compte monte quand ça arrive. Rend ce qu'on a vraiment gagné.
+## fort : c'était un point faible. tresor : le nombre est exact (trouvaille, graines), les bonus ne comptent pas.
+func gagne(quoi: String, combien: float, place: Vector3, dehors := Vector3.UP, fort := false, tresor := false) -> int:
+	var genre := Objets.genre(quoi)
+	var n := maxi(roundi(combien) if tresor or genre in [Objets.Genre.GRAINE, Objets.Genre.ARBRE] else progres.plus(combien), 1)
+	if quoi == "planche":
+		a_fait("bois")
+	elif quoi in COMPTES:
+		a_fait(quoi, n)
+	chiffres.saute(quoi, n, place, fort)
+	var reste := inventaire.sac.ajoute(quoi, n)
+	if reste > 0:
+		inventaire.plein.emit()
+		inventaire.deborde.emit(quoi, reste)
+	var entre := n - reste
+	var vols := mini(clampi(roundi(sqrt(n)) + 1, 1, 8), entre)
+	if PlancheVolante.en_vol > 50:                  # une énorme récolte d'un coup : pas la peine d'en faire voler cent
+		vols = mini(vols, 1)
+	for i in vols:
+		var part := entre * (i + 1) / vols - entre * i / vols
+		PlancheVolante.lance(monde, place, dehors, 0.035 * i, quoi, i).arrivee.connect(func() -> void: avis.montre(quoi, part, inventaire.combien_de(quoi), false))
+	return n
+
+
+## Un objet sort de l'atelier.
+func fabriquee(quoi: String, qualite: int) -> void:
+	var recette := Recettes.pour(quoi)
+	if quoi == "lingot":
+		a_fait("lingot")
+	elif quoi in Recettes.REMEDES:
+		a_fait("remede")
+	elif Objets.genre(quoi) == Objets.Genre.NOURRITURE:
+		a_fait("plat")
+		if recette.ou == "marmite":
+			a_fait("plat_de_marmite")
+	else:
+		a_fait("fabriquer", 1, prix(recette.cout))
+	if quoi.ends_with("_fer"):
+		a_fait("outil_en_fer")
+	if qualite > 0:
+		chiffres.trouvaille(quoi, "Qualité : " + Objets.QUALITES[qualite][0], Objets.QUALITES[qualite][2])
+		Sons.joue_ici(self, "trouvaille", -11.0, 0.9 + 0.08 * qualite)
+	var ou := inventaire.sac.cases.slice(0, Inventaire.BARRE).find_custom(func(c: Variant) -> bool: return c != null and c.quoi == quoi)
+	if Objets.genre(quoi) == Objets.Genre.OUTIL and ou >= 0:
+		tableau.dit("%s : touche %d" % [Objets.nom(quoi), ou + 1])
+
+
+const PRES := 14.0                      # les coffres à moins de 14 m servent pour fabriquer et construire
+var _regard := 0.0
+var _lourd := false
+
+## De temps en temps : quels coffres sont tout près, et le sac est-il trop lourd ?
+func regarde_autour(delta: float) -> void:
+	joueur.charge = inventaire.poids / inventaire.poids_max
+	_regard -= delta
+	if _regard > 0.0:
+		return
+	_regard = 0.5
+	var l: Array[Sac] = []
+	for p in batiments.libres:
+		if p.quoi in ["coffre", "etagere"] and p.sac != null and p.global_position.distance_to(joueur.global_position) < PRES:
+			l.append(p.sac)
+	inventaire.coffres = l
+	if joueur.charge > 1.0 and not _lourd:
+		tableau.dit("Ton sac est trop lourd : tu ne peux plus courir")
+	_lourd = joueur.charge > 1.0
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -252,6 +335,20 @@ func utilise(i: int) -> void:
 		Objets.Genre.GRAINE:
 			tableau.dit("Ça se sème dans une parcelle de culture  (B)")
 			fenetre.dis("Ça se sème dans une parcelle de culture (touche B).")
+		Objets.Genre.PLAN:
+			lis_un_plan(i)
+
+
+## Un vieux plan apprend un schéma au hasard, sans rien dépenser.
+func lis_un_plan(i: int) -> void:
+	var cle := progres.au_hasard()
+	if cle == "":
+		tableau.dit("Tu connais déjà tous les schémas")
+		return
+	inventaire.sac.enleve_de(i)
+	progres.apprends(cle, true)
+	tableau.annonce(Schemas.fiche(cle).nom, "Nouveau schéma, appris dans un vieux plan")
+	Sons.joue_ici(self, "schema", -9.0)
 
 
 ## Un outil rangé au fond du sac passe dans la barre : une case vide, sinon à la place de la dernière. Rend sa nouvelle case.
@@ -265,6 +362,13 @@ func met_dans_la_barre(i: int) -> int:
 
 func mange(i: int) -> void:
 	var quoi: String = inventaire.sac.cases[i].quoi
+	if quoi == "potion_oubli":
+		inventaire.sac.enleve_de(i)
+		progres.oublie()
+		fenetre.ferme()
+		tableau.annonce("Tu as tout oublié", "Tes points sont revenus : replace-les comme tu veux  (Tab)")
+		Sons.joue_ici(self, "boire", -9.0, 0.8)
+		return
 	if not vie.avale(quoi):
 		tableau.dit("Tu n'as pas faim")
 		fenetre.dis("Tu n'as pas faim.")
@@ -272,7 +376,7 @@ func mange(i: int) -> void:
 	inventaire.sac.enleve_de(i)
 	a_fait("manger")
 	(joueur.get_node("Vue") as Vue).frappe.geste("mange")
-	Sons.joue_ici(self, "boire" if quoi == "soupe" else "mange_%d" % randi_range(1, 2), -13.0, randf_range(0.94, 1.08))
+	Sons.joue_ici(self, "boire" if quoi == "soupe" or quoi in Recettes.REMEDES else "mange_%d" % randi_range(1, 2), -13.0, randf_range(0.94, 1.08))
 
 
 ## Touche F : mange ce qui convient le mieux, sans gaspiller la soupe pour un petit creux.
@@ -281,13 +385,13 @@ func mange_un_peu() -> void:
 	var note := 0.0
 	for i in inventaire.sac.cases.size():
 		var c = inventaire.sac.cases[i]
-		if c == null or Objets.genre(c.quoi) != Objets.Genre.NOURRITURE:
+		if c == null or Objets.genre(c.quoi) != Objets.Genre.NOURRITURE or Objets.fiche(c.quoi).get("torpeur", 0.0) > 5.0:
 			continue
 		var f := Objets.fiche(c.quoi)
 		var utile := 0.0
 		var perdu := 0.0
 		for quoi: String in ["faim", "soif"]:
-			var manque: float = 100.0 - vie.get(quoi)
+			var manque: float = vie.get(quoi + "_max") - vie.get(quoi)
 			utile += minf(f.get(quoi, 0.0), manque)
 			perdu += maxf(f.get(quoi, 0.0) - manque, 0.0)
 		if utile > 0.5 and utile - perdu * 1.5 > note:
@@ -297,7 +401,7 @@ func mange_un_peu() -> void:
 		var quoi: String = inventaire.sac.cases[meilleur].quoi
 		mange(meilleur)
 		avis.dit(quoi, "mangé")
-	elif vie.faim > 96.0:
+	elif vie.faim > vie.faim_max - 4.0:
 		tableau.dit("Tu n'as pas faim")
 	else:
 		tableau.dit("Tu n'as rien à manger : cherche des baies ou des bananes")
@@ -385,7 +489,7 @@ func sert_le_seau() -> void:
 		Effets.gouttes(monde, c.piece.global_position + Vector3.UP * 0.7, 26)
 		a_fait("arroser")
 		return
-	if vie.soif < 97.0:
+	if vie.soif < vie.soif_max - 3.0:
 		seau.etat -= 1
 		inventaire.sac.change.emit()
 		vie.boit(20.0)
@@ -460,9 +564,7 @@ var plantes: Array[Vegetation.Plant] = []       # les arbres plantés par le jou
 # ---------------------------------------------------------------- objectifs
 func a_fait(quoi: String, combien := 1, valeur := 0.0) -> void:
 	progres.a_fait(quoi, combien, valeur)
-	if quoi in ["fabriquer_hache", "fabriquer_pioche"]:
-		quoi = "outils"
-	elif quoi in ["mur", "mur_porte", "mur_fenetre", "toit", "mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "toit_ardoise"]:
+	if quoi in ["mur", "mur_porte", "mur_fenetre", "toit", "mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "toit_ardoise"]:
 		quoi = "murs"
 	elif quoi == "fondation_pierre":
 		quoi = "fondation"
@@ -511,6 +613,8 @@ func reperes() -> Array:
 			l.append(["sac", p.global_position, Color(1.0, 0.55, 0.45)])
 	if not largage.repere().is_empty():
 		l.append(largage.repere())
+	if not meteores.repere().is_empty():
+		l.append(meteores.repere())
 	if carnets.lus.has(11) and not dernier_feu.allume or dernier_feu.allume:
 		l.append(["feu", dernier_feu.global_position, Color(1.0, 0.55, 0.22)])
 	if exploration.repere != Vector3.INF:
@@ -519,9 +623,22 @@ func reperes() -> Array:
 
 
 # ---------------------------------------------------------------- dormir
+## La torpeur est au maximum : on s'écroule sur place. La nuit, on se réveille au matin ; le jour, trois heures plus tard.
+func s_endort() -> void:
+	if joueur.nage or joueur.vol:
+		tableau.dit("Tu luttes pour ne pas t'endormir")
+		return
+	fenetre.ferme()
+	batir.ouvre(false)
+	dort(null)
+
+
 ## On s'endort jusqu'au matin : les cultures poussent, on guérit, on a un peu faim en se levant.
+## Sans lit (narcotique) : pareil la nuit, mais une sieste de trois heures en plein jour.
 func dort(p: Piece) -> void:
-	lit = p
+	if p != null:
+		lit = p
+	var sieste := p == null and Journee.heure > Journee.LEVER and Journee.heure < 18.8
 	joueur.fige = true
 	var noir := CanvasLayer.new()
 	noir.layer = 8
@@ -533,19 +650,20 @@ func dort(p: Piece) -> void:
 	var t := create_tween()
 	t.tween_property(fond, "color:a", 1.0, 0.8)
 	await t.finished
-	passe_le_temps(Journee.secondes_jusqu_a(Journee.LEVER + 0.7), true)
+	passe_le_temps(Journee.secondes_jusqu_a(Journee.heure + 3.0 if sieste else Journee.LEVER + 0.7), true)
 	monde.journee.saute()
 	var debut := Time.get_ticks_msec()
 	while not Nuages.installe(get_tree()).fini and Time.get_ticks_msec() - debut < 4000:
 		await get_tree().process_frame
 	joueur.fige = false
+	vie.torpeur = 0.0
 	enregistre()
 	Sons.joue_ici(self, "cueille_1", -14.0, 0.7)
 	t = create_tween()
 	t.tween_interval(0.3)
 	t.tween_property(fond, "color:a", 0.0, 1.6)
 	t.tween_callback(noir.queue_free)
-	tableau.annonce("Jour %d" % Journee.jours, "Tu as bien dormi")
+	tableau.annonce("Jour %d" % Journee.jours, "Tu as bien dormi" if p != null else "Tu te réveilles par terre")
 
 
 ## Fait avancer le monde d'un coup : l'heure, la pluie, ce qui pousse, le feu, la faim.
@@ -593,7 +711,7 @@ func pose_un_sac(objets: Array, place := joueur.global_position) -> void:
 			place.y = h
 	for p in batiments.libres:                                            # un sac déjà juste à côté : on complète celui-là
 		if p.quoi == "sac" and p.global_position.distance_to(place) < 1.5 and objets.size() == 1:
-			p.sac.ajoute(objets[0].quoi, objets[0].combien, objets[0].get("etat", -1))
+			p.sac.ajoute(objets[0].quoi, objets[0].combien, objets[0].get("etat", -1), objets[0].get("q", 0))
 			return
 	var c := Batiments.Choix.new()
 	c.place = Transform3D(Basis(Vector3.UP, randf() * TAU), place)
@@ -633,9 +751,14 @@ func va(ou: Vector3) -> void:
 
 
 # ---------------------------------------------------------------- la sauvegarde
-func enregistre() -> void:
+var _ecrit: Thread = null               # l'écriture en cours, sur un autre fil : le disque est lent, le jeu ne doit pas l'attendre
+
+func enregistre(tout_de_suite := false) -> void:
 	if not sauve or not _joue_ici:
 		return
+	if _ecrit != null and _ecrit.is_alive() and not tout_de_suite:
+		return
+	var debut := Time.get_ticks_usec()
 	var coupes := PackedVector2Array()
 	for p in vegetation.abattus():
 		coupes.append(Vector2(p.place.x, p.place.z))
@@ -647,14 +770,32 @@ func enregistre() -> void:
 		"place": joueur.global_position if vie.vivant else Carte.arrivee, "lacet": (joueur.get_node("Vue") as Vue).lacet, "vol": joueur.vol, "vivant": vie.vivant,
 		"vie": vie.donnees(), "sac": inventaire.sac.donnees(), "choisi": inventaire.choisi,
 		"batiments": batiments.donnees(), "coupes": coupes, "rocs": rocs, "fait": fait,
-		"ciel": Meteo.donnees(), "exploration": exploration.donnees(), "progres": progres.donnees(), "gisements": gisements.donnees(), "carnets": carnets.lus.keys(), "dernier_feu": dernier_feu.donnees(), "colis": largage.reste,
+		"ciel": Meteo.donnees(), "exploration": exploration.donnees(), "progres": progres.donnees(), "gisements": gisements.donnees(), "carnets": carnets.lus.keys(), "dernier_feu": dernier_feu.donnees(), "colis": largage.reste, "fonds": fonds.donnees(), "meteores": meteores.donnees(), "epingle": inventaire.epingle,
 		"plantes": plantes.filter(func(p: Vegetation.Plant) -> bool: return not coupes.has(Vector2(p.place.x, p.place.z))).map(func(p: Vegetation.Plant) -> Dictionary: return {"espece": p.espece, "place": p.place, "angle": p.angle, "taille": p.taille}),
 	}
-	# D'abord dans un fichier à côté : si le PC s'éteint au milieu, l'ancienne sauvegarde reste bonne.
+	var octets := var_to_bytes(d)
+	attend_l_ecriture()
+	if tout_de_suite:
+		ecris(octets)
+	else:
+		_ecrit = Thread.new()
+		_ecrit.start(ecris.bind(octets), Thread.PRIORITY_LOW)
+	Fluidite.mesure("sauvegarde", Time.get_ticks_usec() - debut)
+
+
+func attend_l_ecriture() -> void:
+	if _ecrit != null:
+		_ecrit.wait_to_finish()
+		_ecrit = null
+
+
+## D'abord dans un fichier à côté : si le PC s'éteint au milieu, l'ancienne sauvegarde reste bonne.
+static func ecris(octets: PackedByteArray) -> void:
 	var f := FileAccess.open(FICHIER + ".neuf", FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_var(d)
+	f.store_32(octets.size())
+	f.store_buffer(octets)
 	f.close()
 	if FileAccess.file_exists(FICHIER):
 		DirAccess.rename_absolute(FICHIER, FICHIER + ".avant")
@@ -685,15 +826,21 @@ func reprend() -> void:
 	exploration.reprend(d.get("exploration", {}))
 	inventaire.sac.reprend(d.sac)
 	batiments.reprend(d.batiments)
+	inventaire.epingle = d.get("epingle", "")
 	if d.has("progres"):
 		progres.reprend(d.progres)
 	else:                                              # une partie d'avant les niveaux : ce qui est déjà fait compte
 		progres.gagne(batiments.toutes().size() * 7.0 + d.coupes.size() * 25.0 + d.rocs.size() * 8.0 + d.temps * 0.05)
+	if not d.get("progres", {}).has("connus"):         # une partie d'avant les schémas : on garde ce qu'on savait déjà faire
+		apprend_ce_qu_on_a()
+		_nouveau_systeme = true
 	gisements.reprend(d.get("gisements", []))
 	for i: int in d.get("carnets", []):
 		carnets.lus[i] = true
 	dernier_feu.reprend(d.get("dernier_feu", {}))
 	largage.reste = d.get("colis", largage.reste)
+	fonds.reprend(d.get("fonds", []))
+	meteores.reprend(d.get("meteores", {}))
 
 	# Les arbres coupés ne sont plus là, ceux qu'on a plantés y sont.
 	var coupes := {}
@@ -720,7 +867,26 @@ func reprend() -> void:
 		inventaire.choisit.call_deferred(d.choisi)
 
 
+var _nouveau_systeme := false           # la partie vient d'une version sans schémas : on l'explique une fois
+
+func apprend_ce_qu_on_a() -> void:
+	var l := batiments.toutes().map(func(p: Piece) -> String: return p.quoi)
+	var sacs: Array = [inventaire.sac] + batiments.toutes().filter(func(p: Piece) -> bool: return p.sac != null).map(func(p: Piece) -> Sac: return p.sac)
+	for s: Sac in sacs:
+		for c in s.cases:
+			if c != null and Objets.genre(c.quoi) == Objets.Genre.OUTIL:
+				l.append(c.quoi)
+	progres.connait_deja(l)
+	if fait.get("outils", 0) > 0:
+		progres.connait_deja(["hache"])
+		fait.fabriquer_hache = 1
+		fait.fabriquer_pioche = 1
+	if progres.connus.has("hache"):
+		fait.schema_hache = 1
+
+
 func nouvelle_partie() -> void:
+	attend_l_ecriture()
 	for nom: String in [FICHIER, FICHIER + ".avant", FICHIER + ".neuf"]:
 		if FileAccess.file_exists(nom):
 			DirAccess.remove_absolute(nom)
@@ -731,4 +897,6 @@ func nouvelle_partie() -> void:
 
 func _notification(quoi: int) -> void:
 	if quoi == NOTIFICATION_WM_CLOSE_REQUEST:
-		enregistre()
+		enregistre(true)
+	elif quoi == NOTIFICATION_EXIT_TREE:
+		attend_l_ecriture()

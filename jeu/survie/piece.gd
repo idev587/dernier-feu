@@ -14,6 +14,7 @@ var culture: Culture = null
 var foyer: Foyer = null
 var ouverte := false                    # porte
 var eau := 0.0                          # tonneau : de 0 à 100
+var meche := -1.0                       # baril : secondes avant que ça saute (-1 : éteint)
 var espece := ""                        # jeune arbre
 var age := 0.0
 
@@ -66,9 +67,19 @@ func _ready() -> void:
 			add_child(foyer)
 			if quoi == "marmite":
 				fait_le_bouillon()
+		"lampe_etoile":
+			var l := OmniLight3D.new()
+			l.light_color = Color(0.55, 0.82, 1.0)
+			l.light_energy = 2.4
+			l.omni_range = 22.0
+			l.omni_attenuation = 1.15
+			l.position = Vector3(0, 1.95, 0)
+			l.distance_fade_enabled = true
+			l.distance_fade_begin = 70.0
+			add_child(l)
 		"jeune":
 			montre_l_arbre()
-	set_process(quoi in ["jeune", "sac", "tonneau", "caisse"])
+	set_process(quoi in ["jeune", "sac", "tonneau", "caisse", "lampe_etoile"])
 
 
 func nom_du_modele() -> String:
@@ -134,6 +145,9 @@ func texte(_partie: Partie) -> String:
 		"lit": return "Dormir jusqu'au matin" if tard() else "Dormir ici" if partie.lit != self else "Ton lit"
 		"parcelle": return culture.texte(partie)
 		"compost": return "Faire du compost"
+		"mortier": return "Écraser et mélanger"
+		"etabli": return "Se mettre à l'établi"
+		"baril": return "Allumer la mèche" if meche < 0.0 else "Cours !"
 		"sac": return "Fouiller le sac"
 		"jeune": return "Jeune " + Objets.ARBRES.get(espece, "arbre")
 	return ""
@@ -196,8 +210,13 @@ func agit(_partie: Partie) -> void:
 		"caisse":
 			partie.largage.ouvert(self)
 			partie.fenetre.ouvre(self)
-		"coffre", "sac", "compost", "feu", "etagere", "marmite", "four":
+		"coffre", "sac", "compost", "feu", "etagere", "marmite", "four", "mortier", "etabli":
 			partie.fenetre.ouvre(self)
+		"baril":
+			if meche < 0.0:
+				partie.joueur.get_node("Vue").frappe.geste("cueille")
+				allume(4.0)
+				partie.tableau.dit("Cours !")
 		"lit":
 			if tard():
 				partie.a_fait("dormir")
@@ -260,8 +279,30 @@ func _process(delta: float) -> void:
 			if _dehors:
 				eau = minf(eau + 100.0 / TONNEAU * Journee.pluie * delta, 100.0)
 				montre_l_eau()
+	elif quoi == "baril":
+		meche -= delta
+		if meche <= 0.0:
+			set_process(false)
+			partie.batiments.enleve(self)
+			Explosion.saute(partie, global_position)
+	elif quoi == "lampe_etoile":
+		(get_child(get_child_count() - 1) as OmniLight3D).light_energy = lerpf(4.2, 0.7, Journee.lumieres().jour) * (1.0 + 0.06 * sin(Time.get_ticks_msec() * 0.0017))
 	elif quoi in ["sac", "caisse"] and sac != null and sac.est_vide() and not partie.fenetre.regarde(self):
 		partie.batiments.enleve(self)
+
+
+## La mèche du baril : des étincelles courent dessus, puis tout saute.
+func allume(secondes: float) -> void:
+	if meche >= 0.0:
+		return
+	meche = secondes
+	set_process(true)
+	Sons.joue(self, "meche", global_position, -8.0)
+	var g := Effets.grains(self, global_position + Vector3.UP * 0.99, 40, 0.5, Foyer.etincelle())
+	g.finished.disconnect(g.queue_free)
+	g.one_shot = false
+	g.explosiveness = 0.0
+	Effets.regle(g, {"boite": Vector3.ONE * 0.01, "direction": Vector3.UP, "ouverture": 0.9, "vitesse": Vector2(0.6, 2.2), "taille": Vector2(0.6, 1.6), "gravite": 4.0, "frein": 1.0, "rebond": 0.0, "epaisseur": -100.0})
 
 
 var _regarde := 0.0

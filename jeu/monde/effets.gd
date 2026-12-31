@@ -26,6 +26,7 @@ static var _matieres := {}
 ## et le premier coup de poing ne saccade pas.
 static func prepare(parent: Node, place: Vector3) -> void:
 	var formes: Array[Mesh] = [eclat(0.052), eclat(0.017), une_feuille("chene"), PlancheVolante.forme(), caillou(0.022), goutte()]
+	etincelles(parent, place, Vector3.UP, 1)
 	for f in formes:
 		var g := grains(parent, place, 1, 0.5, f)
 		regle(g, {"taille": Vector2(0.01, 0.01), "epaisseur": -100.0, "gravite": 0.0})
@@ -65,6 +66,27 @@ static func feuilles_du_houppier(arbre: Arbre, combien: int) -> void:
 	var f := arbre.get_node("Feuilles0") as MeshInstance3D
 	var b := f.mesh.get_aabb()
 	feuilles(arbre.get_parent(), arbre.to_global(b.get_center() - Vector3.UP * b.size.y * 0.12), Vector3(b.size.x, b.size.y * 0.5, b.size.z) * 0.36, arbre.espece(), combien, 0.3)
+
+
+## Une gerbe de petites étincelles dorées : un bon coup, une trouvaille.
+static func etincelles(parent: Node, place: Vector3, dehors: Vector3, combien: int, couleur := Color(1.0, 0.72, 0.30)) -> void:
+	var cle := "etincelle_" + couleur.to_html(false)
+	if not _matieres.has(cle):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = couleur * 1.35
+		m.disable_fog = true
+		var b := SphereMesh.new()
+		b.radius = 0.0034
+		b.height = 0.022
+		b.radial_segments = 5
+		b.rings = 2
+		b.material = m
+		_matieres[cle] = b
+	var g := grains(parent, place, combien, 0.75, _matieres[cle])
+	regle(g, {"boite": Vector3.ONE * 0.02, "direction": (dehors + Vector3.UP * 0.3).normalized(), "ouverture": 0.85, "vitesse": Vector2(1.0, 4.4), "taille": Vector2(0.5, 1.6), "tourne": 12.0, "frein": 2.2, "rebond": 0.2})
 
 
 # ---------------------------------------------------------------- feuilles

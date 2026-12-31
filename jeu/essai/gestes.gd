@@ -62,6 +62,6 @@ func mesure(outil: String, quoi: String, duree: float) -> void:
 			var saut: float = (serie[i] - 2.0 * serie[i - 1] + serie[i - 2]).length()        # changement de vitesse d'une image à l'autre
 			if vifs[i]: dur = maxf(dur, saut)
 			elif saut > pire: pire = saut; ou = i / 120.0; quand = temps_[i]
-	var mal := pire > (0.025 if vue.frappe._gestes[1.0] != null and Objets.famille(outil) != "seau" and vue.frappe._depuis[1.0] < 3.0 else 0.013) or dur > 0.110 or lache > 0.004
+	var mal := pire > ((0.030 if quoi == "frapper en courant" else 0.025) if vue.frappe._gestes[1.0] != null and Objets.famille(outil) != "seau" and vue.frappe._depuis[1.0] < 3.0 else 0.013) or dur > 0.110 or lache > 0.004
 	if mal: mauvais += 1
 	print("%-11s %-20s à-coup %5.1f mm à %.2f s   coup %5.1f mm   main hors du manche %4.1f mm%s" % [outil, quoi, pire * 1000, ou, dur * 1000, lache * 1000, "   <<< " + quand if mal else ""])

@@ -113,6 +113,14 @@ func version() -> String:
 
 
 ## Une ligne toutes les 30 secondes, au plus 200 par partie : la moyenne, les pires images, et ce qui prend du temps.
+static var _travaux := {}                # ce qui a pris du temps : nom → le pire, en millisecondes
+
+## Une fonction lourde dit combien de temps elle a pris : ça permet de retrouver ce qui fait une saccade chez le joueur.
+static func mesure(nom: String, microsecondes: int) -> void:
+	_travaux[nom] = maxf(_travaux.get(nom, 0.0), microsecondes / 1000.0)
+
+
+## La ligne est écrite sur un autre fil : ouvrir un fichier peut prendre 50 ms sur un PC avec un antivirus.
 func note() -> void:
 	var l := _temps
 	_temps = PackedFloat32Array()
@@ -125,21 +133,40 @@ func note() -> void:
 	for ms in l:
 		total += ms
 	var nouveau := not FileAccess.file_exists("user://fluidite.txt") or _lignes == 1
-	var f := FileAccess.open("user://fluidite.txt", FileAccess.WRITE if nouveau else FileAccess.READ_WRITE)
-	if f == null:
-		return
-	f.seek_end()
+	var texte := ""
 	if nouveau:
-		f.store_line("version %s, %s, écran %s" % [version(), RenderingServer.get_video_adapter_name(), get_window().size])
+		texte = "version %s, %s, écran %s\n" % [version(), RenderingServer.get_video_adapter_name(), get_window().size]
 	var ecran := get_viewport().get_viewport_rid()
 	var ici := get_viewport().get_camera_3d().global_position
-	f.store_line("%s  %d images par seconde, 1 %% des pires %.0f ms, la pire %.0f ms, niveau %d, carte graphique %.1f ms, dessin %.1f ms, scripts au pire %.1f ms, physique au pire %.1f ms, %d dessins, %.1f M triangles, place %d %d%s" % [
+	var lourds := _travaux.keys().filter(func(n: String) -> bool: return _travaux[n] > 2.0)
+	lourds.sort_custom(func(a: String, b: String) -> bool: return _travaux[a] > _travaux[b])
+	texte += "%s  %d images par seconde, 1 %% des pires %.0f ms, la pire %.0f ms, niveau %d, carte graphique %.1f ms, dessin %.1f ms, scripts au pire %.1f ms, physique au pire %.1f ms, %d dessins, %.1f M triangles, place %d %d%s%s\n" % [
 		Time.get_time_string_from_system(), roundi(1000.0 * l.size() / total), l[int(l.size() * 0.99)], l[-1], niveau,
 		RenderingServer.viewport_get_measured_render_time_gpu(ecran), RenderingServer.viewport_get_measured_render_time_cpu(ecran) + RenderingServer.get_frame_setup_time_cpu(),
-		_scripts, _physique, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, ici.x, ici.z, ", en vol" if get_parent().personnage.vol else ""])
-	f.close()
+		_scripts, _physique, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, ici.x, ici.z, ", en vol" if get_parent().personnage.vol else "",
+		", lourd : " + ", ".join(lourds.slice(0, 5).map(func(n: String) -> String: return "%s %.0f" % [n, _travaux[n]])) if not lourds.is_empty() else ""]
+	_travaux.clear()
+	if _fil != null:
+		_fil.wait_to_finish()
+	_fil = Thread.new()
+	_fil.start(ajoute_au_fichier.bind(texte, nouveau), Thread.PRIORITY_LOW)
 	_scripts = 0.0
 	_physique = 0.0
+
+
+var _fil: Thread = null
+
+func _exit_tree() -> void:
+	if _fil != null:
+		_fil.wait_to_finish()
+		_fil = null
+
+
+static func ajoute_au_fichier(texte: String, nouveau: bool) -> void:
+	var f := FileAccess.open("user://fluidite.txt", FileAccess.WRITE if nouveau else FileAccess.READ_WRITE)
+	if f:
+		f.seek_end()
+		f.store_string(texte)
 
 
 # ---------------------------------------------------------------- le banc d'essai

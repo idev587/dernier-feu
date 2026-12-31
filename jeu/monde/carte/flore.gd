@@ -257,19 +257,26 @@ func finis(yeux: Vector3) -> void:
 			continue
 		WorkerThreadPool.wait_for_task_completion(_demandes[c])
 		_demandes[c] = -1
-	recois()
+	recois(true)
 	_place_pres = yeux
 	_place_moyen = yeux
 	rassemble(_pres, yeux, ENTIERE + 2.0, ENTIERE + 2.0)
 	rassemble(_moyen, yeux, MOYEN + 4.2, POSES + 4.2)
 
 
-func recois() -> void:
-	_verrou.lock()
-	var l := _recus
-	_recus = []
-	_verrou.unlock()
-	for r: Array in l:
+## Range les carreaux que les autres fils ont fini de calculer. Pas tous dans la même image : deux millisecondes et demie, puis on continue à la suivante.
+func recois(tout := false) -> void:
+	var debut := Time.get_ticks_usec()
+	while true:
+		_verrou.lock()
+		var r: Array = _recus.pop_front() if not _recus.is_empty() else []
+		_verrou.unlock()
+		if r.is_empty() or not tout and Time.get_ticks_usec() - debut > 2500:
+			if not r.is_empty():
+				_verrou.lock()
+				_recus.push_front(r)
+				_verrou.unlock()
+			return
 		var c = r[0]                                    # Vector2i : carreau proche, Vector3i : carreau lointain
 		if _demandes[c] >= 0:
 			WorkerThreadPool.wait_for_task_completion(_demandes[c])      # déjà finie : ça rend juste sa place

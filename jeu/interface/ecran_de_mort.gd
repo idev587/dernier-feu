@@ -2,7 +2,7 @@ class_name EcranDeMort
 extends CanvasLayer
 ## « Tu es mort » : pourquoi, où est resté le sac, et un bouton pour revenir.
 
-const CAUSES := {"faim": "Tu es mort de faim.", "soif": "Tu es mort de soif.", "chute": "Tu es tombé de trop haut.", "lave": "La lave t'a eu."}
+const CAUSES := {"noyade": "Tu t'es noyé.", "explosion": "Trop près du baril.", "faim": "Tu es mort de faim.", "soif": "Tu es mort de soif.", "chute": "Tu es tombé de trop haut.", "lave": "La lave t'a eu."}
 
 var partie: Partie
 

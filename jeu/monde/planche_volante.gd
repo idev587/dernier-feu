@@ -1,29 +1,40 @@
 class_name PlancheVolante
 extends MeshInstance3D
-## Une petite planche (ou une pierre, des baies...) qui saute et file vers le joueur : on voit ce qu'on vient de gagner.
+## Une petite planche (ou une pierre, des baies...) qui jaillit, reste un instant en l'air, puis file dans le sac.
+## Quand elle arrive : un petit « toc », et le compte monte en bas à droite.
 
-const DUREE := 0.62
+const JAILLIT := 0.30                   # secondes en l'air avant d'être aspirée
+const ASPIRE := 0.34
 
-var depart: Vector3
+signal arrivee
+
 var elan: Vector3
 var tour: Vector3
 var temps := 0.0
+var rang := 0                           # la énième du même coup : chaque « toc » est un peu plus haut
+var son := "doux"
+var _place: Vector3
 
 static var _forme: ArrayMesh
+static var en_vol := 0
 
 
-static func lance(parent: Node, place: Vector3, dehors: Vector3, retard: float, objet := "planche") -> void:
+static func lance(parent: Node, place: Vector3, dehors: Vector3, retard: float, objet := "planche", rang_ := 0) -> PlancheVolante:
 	var p := PlancheVolante.new()
 	var f := Objets.fiche(objet)
 	p.mesh = Modeles.forme(f.modele, f.get("teinte", Color.WHITE)) if f.has("modele") else forme()
-	p.depart = place + dehors * 0.05
-	p.elan = (dehors + Vector3.UP * randf_range(0.35, 0.80) + dehors.cross(Vector3.UP) * randf_range(-0.8, 0.8)) * randf_range(0.9, 1.3)
-	p.tour = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-9, 9))
+	p.rang = rang_
+	p.son = "bois" if objet == "planche" else "pierre" if objet in ["pierre", "silex", "minerai", "cristal", "etoile", "coquille", "lingot", "charbon"] else "doux"
+	var cote := dehors.cross(Vector3.UP).normalized()
+	p.elan = dehors * randf_range(0.9, 1.9) + Vector3.UP * randf_range(1.5, 2.7) + cote * randf_range(-1.5, 1.5)
+	p.tour = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-12, 12))
 	p.temps = -retard
 	p.visible = false
+	p._place = place + dehors * 0.05
 	parent.add_child(p)
-	p.global_position = p.depart
+	p.global_position = p._place
 	p.rotation = Vector3(randf() * TAU, randf() * TAU, 0)
+	return p
 
 
 ## Une planche aux arêtes légèrement rabotées.
@@ -91,18 +102,31 @@ static func carre(s: SurfaceTool, a: Vector3, u: Vector3, v: Vector3, l: Vector3
 		s.add_vertex(points[k])
 
 
+func _enter_tree() -> void:
+	en_vol += 1
+
+
+func _exit_tree() -> void:
+	en_vol -= 1
+
+
 func _process(delta: float) -> void:
 	temps += delta
 	if temps < 0.0:
 		return
 	visible = true
-	var f := temps / DUREE
-	if f >= 1.0:
+	elan.y -= 7.5 * delta
+	elan *= 1.0 - 1.4 * delta
+	_place += elan * delta
+	var f := clampf((temps - JAILLIT) / ASPIRE, 0.0, 1.0)
+	var camera := get_viewport().get_camera_3d()
+	if f >= 1.0 or camera == null:
+		Sons.joue_ici(self, "pop_%s_%d" % [son, randi_range(1, 3)], -17.0, minf(0.92 + 0.055 * rang, 1.6) * randf_range(0.98, 1.02))
+		arrivee.emit()
 		queue_free()
 		return
-	var camera := get_viewport().get_camera_3d()
-	var poche := camera.global_transform * Vector3(0.12, -0.50, -0.30)
-	var vole := depart + elan * temps + Vector3.DOWN * 2.4 * temps * temps
-	global_position = vole.lerp(poche, smoothstep(0.12, 1.0, f))
+	var poche := camera.global_transform * Vector3(0.10, -0.46, -0.34)
+	global_position = _place.lerp(poche, f * f * (2.2 - 1.2 * f))
 	rotation += tour * delta
-	scale = Vector3.ONE * lerpf(1.0, 0.50, smoothstep(0.25, 0.85, f))
+	# elle grossit en jaillissant, et rapetisse en entrant dans le sac
+	scale = Vector3.ONE * lerpf(0.45, 0.82 if son == "bois" else 1.05, smoothstep(0.0, 0.12, temps)) * lerpf(1.0, 0.42, f * f)

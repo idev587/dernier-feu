@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const FOND := Color(0.02, 0.025, 0.03, 0.62)
 
-const TOUCHES := [["E", "cueillir, ramasser, boire, ouvrir"], ["Tab", "ton sac et la fabrication"], ["B", "construire"], ["F", "manger"], ["P", "voler (Espace monte, Ctrl descend, Maj va vite)"], ["1 à 9", "prendre un outil"], ["Molette", "changer d'outil"], ["Clic", "frapper"], ["X", "garder enfoncé pour démonter"], ["M", "la carte de l'île"]]
+const TOUCHES := [["E", "cueillir, ramasser, boire, ouvrir"], ["Tab", "ton sac, la fabrication, les schémas et tes compétences"], ["B", "construire"], ["F", "manger"], ["P", "voler (Espace monte, Ctrl descend, Maj va vite)"], ["1 à 9", "prendre un outil"], ["Molette", "changer d'outil"], ["Clic", "frapper (vise le point qui brille)"], ["C", "s'accroupir, glisser en courant, plonger dans l'eau"], ["Espace", "sauter, ou grimper sur un rebord"], ["X", "garder enfoncé pour démonter"], ["M", "la carte de l'île"]]
 
 var fond: ColorRect
 var partie: Partie

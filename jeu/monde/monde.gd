@@ -72,7 +72,8 @@ func _ready() -> void:
 	add_child(meteo)
 	air_du_biome(vue.camera.global_position, 0.0)
 
-	add_child(Teintes.new())
+	_teintes = Teintes.new()
+	add_child(_teintes)
 	var pause := Pause.new()
 	pause.partie = partie
 	add_child(pause)
@@ -83,15 +84,57 @@ func _process(delta: float) -> void:
 	# Tout suit le joueur : le sol, la mer, l'herbe et les arbres proches.
 	var yeux := personnage.get_viewport().get_camera_3d().global_position
 	RenderingServer.global_shader_parameter_set("oeil", yeux)
-	terrain.suis(yeux)
+	chrono("terrain", terrain.suis, yeux)
 	eau.suis(yeux)
-	herbe.suis(yeux)
-	vegetation.suis(yeux)
+	chrono("herbe", herbe.suis, yeux)
+	chrono("plantes", vegetation.suis, yeux)
 	flocons.suis(yeux, delta)
 	ambiance.suis(yeux, delta)
 	volcan.surveille(personnage)
 	if journee:
 		air_du_biome(yeux, delta)
+		sous_la_surface(yeux, delta)
+
+
+var _teintes: Teintes
+var _sous := false
+var _souffle := 0.0
+
+## La tête sous l'eau : on ne voit plus loin, tout devient bleu-vert, les sons s'étouffent et des bulles montent.
+func sous_la_surface(yeux: Vector3, delta: float) -> void:
+	var surface := Carte.eau(yeux.x, yeux.z)
+	var dedans := yeux.y < surface - 0.04
+	var reglages: Environment = $Ciel.environment
+	if dedans != _sous:
+		_sous = dedans
+		var m: ShaderMaterial = (_teintes.get_child(0) as ColorRect).material
+		m.set_shader_parameter("sous_l_eau", 1.0 if dedans else 0.0)
+		Sons.etouffe(dedans)
+		reglages.fog_sky_affect = 1.0 if dedans else 0.0
+		reglages.fog_aerial_perspective = 0.0 if dedans else 0.22
+		if dedans:
+			_souffle = 0.6
+			partie.fonds.bulles(yeux - personnage.get_node("Vue").camera.global_basis.z * 0.5 + Vector3.DOWN * 0.2, 40)
+		else:
+			journee.regle()
+	if dedans:
+		var fond := clampf((surface - yeux.y) / 14.0, 0.0, 1.0)
+		var jour: float = maxf(Journee.lumieres().jour, 0.10)
+		reglages.fog_density = lerpf(0.062, 0.100, fond)
+		reglages.fog_light_color = Color(0.105, 0.40, 0.43).lerp(Color(0.035, 0.175, 0.235), fond) * jour
+		_souffle -= delta
+		if _souffle <= 0.0:
+			_souffle = randf_range(2.6, 4.2)
+			var camera: Camera3D = personnage.get_node("Vue").camera
+			partie.fonds.bulles(camera.global_transform * Vector3(randf_range(-0.08, 0.08), -0.20, -0.42), 12)
+			Sons.joue_ici(self, "bulles", -17.0, randf_range(0.9, 1.1))
+
+
+## Fait le travail, et note le temps qu'il a pris (voir Fluidite).
+func chrono(nom: String, travail: Callable, yeux: Vector3) -> void:
+	var debut := Time.get_ticks_usec()
+	travail.call(yeux)
+	Fluidite.mesure(nom, Time.get_ticks_usec() - debut)
 
 
 ## L'air est clair dans la plaine, et chargé d'humidité dans la jungle, sous les séquoias et dans le marais.

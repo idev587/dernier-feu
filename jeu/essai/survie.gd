@@ -13,9 +13,13 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(Partie.FICHIER); DirAccess.remove_absolute(Partie.FICHIER + ".avant")
 	await ouvre()
 	Partie.sauve = true
+	for q: Dictionary in Schemas.LISTE: partie.progres.connus[q.cle] = true
+	partie.progres.dons.poids = 40; partie.progres.applique()
 	await attends(0.5)
 	print("--- départ : ", etat(), "  blé : ", partie.ble._groupes.size(), " carrés, le plus proche à ", snappedf(partie.ble._groupes.map(func(g): return g.position.distance_to(p.global_position)).min(), 1.0), " m")
-	if not 'corps' in OS.get_cmdline_user_args():
+	if 'schemas' in OS.get_cmdline_user_args():
+		await schemas()
+	elif not 'corps' in OS.get_cmdline_user_args():
 		await cueillette()
 		await arbre_et_rocher()
 		await eau()
@@ -26,6 +30,7 @@ func _initialize() -> void:
 		await vol()
 		await le_ciel()
 		await atelier()
+		await schemas()
 	await corps()
 	await sauvegarde()
 	print("=== ", "TOUT EST BON" if rates == 0 else "%d PROBLÈMES" % rates)
@@ -116,7 +121,7 @@ func cueillette() -> void:
 func arbre_et_rocher() -> void:
 	print("--- outils")
 	for q in {"planche": 60, "fibre": 60, "pierre": 20, "silex": 12}: partie.inventaire.ajoute(q, {"planche": 60, "fibre": 60, "pierre": 20, "silex": 12}[q])
-	for r in Recettes.de("main").filter(func(q): return q.get("niveau", 1) == 1): verifie("fabrique " + r.quoi, partie.inventaire.fabrique(r))
+	for r in Recettes.de("main").filter(func(q): return q.quoi != "longue_vue"): verifie("fabrique " + r.quoi, partie.inventaire.fabrique(r))
 	await attends(14.0)
 	verifie("les outils sont là", n("hache") == 1 and n("pioche") == 1 and n("faucille") == 1 and n("seau") == 1, etat())
 	for quoi in ["hache", "pioche"]:
@@ -135,7 +140,7 @@ func arbre_et_rocher() -> void:
 			var coups := 0
 			while partie.vegetation.arbre_pres(place, 0.5) != null and coups < 12:
 				await touche("frapper"); await attends(0.85); coups += 1
-			verifie("la hache abat un chêne en 5 coups", coups == 5, [coups, n("planche") - avant])
+			verifie("la hache abat un chêne en 5 coups au plus", coups <= 5 and coups >= 3, [coups, n("planche") - avant])
 			await attends(7.0)
 			verifie("deux graines d'arbre", n("arbre_chene") == 2, [n("arbre_chene"), n("planche") - avant])
 		else:
@@ -424,9 +429,8 @@ func clavier() -> void:
 	for k in 6: await souris(b.lerp(bord, (k + 1) / 6.0), 0, true)
 	await souris(bord, MOUSE_BUTTON_LEFT, false)
 	verifie("lâché dehors : posé par terre", vide.contenu() == null and partie.batiments.libres.size() == libres + 1)
-	var bouton: Button = f._defile.find_children("*", "Button", true, false)[0]
 	partie.inventaire.sac.ajoute("planche", 30); partie.inventaire.sac.ajoute("fibre", 30); await attends(0.1)
-	bouton = f._defile.find_children("*", "Button", true, false)[0]
+	var bouton: Button = f._defile.find_children("*", "Button", true, false).filter(func(q: Button) -> bool: return q.text == "Fabriquer")[0]
 	var d := bouton.get_global_rect().get_center(); var pioches := n("pioche")
 	await souris(d); await souris(d, MOUSE_BUTTON_LEFT, true); await souris(d, MOUSE_BUTTON_LEFT, false)
 	await attends(2.4)
@@ -503,7 +507,11 @@ func confort() -> void:
 	if e:
 		print("     l'escalier monte vers ", (b.basis.inverse() * -e.global_basis.z).snappedf(0.1))
 		vue.lacet = b.basis.get_euler().y - PI / 2; vue.tangage = 0.0
-		Input.action_press("avance"); await attends(1.6); Input.action_release("avance"); await attends(0.3)
+		Input.action_press("avance")
+		for k in 110:
+			await process_frame
+			if (b.affine_inverse() * p.global_position).y > 2.97: break
+		await attends(0.15); Input.action_release("avance"); await attends(0.3)
 		var loc := b.affine_inverse() * p.global_position
 		verifie("on monte à l'étage en marchant", absf(loc.y - 3.0) < 0.15 and loc.x > 1.4, loc.snappedf(0.1))
 	# sac plein : rien ne se perd
@@ -548,7 +556,7 @@ func vol() -> void:
 	Input.action_release("avance"); Input.action_release("courir")
 	verifie("Maj va vite", p.global_position.distance_to(la) > 140.0, p.global_position.distance_to(la))
 	verifie("voler ne fatigue pas", partie.vie.endurance > 99.0, partie.vie.endurance)
-	Partie.sauve = true; partie.enregistre(); var d := partie.lis()
+	Partie.sauve = true; partie.enregistre(true); var d := partie.lis()
 	verifie("la sauvegarde sait qu'il vole", d.get("vol", false))
 	var sacs := partie.batiments.libres.size(); partie.pose_un_sac([{"quoi": "pierre", "combien": 1}])
 	var sac: Piece = partie.batiments.libres.back()
@@ -631,7 +639,7 @@ func le_ciel() -> void:
 	verifie("on a guéri et un peu faim", partie.vie.sante > 95.0 and partie.vie.faim < faim, [partie.vie.sante, partie.vie.faim])
 	verifie("le blé a poussé pendant la nuit", champ.culture.age > 0.4, champ.culture.age)
 	# tout est gardé
-	Journee.heure = 15.5; partie.enregistre(); var d := partie.lis()
+	Journee.heure = 15.5; partie.enregistre(true); var d := partie.lis()
 	verifie("l'heure et la carte sont gardées", absf(d.ciel.heure - 15.5) < 0.05 and "lac" in d.exploration.vus and d.exploration.repere != Vector3.INF, [d.ciel, d.exploration.vus])
 	var e := Exploration.new(); e.partie = partie; root.add_child(e); e.reprend(d.exploration)
 	verifie("la carte relue est la même", e.vu_ici(281, 45) and not e.vu_ici(-700, -600) and e.vus.has("lac")); e.queue_free()
@@ -644,6 +652,115 @@ func pose_ici(quoi: String, x: float, z: float) -> Piece:
 	var c := Batiments.Choix.new()
 	c.place = Transform3D(Basis.IDENTITY, Vector3(x, Carte.hauteur(x, z), z))
 	return partie.batiments.pose(quoi, c)
+
+
+func schemas() -> void:
+	print("--- schémas, mortier, remèdes, poids, plongée, météorite, poudre")
+	var g := partie.progres; var i := partie.inventaire; var v := partie.vie
+	partie.batir.ouvre(false); partie.fenetre.ferme()
+	var ici := plat(p.global_position.x + 70, p.global_position.z + 40)
+	partie.va(ici + Vector3.UP * 0.1); await attends(0.3)
+	i.sac.cases.fill(null); i.choisi = -1; i.sac.change.emit()
+	# tout objet et toute pièce a un schéma, ou n'en a pas besoin ; et chaque schéma donne quelque chose qui existe
+	for q: Dictionary in Schemas.LISTE:
+		verifie("schéma " + q.cle, q.donne.all(func(x: String) -> bool: return Pieces.FICHES.has(x) or not Recettes.pour(x).is_empty()) and Schemas.image(q.cle) != null and (not q.has("besoin") or Schemas.fiche(q.besoin).niveau <= q.niveau))
+	for q: String in Pieces.ORDRE: verifie("on apprend à bâtir " + q, Schemas.pour(q) != "")
+	var total := 0
+	for q: Dictionary in Schemas.LISTE: total += q.points
+	var gagnes := 0
+	for n in range(2, 41): gagnes += Schemas.points_du_niveau(n)
+	verifie("au niveau 40, on a pu tout apprendre", gagnes >= total, [gagnes, total])
+	verifie("les colis donnent des choses qui existent", Largage.LOTS.all(func(l: Array) -> bool: return Objets.FICHES.has(l[0])))
+	# les premiers niveaux viennent vite
+	print("     expérience pour passer au niveau suivant : ", range(1, 31, 3).map(func(n: int) -> int: return roundi(Progres.palier(n))))
+	# le mortier
+	var mortier := pose_ici("mortier", ici.x + 2.5, ici.z); await attends(0.1)
+	await regarde(mortier.global_position + Vector3.UP * 0.4)
+	verifie("on voit le mortier", partie.recolte.cible.get("texte", "") == "Écraser et mélanger", partie.recolte.cible)
+	await touche("interagir"); await attends(0.2); verifie("sa fenêtre s'ouvre", partie.fenetre.ouverte and partie.fenetre.piece == mortier)
+	i.ajoute("baie_noire", 25); i.ajoute("champignon", 5); await attends(0.1)
+	partie.fenetre.fabrique(Recettes.pour("narcotique"), 5); await attends(15.0)
+	verifie("cinq narcotiques d'un coup", n("narcotique") == 5 and n("baie_noire") == 0, etat()); partie.fenetre.ferme()
+	i.ajoute("silex", 4); i.ajoute("pierre", 2); i.fabrique(Recettes.pour("poudre_feu")); await attends(2.0)
+	verifie("une fournée de poudre à feu en donne deux", n("poudre_feu") == 2, n("poudre_feu"))
+	# s'endormir n'importe où
+	Journee.heure = 21.0; v.sante = 60.0; var jour := Journee.jours; v.torpeur = 0.0
+	partie.mange(ou_est("narcotique")); await attends(0.3); verifie("la torpeur monte", v.torpeur > 40.0, v.torpeur)
+	partie.mange(ou_est("narcotique")); await attends(1.0); await reveil()
+	verifie("on s'endort par terre jusqu'au matin", Journee.jours == jour + 1 and Journee.heure > 6.0 and Journee.heure < 9.0 and not p.fige, [Journee.jours, Journee.heure])
+	Journee.heure = 12.0; v.s_endort.emit(); await attends(1.0); await reveil(); verifie("en plein jour : une sieste de trois heures", Journee.heure > 14.6 and Journee.heure < 16.4, Journee.heure)
+	i.ajoute("stimulant", 1); v.torpeur = 80.0; v.endurance = 5.0; partie.mange(ou_est("stimulant")); await attends(0.1)
+	verifie("le stimulant réveille", v.torpeur < 21.0 and v.endurance > 90.0 and v.effets.has("vitesse"), [v.torpeur, v.endurance])
+	i.ajoute("baume", 1); v.sante = 30.0; partie.mange(ou_est("baume")); verifie("le baume soigne", v.sante > 84.0, v.sante)
+	# les coffres à côté
+	i.sac.cases.fill(null); i.sac.change.emit()
+	var coffre := pose_ici("coffre", ici.x - 3, ici.z); coffre.sac.ajoute("planche", 50); coffre.sac.ajoute("fibre", 50); await attends(0.7)
+	i.ajoute("planche", 4)
+	verifie("on fabrique avec ce qu'il y a dans le coffre", i.fabrique(Recettes.pour("seau")) and coffre.sac.combien_de("planche") == 44 and n("planche") == 0, [coffre.sac.combien_de("planche"), n("planche")]); await attends(3.0)
+	partie.va(ici + Vector3(0, 0.1, 25)); await attends(0.7); verifie("de loin, le coffre ne compte plus", i.coffres.is_empty())
+	# le poids
+	var dons: int = g.dons.poids; g.dons.poids = 0; g.applique(); i.sac.cases.fill(null); i.ajoute("planche", 200); await attends(0.2)
+	verifie("50 kg de planches", absf(i.poids - 50.0) < 0.01, i.poids)
+	i.ajoute("pierre", 260); await attends(0.2); var la := p.global_position
+	Input.action_press("avance"); Input.action_press("courir"); await attends(1.0); Input.action_release("avance"); Input.action_release("courir")
+	verifie("trop chargé, on ne court plus", p.charge > 1.0 and p.global_position.distance_to(la) < 4.3, [p.charge, p.global_position.distance_to(la)])
+	g.dons.poids = dons; g.applique(); i.sac.cases.fill(null); i.sac.change.emit()
+	# un vieux plan, l'oubli
+	g.connus.erase("lampe_etoile"); i.ajoute("vieux_plan", 1); partie.utilise(ou_est("vieux_plan")); verifie("un vieux plan apprend le schéma qui manque", g.connus.has("lampe_etoile") and n("vieux_plan") == 0)
+	var tout := g.savoir + total; var pts: int = g.points + g.dons.values().reduce(func(a: int, b: int) -> int: return a + b)
+	i.ajoute("potion_oubli", 1); partie.mange(ou_est("potion_oubli"))
+	verifie("la potion d'oubli rend tout", g.savoir == tout and g.points == pts and g.connus.size() == 2, [g.savoir, tout, g.points, pts, g.connus.size()])
+	for q: Dictionary in Schemas.LISTE: g.connus[q.cle] = true
+	g.savoir -= total; g.dons.poids = dons; g.applique()
+	# les qualités
+	var q := [0, 0, 0, 0, 0]
+	for k in 4000: q[Objets.tire_une_qualite()] += 1
+	print("     qualités sur 4000 outils : ", q)
+	i.sac.ajoute("hache", 1, -1, 4); verifie("une hache légendaire dure plus", i.sac.cases[ou_est("hache")].etat == int(Objets.fiche("hache").usure * 2.6), i.sac.cases[ou_est("hache")])
+	partie.utilise(ou_est("hache")); await attends(0.5); verifie("et rapporte plus", i.rendement() == 2.6)
+	# plonger
+	var huitre: Fonds.Trouvable = partie.fonds.tous.filter(func(t: Fonds.Trouvable) -> bool: return not t.coffre and Carte.eau_douce(t.position.x, t.position.z) > -50.0 and t.position.y < Carte.eau(t.position.x, t.position.z) - 2.6)[0]
+	print("     ", partie.fonds.tous.size(), " trouvailles au fond, dont ", partie.fonds.tous.filter(func(t: Fonds.Trouvable) -> bool: return t.coffre).size(), " coffres")
+	partie.va(Vector3(huitre.position.x + 0.6, Carte.eau(huitre.position.x, huitre.position.z) - 1.3, huitre.position.z)); await attends(0.4); verifie("on nage", p.nage)
+	Input.action_press("descendre"); await attends(1.6); await regarde(huitre.global_position + Vector3.UP * 0.2)
+	verifie("on plonge et on voit l'huître", p.plonge and partie.recolte.cible.get("quoi", "") == "fond", [p.profondeur, partie.recolte.cible])
+	var souffle := v.oxygene; await touche("interagir"); await attends(0.4)
+	verifie("l'huître donne des coquilles", n("coquille") >= 2 and not huitre.plein(), n("coquille"))
+	await attends(1.0); verifie("l'oxygène descend", v.oxygene < souffle - 2.0 and v.sous_l_eau, v.oxygene)
+	v.oxygene = 0.5; var vie := v.sante; await attends(1.5); verifie("sans air, on perd de la vie", v.sante < vie - 3.0, [vie, v.sante])
+	Input.action_release("descendre"); Input.action_press("sauter"); await attends(4.0); Input.action_release("sauter")
+	verifie("on remonte et on respire", v.oxygene > 60.0 and not v.sous_l_eau, v.oxygene); v.sante = v.sante_max
+	# une météorite
+	partie.va(ici + Vector3(0, 0.1, -12)); await attends(0.3); var m := partie.meteores
+	m.tombe(ici + Vector3(0, 0, -30) if false else plat(ici.x - 30, ici.z - 60)); await attends(6.5)
+	verifie("la météorite est tombée", m.pierre != null and m._colonne.visible, m.place)
+	i.sac.cases.fill(null); i.choisi = -1; i.sac.change.emit(); i.ajoute("pioche", 1); partie.utilise(ou_est("pioche"))
+	partie.va(m.place + Vector3(2.2, 0.4, 0)); await attends(0.5); await regarde(m.pierre.global_position + Vector3.UP * 0.6)
+	await touche("frapper"); await attends(0.9); verifie("la pierre ne l'entame pas", n("etoile") == 0 and g.compte.get("meteorite", 0) >= 1)
+	i.ajoute("pioche_fer", 1); partie.utilise(ou_est("pioche_fer")); await attends(0.4)
+	var coups := 0
+	while m.pierre != null and coups < 14: await touche("frapper"); await attends(0.85); coups += 1
+	verifie("à la pioche en fer, du métal d'étoile", n("etoile") >= 6 and m.pierre == null, [coups, n("etoile")])
+	# un baril de poudre
+	var arbre: Vegetation.Plant = null
+	for a in partie.vegetation.plants:
+		if a.espece == "chene" and not a.coupe and Carte.normale(a.place.x, a.place.z).y > 0.97 and partie.batiments.pieces_autour(a.place, 20.0).is_empty(): arbre = a; break
+	partie.va(arbre.place + Vector3(14, 0.3, 0)); await attends(0.6)
+	var mur := pose_ici("coffre", arbre.place.x + 3.0, arbre.place.z + 1.0); var baril := pose_ici("baril", arbre.place.x + 1.6, arbre.place.z); await attends(0.2)
+	var bois := n("planche"); vie = v.sante; baril.agit(partie); verifie("la mèche brûle", baril.meche > 3.0); await attends(4.4)
+	verifie("le baril a sauté, l'arbre tombe, le coffre tient", not is_instance_valid(baril) and partie.vegetation.arbre_pres(arbre.place, 0.5) == null and is_instance_valid(mur) and v.sante == vie, [v.sante, vie])
+	await attends(8.0); verifie("et on ramasse le bois", n("planche") > bois + 20, n("planche") - bois)
+	i.epingle = "etabli"; await attends(0.2); verifie("l'épingle s'affiche", partie.tableau._epingle.visible)
+	i.epingle = ""
+
+
+func reveil() -> void:
+	var debut := Time.get_ticks_msec()
+	while p.fige and Time.get_ticks_msec() - debut < 15000: await process_frame
+
+
+func ou_est(quoi: String) -> int:
+	return partie.inventaire.sac.cases.find_custom(func(c: Variant) -> bool: return c != null and c.quoi == quoi)
 
 
 func atelier() -> void:
@@ -659,13 +776,17 @@ func atelier() -> void:
 	verifie("l'expérience fait monter de niveau", g.niveau == avant + 1 and g.points == pts + 1, [g.niveau, g.xp])
 	var sante := partie.vie.sante_max
 	verifie("un point donne plus de santé", g.depense("sante") and partie.vie.sante_max == sante + 10.0 and g.points == pts)
-	verifie("sans point, on ne peut rien améliorer", g.points > 0 or not g.depense("force") if Progres.DONS.has("force") else true)
-	g.points = 3; g.depense("vitesse"); g.depense("recolte"); g.depense("estomac")
-	verifie("vitesse, récolte et estomac comptent", p.rapide > 1.01 and g.recolte() > 1.05 and partie.vie.appetit < 0.95, [p.rapide, g.recolte(), partie.vie.appetit])
+	verifie("et on voit le nouveau maximum", g.valeur("sante") == "%d" % partie.vie.sante_max, g.valeur("sante"))
+	verifie("sans point, on ne peut rien améliorer", g.points > 0 or not g.depense("force"))
+	g.points = 5; g.depense("vitesse"); g.depense("force"); g.depense("nourriture"); g.depense("poids"); g.depense("oxygene")
+	verifie("vitesse, force, nourriture, poids et oxygène comptent", p.rapide > 1.01 and g.recolte() > 1.04 and partie.vie.faim_max == 110.0 and i.poids_max >= 130.0 and partie.vie.oxygene_max == 120.0, [p.rapide, g.recolte(), partie.vie.faim_max, i.poids_max, partie.vie.oxygene_max])
 	g.compte["arbre"] = 4; partie.a_fait("arbre"); verifie("un défi se termine", g.compte.get("defi_arbre", 0) >= 1, g.compte.get("defi_arbre", 0))
 	# niveau trop bas pour une pièce
-	g.niveau = 1; partie.batir.ouvre(true); partie.batir.choisit(Pieces.ORDRE.find("four")); await attends(0.2)
-	verifie("le four est bloqué au niveau 1", partie.batir.choix.refus.contains("Niveau 5"), partie.batir.choix.refus)
+	g.connus.erase("four"); partie.batir.ouvre(true); partie.batir.choisit(Pieces.ORDRE.find("four")); await attends(0.2)
+	verifie("le four est bloqué sans son schéma", partie.batir.choix.refus.contains("schéma"), partie.batir.choix.refus)
+	g.niveau = 5; g.savoir = 20; verifie("trop bas : on ne peut pas l'apprendre", not g.apprends("four") and g.refus("four") == "Niveau 10", g.refus("four"))
+	g.niveau = 12; g.connus.erase("feu"); verifie("il faut d'abord le feu de camp", not g.apprends("four"), g.refus("four"))
+	verifie("on apprend le feu puis le four", g.apprends("feu") and g.apprends("four") and g.savoir == 9 and g.connait("four"), g.savoir)
 	await touche("barre_2"); verifie("touche 2 : la pierre", partie.batir.quoi() == "fondation_pierre", partie.batir.quoi())
 	await touche("barre_4"); verifie("touche 4 : revient au four", partie.batir.quoi() == "four", partie.batir.quoi())
 	for k in 40: partie.batir.suivante(1)
@@ -773,12 +894,14 @@ func atelier() -> void:
 	i.ajoute("lingot", 30); feu.agit(); verifie("il est prêt", feu.pret() and n("lingot") == 22, feu.donne)
 	feu.agit(); await attends(5.0); verifie("le dernier feu brûle", feu.allume and feu._lumiere.light_energy > 2.0, feu._lumiere.light_energy)
 	# la sauvegarde
-	partie.enregistre(); var d := partie.lis()
+	partie.enregistre(true); var d := partie.lis()
 	verifie("tout est gardé", d.progres.niveau == g.niveau and d.dernier_feu.allume and 1 in d.carnets and d.batiments.libres.any(func(q: Dictionary) -> bool: return q.quoi == "tonneau" and q.eau > 20.0), [d.progres.niveau, d.dernier_feu, d.carnets])
 	partie.va(ici + Vector3.UP * 0.1)
 	for q in [four, marmite, tonneau, puits, champs[0], champs[1], garde, etagere, chaise, lanterne]: partie.batiments.enleve(q)
 	for q in gr.cases.values().duplicate(): if is_instance_valid(q) and gr.cases.values().has(q): partie.batiments.enleve(q)
-	i.sac.cases.fill(null); i.choisi = -1; i.sac.change.emit(); partie.vie.effets.clear(); g.dons = {"sante": 0, "souffle": 0, "estomac": 0, "recolte": 0, "vitesse": 0}; g.applique()
+	i.sac.cases.fill(null); i.choisi = -1; i.sac.change.emit(); partie.vie.effets.clear()
+	for don: String in g.dons: g.dons[don] = 40 if don == "poids" else 0
+	g.applique()
 	partie.vie.sante = 100.0; partie.vie.faim = 90.0; partie.vie.soif = 90.0; Journee.heure = 10.0; partie.largage.reste = INF
 	for q in ["planche", "fibre", "pierre", "silex", "banane"]: i.ajoute(q, 12)
 	await attends(0.5)

@@ -30,7 +30,7 @@ func remonte(oui: bool) -> void:
 	_colonne.offset_bottom = -176 if oui else -36
 
 
-func montre(quoi: String, de_plus: int, en_tout: int) -> void:
+func montre(quoi: String, de_plus: int, en_tout: int, bruit := true) -> void:
 	if de_plus <= 0:
 		if _lignes.has(quoi):
 			_lignes[quoi].total.text = "%d" % en_tout
@@ -45,7 +45,8 @@ func montre(quoi: String, de_plus: int, en_tout: int) -> void:
 	l.bond = 1.0
 	l.gain.text = "+%d" % l.combien
 	l.total.text = "%d" % en_tout
-	Sons.joue_ici(self, "planche_%d" % randi_range(1, 3), -14.0, randf_range(0.95, 1.08))
+	if bruit:
+		Sons.joue_ici(self, "planche_%d" % randi_range(1, 3), -14.0, randf_range(0.95, 1.08))
 
 
 ## Une ligne sans gain : « Baies rouges, mangé ».

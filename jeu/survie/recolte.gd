@@ -6,7 +6,8 @@ extends Node
 
 const PORTEE := 2.6
 const PORTEE_EAU := 3.0
-const CADENCE := 0.40                   # en gardant E enfoncé, on ramasse à cette allure
+const CADENCE := 0.36                   # en gardant E enfoncé, on ramasse à cette allure
+const CADENCE_VITE := 0.17              # et de plus en plus vite, tant qu'on ne s'arrête pas
 const CADENCE_PIERRE := 0.75            # détacher des pierres à la main, c'est plus long
 const CONTINUE := ["plante", "buisson", "ble", "eau", "roc"]
 
@@ -47,6 +48,8 @@ const NOMS := {"cailloux": "Ramasser des pierres", "branches": "Ramasser du bois
 	"bananier": "Cueillir des bananes", "roseaux": "Arracher des roseaux", "paletuvier_bas": "Ramasser du bois"}
 const A_BAIES := ["buisson", "hibiscus", "arbuste", "buisson_gris"]
 const COULEURS := ["rouge", "bleue", "jaune", "violette"]
+const NOIRES := 0.32                    # la chance qu'un buisson porte aussi des baies noires
+const BLANCHES := 0.24
 const REPOUSSE_DU_BUISSON := 12.0 * 60.0
 
 var cible := {}                         # ce qu'on regarde : {"quoi", "texte", ...} ; vide si rien
@@ -54,6 +57,9 @@ var actif := true
 
 var _prochain := 0.0
 var _repete := 0.0
+var _suite := 0                         # plantes cueillies d'affilée : la main s'emballe
+var _pause := 0.0
+var _panier = null                      # la faucille : on compte tout, et ça part en une seule gerbe
 
 var partie: Partie
 
@@ -90,6 +96,9 @@ func libre() -> bool:
 func _process(delta: float) -> void:
 	_prochain -= delta
 	_repete -= delta
+	_pause += delta
+	if _pause > 1.4:
+		_suite = 0
 	montre_le_repere(delta)
 	if not libre():
 		cible = {}
@@ -126,6 +135,12 @@ func cherche(tolere := 0.12) -> void:
 		return
 	if not r.is_empty() and r.collider is Carnet:
 		cible = {"quoi": "carnet", "carnet": r.collider, "texte": "Lire le carnet" if not partie.carnets.lus.has(r.collider.numero) else "Relire le carnet"}
+		return
+	if not r.is_empty() and r.collider is Fonds.Trouvable:
+		cible = {"quoi": "fond", "trouve": r.collider, "texte": r.collider.texte()}
+		return
+	if not r.is_empty() and r.collider is Gisement and r.collider.etoile:
+		cible = {"quoi": "gisement", "texte": "" if partie.inventaire.outil() in ["pioche_fer", "pioche_etoile"] else "Météorite : il faut une pioche en fer"}
 		return
 	if not r.is_empty() and r.collider is Gisement:
 		cible = {"quoi": "gisement", "texte": "" if Objets.famille(partie.inventaire.outil()) == "pioche" else "Minerai de fer : il faut une pioche"}
@@ -202,10 +217,20 @@ func agit() -> void:
 		"carnet":
 			partie.carnets.lis(cible.carnet.numero)
 		"plante", "buisson", "ble":
-			vue.frappe.geste("cueille")
+			# Plus on en cueille d'affilée, plus les mains vont vite, l'une après l'autre.
+			_suite = mini(_suite + 1, 12)
+			_pause = 0.0
+			var vite := smoothstep(1.0, 9.0, _suite)
+			_repete = lerpf(CADENCE, CADENCE_VITE, vite)
+			vue.frappe._allure = lerpf(1.0, 1.75, vite)
+			vue.frappe.geste("arrache" if cible.quoi == "buisson" or cible.espece in ["cycas_bas", "fougere_geante", "roseaux", "grande_feuille"] else "cueille")
 			# La main arrive sur la plante un court instant après l'appui.
 			var c := cible
-			get_tree().create_timer(0.16, false).timeout.connect(func() -> void: prend(c))
+			get_tree().create_timer(lerpf(0.16, 0.09, vite), false).timeout.connect(func() -> void: prend(c))
+		"fond":
+			vue.frappe.geste("arrache")
+			var t: Fonds.Trouvable = cible.trouve
+			get_tree().create_timer(0.16, false).timeout.connect(func() -> void: partie.fonds.ouvre(t))
 		"eau":
 			if cible.texte == "Boire":
 				vue.frappe.geste("boit")
@@ -232,16 +257,14 @@ func detache(c: Dictionary) -> void:
 	if c.roc != null and c.roc.casse:
 		return
 	if en_bois:
-		partie.inventaire.ajoute("planche", 2)
-		PlancheVolante.lance(partie.monde, c.place, c.normale, 0.0)
+		partie.gagne("planche", 2, c.place, c.normale)
 		Sons.joue(self, "cueille_%d" % randi_range(1, 3), c.place, -13.0, 0.8)
 		vue.frappe.use_un_roc(c.roc, c.place, 1)
 		return
-	partie.inventaire.ajoute("pierre", 1)
-	PlancheVolante.lance(partie.monde, c.place, c.normale, 0.0, "pierre")
+	partie.gagne("pierre", 1, c.place, c.normale)
 	if randf() < 0.35:
-		partie.inventaire.ajoute("silex", 1)
-		PlancheVolante.lance(partie.monde, c.place, c.normale, 0.06, "silex")
+		partie.gagne("silex", 1, c.place, c.normale)
+	Effets.eclats_de_pierre(partie.monde, c.place, c.normale)
 	Sons.joue(self, "pierre_%d" % randi_range(1, 2), c.place, -12.0, randf_range(0.9, 1.05))
 
 
@@ -259,22 +282,34 @@ func prend(c: Dictionary, facteur := 1.0) -> void:
 		"ble":
 			if not partie.ble.coupe(c.numero):
 				return
-	donne(c.espece, c.place, facteur)
+	# De temps en temps, une belle touffe : trois fois plus, et une petite note.
+	var belle: bool = _panier == null and randf() < 0.075 * partie.progres.chance()
+	donne(c.espece, c.place, facteur * (3.0 if belle else 1.0), belle)
+	if belle:
+		Effets.etincelles(partie.monde, c.place + Vector3.UP * 0.3, Vector3.UP, 16)
+		Sons.joue_ici(self, "note", -13.0, 1.26)
+	if _panier == null and c.quoi != "ble" and c.espece not in ["cailloux", "branches"]:
+		partie.serie.reussi = false
+		partie.serie.cherche_un_tresor("plante", c.place + Vector3.UP * 0.3, Vector3.UP)
 	if c.espece == "cailloux":
 		Sons.joue(self, "pierre_%d" % randi_range(1, 2), c.place, -14.0, randf_range(0.95, 1.1))
 	else:
 		Sons.joue(self, "cueille_%d" % randi_range(1, 3), c.place, -13.0, randf_range(0.9, 1.1))
-		Effets.feuilles(partie.monde, c.place + Vector3.UP * 0.25, Vector3(0.25, 0.15, 0.25), "hetre", 4, 0.8)
+		var gros := 0.45 if c.quoi == "buisson" else 0.25
+		Effets.feuilles(partie.monde, c.place + Vector3.UP * gros, Vector3(gros, gros * 0.6, gros), "hetre" if c.quoi != "ble" else "saule", 14 if c.quoi == "buisson" else 7, 1.7)
 
 
 ## Donne ce que rapporte cette espèce. facteur : la faucille rapporte plus.
-func donne(espece: String, place: Vector3, facteur := 1.0) -> void:
+func donne(espece: String, place: Vector3, facteur := 1.0, belle := false) -> void:
 	var couleur: String = COULEURS[posmod(hash(Vector2i(roundi(place.x * 0.05), roundi(place.z * 0.05))), 4)]
 	if randf() < 0.30:
 		couleur = COULEURS[randi() % 4]
 	partie.a_fait("plante")
-	var n := 0
-	for g: Array in GAINS.get(espece, []):
+	var gains: Array = GAINS.get(espece, []).duplicate()
+	if espece in A_BAIES:
+		gains.append(["baie_noire", 1, 4, NOIRES])
+		gains.append(["baie_blanche", 1, 3, BLANCHES])
+	for g: Array in gains:
 		if randf() > g[3] * lerpf(1.0, facteur, 0.5):
 			continue
 		var quoi: String = g[0]
@@ -282,12 +317,11 @@ func donne(espece: String, place: Vector3, facteur := 1.0) -> void:
 			quoi = "baie_" + couleur
 		elif quoi == "graine_baie":
 			quoi = "graine_" + couleur
-		partie.inventaire.ajoute(quoi, maxi(partie.progres.plus(randi_range(g[1], g[2]) * facteur), 1))
-		if quoi == "planche":
-			PlancheVolante.lance(partie.monde, place + Vector3.UP * 0.2, Vector3.UP, 0.05 * n)
-		elif Objets.fiche(quoi).has("modele") and n < 3:
-			PlancheVolante.lance(partie.monde, place + Vector3.UP * 0.2, Vector3.UP, 0.05 * n, quoi)
-		n += 1
+		var n := randi_range(g[1], g[2]) * facteur
+		if _panier != null:
+			_panier[quoi] = _panier.get(quoi, 0.0) + n
+		else:
+			partie.gagne(quoi, n, place + Vector3.UP * 0.22, Vector3.UP, belle)
 
 
 ## Un coup de faucille : tout ce qui est devant est coupé d'un coup.
@@ -298,6 +332,7 @@ func fauche() -> int:
 	var milieu := yeux + plat * 1.25
 	var n := 0
 	var places := []
+	_panier = {}
 	for p: Dictionary in partie.vegetation.flore.autour(milieu, 1.15):
 		places.append(p.place)
 		donne(p.espece, p.place, 1.4)
@@ -319,6 +354,10 @@ func fauche() -> int:
 		if p.culture and p.culture.mure():
 			p.culture.recolte(partie, 1.5)
 			n += 1
+	var gerbe: Dictionary = _panier
+	_panier = null
+	for quoi: String in gerbe:
+		partie.gagne(quoi, gerbe[quoi] * partie.inventaire.rendement(), milieu + Vector3(randf_range(-0.5, 0.5), -1.0, randf_range(-0.5, 0.5)), Vector3.UP)
 	if n > 0:
 		Sons.joue(self, "cueille_%d" % randi_range(1, 3), milieu, -9.0, randf_range(0.8, 0.95))
 		Effets.feuilles(partie.monde, milieu + Vector3.DOWN * 1.2, Vector3(0.7, 0.2, 0.7), "saule", 12, 1.4)

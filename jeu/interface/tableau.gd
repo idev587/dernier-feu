@@ -1,9 +1,12 @@
 class_name Tableau
 extends CanvasLayer
-## Ce qu'on voit en jouant : les quatre jauges, la barre d'objets, « E  Ouvrir », l'objectif du moment, la barre de construction.
+## Ce qu'on voit en jouant : les jauges avec leurs chiffres, la barre d'objets, « E  Ouvrir », l'objectif du moment, la barre de construction.
 
-const JAUGES := [["coeur", "sante", Color(0.90, 0.30, 0.27)], ["souffle", "endurance", Color(0.95, 0.80, 0.34)], ["faim", "faim", Color(0.93, 0.58, 0.27)], ["soif", "soif", Color(0.36, 0.68, 0.95)]]
-const LONG := 230.0
+# [signe, nom dans Vie, couleur] ; le maximum s'appelle nom_max. L'oxygène et la torpeur ne se montrent que quand ils servent.
+const JAUGES := [["coeur", "sante", Color(0.80, 0.24, 0.21)], ["souffle", "endurance", Color(0.83, 0.64, 0.18)], ["faim", "faim", Color(0.82, 0.45, 0.17)], ["soif", "soif", Color(0.24, 0.52, 0.82)],
+	["oxygene", "oxygene", Color(0.20, 0.68, 0.76)], ["torpeur", "torpeur", Color(0.52, 0.30, 0.78)], ["poids", "poids", Color(0.46, 0.48, 0.52)]]
+const LONG := 236.0
+const HAUT := 23.0
 
 var partie: Partie
 
@@ -39,16 +42,25 @@ var _effets: VBoxContainer
 var _familles: Array[Button] = []
 var _rangee: HBoxContainer              # les pièces de la famille ouverte
 var _famille := -1
+var _epingle: PanelContainer            # ce qu'on veut fabriquer, avec ce qui manque
+var _epingle_montre := ""
+var _plus_xp: Label
+var _xp_gagnee := 0.0
+var _depuis_xp := 9.0
+var _bilan: Control
+var _a_apprendre := false
 
 
 func _ready() -> void:
 	layer = 4
 	dessine_le_voile()
+	dessine_la_lunette()
 	dessine_les_jauges()
 	dessine_les_effets()
 	dessine_la_barre()
 	dessine_l_invite()
 	dessine_l_objectif()
+	dessine_l_epingle()
 	dessine_le_chantier()
 	var boussole := Boussole.new()
 	boussole.partie = partie
@@ -62,6 +74,10 @@ func _ready() -> void:
 	add_child(_compteur)
 
 	partie.inventaire.sac.change.connect(montre_la_barre)
+	partie.progres.change.connect(func() -> void: _a_apprendre = partie.progres.a_apprendre())
+	partie.progres.gagne_xp.connect(func(n: float) -> void:
+		_xp_gagnee = n if _depuis_xp > 1.6 else _xp_gagnee + n
+		_depuis_xp = 0.0)
 	partie.inventaire.en_main.connect(func(quoi: String) -> void:
 		_nom_outil.text = Objets.nom(quoi) if quoi != "" else ""
 		_depuis_outil = 0.0)
@@ -84,14 +100,30 @@ func dessine_le_voile() -> void:
 	add_child(_voile)
 
 
+var _lunette: ColorRect
+
+## Ce qu'on voit dans la longue-vue : un grand rond, et du noir autour.
+func dessine_la_lunette() -> void:
+	_lunette = ColorRect.new()
+	_lunette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_lunette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lunette.visible = false
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = "shader_type canvas_item;\nuniform float force = 0.0;\nuniform float rapport = 1.78;\nvoid fragment() { vec2 p = (UV - 0.5) * vec2(rapport, 1.0); float d = length(p); float a = smoothstep(0.43, 0.455, d); float bord = smoothstep(0.30, 0.44, d) * 0.55; vec3 c = mix(vec3(0.0), vec3(0.34, 0.22, 0.07), smoothstep(0.452, 0.458, d) * smoothstep(0.475, 0.468, d)); COLOR = vec4(c, max(a, bord) * force); }"
+	_lunette.material = m
+	add_child(_lunette)
+
+
 func dessine_les_jauges() -> void:
 	var colonne := VBoxContainer.new()
-	colonne.add_theme_constant_override("separation", 9)
+	colonne.add_theme_constant_override("separation", 6)
 	colonne.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	colonne.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	colonne.offset_left = 38
-	colonne.offset_bottom = -36
+	colonne.offset_bottom = -30
 	add_child(colonne)
+	_colonne = colonne
 	for j: Array in JAUGES:
 		var rangee := HBoxContainer.new()
 		rangee.add_theme_constant_override("separation", 11)
@@ -100,17 +132,24 @@ func dessine_les_jauges() -> void:
 		signe.modulate = Color(1, 1, 1, 0.92)
 		rangee.add_child(signe)
 		var fond := Panel.new()
-		fond.custom_minimum_size = Vector2(LONG, 13)
+		fond.custom_minimum_size = Vector2(LONG, HAUT)
 		fond.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		fond.add_theme_stylebox_override("panel", Style.boite(Color(0, 0, 0, 0.46), 6))
+		fond.add_theme_stylebox_override("panel", Style.boite(Color(0.02, 0.025, 0.03, 0.60), 6))
 		rangee.add_child(fond)
 		var plein := Panel.new()
 		plein.position = Vector2(2, 2)
-		plein.size = Vector2(LONG - 4, 9)
+		plein.size = Vector2(LONG - 4, HAUT - 4)
 		plein.add_theme_stylebox_override("panel", Style.boite(j[2], 4))
 		fond.add_child(plein)
-		_jauges.append({"nom": j[1], "plein": plein, "signe": signe, "montre": 100.0, "couleur": j[2]})
+		var chiffre := Style.ombre(Style.texte("", 16))
+		chiffre.set_anchors_preset(Control.PRESET_FULL_RECT)
+		chiffre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chiffre.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		fond.add_child(chiffre)
+		_jauges.append({"nom": j[1], "plein": plein, "signe": signe, "montre": 1.0, "couleur": j[2], "chiffre": chiffre, "rangee": rangee, "style": plein.get_theme_stylebox("panel")})
 
+
+var _colonne: VBoxContainer
 
 ## Les bienfaits du dernier repas, avec le temps qui reste, au-dessus des jauges.
 func dessine_les_effets() -> void:
@@ -118,11 +157,12 @@ func dessine_les_effets() -> void:
 	_effets.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_effets.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_effets.offset_left = 38
-	_effets.offset_bottom = -158
 	add_child(_effets)
 
 
 func montre_les_effets() -> void:
+	_effets.offset_bottom = -44.0 - _colonne.size.y
+	_effets.offset_top = _effets.offset_bottom
 	var e := partie.vie.effets
 	while _effets.get_child_count() < e.size():
 		var l := Style.ombre(Style.texte("", 19, Style.VERT))
@@ -170,6 +210,13 @@ func dessine_la_barre() -> void:
 	_niveau.offset_left = -342
 	_niveau.offset_bottom = -108
 	add_child(_niveau)
+
+	_plus_xp = Style.ombre(Style.texte("", 19, Style.AMBRE))
+	_plus_xp.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_plus_xp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_plus_xp.offset_left = 342
+	_plus_xp.offset_bottom = -108
+	add_child(_plus_xp)
 
 	_nom_outil = Style.ombre(Style.texte("", 22))
 	en_bas_au_milieu(_nom_outil, -134)
@@ -265,6 +312,79 @@ func dessine_l_objectif() -> void:
 	_objectif.add_child(_objectif_texte)
 
 
+## Sous l'objectif : ce qu'on a épinglé, avec ce qu'on a déjà et ce qui manque.
+func dessine_l_epingle() -> void:
+	_epingle = PanelContainer.new()
+	var s := Style.boite(Color(0.03, 0.035, 0.04, 0.46), 12, 10)
+	s.border_width_left = 4
+	s.border_color = Color(0.55, 0.80, 1.0)
+	_epingle.add_theme_stylebox_override("panel", s)
+	_epingle.position = Vector2(36, 92)
+	_epingle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_epingle.visible = false
+	add_child(_epingle)
+
+
+func montre_l_epingle(libre: bool) -> void:
+	var q := partie.inventaire.epingle
+	_epingle.visible = q != "" and libre and not partie.batir.ouvert
+	if not _epingle.visible:
+		return
+	var cout: Dictionary = Pieces.FICHES[q].cout if Pieces.FICHES.has(q) else Recettes.pour(q).get("cout", {})
+	var etat := q
+	for m: String in cout:
+		etat += "%d," % partie.inventaire.combien_en_tout(m)
+	if etat == _epingle_montre:
+		return
+	_epingle_montre = etat
+	for n in _epingle.get_children():
+		n.free()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	_epingle.add_child(h)
+	h.add_child(Style.image(Pieces.image(q) if Pieces.FICHES.has(q) else Objets.image(q), 46))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
+	var pret := partie.inventaire.a_tout(cout)
+	v.add_child(Style.texte((Pieces.nom(q) if Pieces.FICHES.has(q) else Objets.nom(q)) + ("  ·  prêt !" if pret else ""), 20, Style.VERT if pret else Style.BLANC))
+	var c := HBoxContainer.new()
+	c.add_theme_constant_override("separation", 5)
+	v.add_child(c)
+	montre_un_cout(c, cout, partie.inventaire, 24, 18)
+	Touches.laisse_passer(_epingle)
+	_epingle.reset_size()
+
+
+## Le gros lot : « Arbre abattu  +42 », le nombre grimpe tout seul.
+func bilan(titre: String, n: int, quoi := "planche") -> void:
+	if is_instance_valid(_bilan):
+		_bilan.queue_free()
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 14)
+	h.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	h.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	h.offset_top = 170
+	add_child(h)
+	_bilan = h
+	h.add_child(Style.ombre(Style.texte(titre, 27)))
+	h.add_child(Style.image(Objets.image(quoi), 58))
+	var l := Style.ombre(Style.texte("+0", 48, Style.AMBRE))
+	h.add_child(l)
+	Touches.laisse_passer(h)
+	h.modulate.a = 0.0
+	var t := h.create_tween()
+	t.tween_property(h, "modulate:a", 1.0, 0.12)
+	t.parallel().tween_method(func(v: float) -> void: l.text = "+%d" % roundi(v), 0.0, float(n), 0.75).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(func() -> void: l.pivot_offset = l.size / 2.0)
+	t.tween_property(l, "scale", Vector2.ONE * 1.22, 0.07)
+	t.tween_property(l, "scale", Vector2.ONE, 0.16)
+	t.tween_interval(1.5)
+	t.tween_property(h, "modulate:a", 0.0, 0.5)
+	t.tween_callback(h.queue_free)
+
+
 func dessine_le_chantier() -> void:
 	var colonne := VBoxContainer.new()
 	colonne.add_theme_constant_override("separation", 8)
@@ -322,7 +442,7 @@ func dessine_le_chantier() -> void:
 	touches.alignment = BoxContainer.ALIGNMENT_CENTER
 	touches.add_theme_constant_override("separation", 10)
 	colonne.add_child(touches)
-	for t: Array in [["Molette", "choisir"], ["1 à 4", "famille"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
+	for t: Array in [["Molette", "choisir"], ["1 à 5", "famille"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
 		touches.add_child(Style.touche(t[0], 16))
 		touches.add_child(Style.ombre(Style.texte(t[1] + "    ", 17, Color(1, 1, 1, 0.80))))
 
@@ -336,25 +456,25 @@ func dit(message: String) -> void:
 
 
 ## Un grand titre au milieu du haut : un lieu découvert, un nouveau jour, un niveau gagné.
-func annonce(titre: String, ligne: String) -> void:
+func annonce(titre: String, ligne: String, bref := false) -> void:
 	if _annonce and is_instance_valid(_annonce):
 		_annonce.queue_free()
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	v.offset_top = 210
+	v.offset_top = 120 if bref else 210
 	v.add_theme_constant_override("separation", 0)
 	add_child(v)
 	_annonce = v
-	for l: Label in [Style.ombre(Style.texte(titre, 54)), Style.ombre(Style.texte(ligne, 23, Style.AMBRE))]:
+	for l: Label in [Style.ombre(Style.texte(titre, 40 if bref else 54)), Style.ombre(Style.texte(ligne, 20 if bref else 23, Style.AMBRE))]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 	Touches.laisse_passer(v)
 	v.modulate.a = 0.0
 	var t := v.create_tween()
-	t.tween_property(v, "modulate:a", 1.0, 0.7)
-	t.tween_interval(3.0)
-	t.tween_property(v, "modulate:a", 0.0, 1.0)
+	t.tween_property(v, "modulate:a", 1.0, 0.25 if bref else 0.7)
+	t.tween_interval(2.2 if bref else 3.0)
+	t.tween_property(v, "modulate:a", 0.0, 0.6 if bref else 1.0)
 	t.tween_callback(v.queue_free)
 
 
@@ -386,10 +506,10 @@ func montre_le_chantier() -> void:
 	for n in _piece_cout.get_children():
 		n.queue_free()
 	if not plante:
-		montre_un_cout(_piece_cout, fiche.cout, partie.inventaire.sac, 34, 21)
+		montre_un_cout(_piece_cout, fiche.cout, partie.inventaire, 34, 21)
 
 
-## Les pièces de cette famille ; celles qu'on ne peut pas encore construire sont grisées, avec leur niveau.
+## Les pièces de cette famille ; celles qu'on ne peut pas encore construire sont grisées, jusqu'à ce qu'on apprenne leur schéma.
 func montre_la_famille(f: int, choisie: String) -> void:
 	var l: Array = Pieces.FAMILLES[f][1]
 	if f != _famille:
@@ -414,19 +534,52 @@ func montre_la_famille(f: int, choisie: String) -> void:
 		_familles[k].modulate = Color.WHITE if k == f else Color(1, 1, 1, 0.55)
 	for k in l.size():
 		var ici: bool = l[k] == choisie
-		var n: int = Pieces.FICHES[l[k]].get("niveau", 1)
-		var ferme := partie.progres.niveau < n
+		var ferme := not partie.progres.connait(l[k])
 		_pieces[k].add_theme_stylebox_override("panel", Style.bordee(Style.CASE_VIVE if ici else Style.CASE, Style.AMBRE if ici else Color(1, 1, 1, 0), 10, 2))
 		(_pieces[k].get_child(0) as CanvasItem).modulate = Color(0.35, 0.36, 0.40, 0.75) if ferme else Color.WHITE
-		(_pieces[k].get_child(1) as Label).text = "niv. %d" % n if ferme else ""
+		(_pieces[k].get_child(1) as Label).text = "niv. %d" % Schemas.fiche(Schemas.pour(l[k])).niveau if ferme else ""
 
 
 ## « 12/16 » avec l'image de chaque matériau ; en rouge ce qui manque.
-static func montre_un_cout(ou: Container, cout: Dictionary, sac: Sac, cote: float, taille: int) -> void:
+static func montre_un_cout(ou: Container, cout: Dictionary, inventaire: Inventaire, cote: float, taille: int) -> void:
 	for quoi: String in cout:
 		ou.add_child(Style.image(Objets.image("baie_rouge" if quoi == "baies" else quoi), cote))
-		var a := sac.combien_de(quoi)
+		var a := inventaire.combien_en_tout(quoi)
 		ou.add_child(Style.ombre(Style.texte("%d/%d  " % [a, cout[quoi]], taille, Style.BLANC if a >= cout[quoi] else Style.ROUGE)))
+
+
+## Les jauges glissent vers leur valeur ; celles qui sont basses clignotent.
+func montre_les_jauges(delta: float) -> void:
+	var vie := partie.vie
+	for j: Dictionary in _jauges:
+		var v: float
+		var maxi_: float
+		match j.nom:
+			"poids":
+				v = partie.inventaire.poids
+				maxi_ = partie.inventaire.poids_max
+			"torpeur":
+				v = vie.torpeur
+				maxi_ = 100.0
+				j.rangee.visible = v > 1.0
+			"oxygene":
+				v = vie.oxygene
+				maxi_ = vie.oxygene_max
+				j.rangee.visible = vie.sous_l_eau or v < maxi_ - 1.0
+			_:
+				v = vie.get(j.nom)
+				maxi_ = vie.get(j.nom + "_max")
+		var part := clampf(v / maxi_, 0.0, 1.0)
+		j.montre = lerpf(j.montre, part, 1.0 - exp(-10.0 * delta))
+		j.plein.size.x = maxf((LONG - 4) * j.montre, 0.0)
+		j.plein.visible = j.montre > 0.012
+		var t := "%s / %d%s" % [str(ceili(v)) if j.nom != "poids" else String.num(v, 1).trim_suffix(".0"), roundi(maxi_), " kg" if j.nom == "poids" else ""]
+		if j.chiffre.text != t:
+			j.chiffre.text = t
+		var alerte: bool = part < 0.20 and j.nom in ["sante", "faim", "soif", "oxygene"] or j.nom == "poids" and v > maxi_ or j.nom == "torpeur" and part > 0.7
+		if j.nom == "poids":
+			(j.style as StyleBoxFlat).bg_color = Color(0.72, 0.24, 0.18) if v > maxi_ else Color(0.72, 0.50, 0.20) if part > 0.85 else j.couleur
+		j.signe.modulate = Color(1.0, 0.45, 0.38, 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.007)) if alerte else Color(1, 1, 1, 0.92)
 
 
 func _process(delta: float) -> void:
@@ -436,16 +589,12 @@ func _process(delta: float) -> void:
 	if Options.compteur:
 		_compteur.text = "%d images par seconde" % Engine.get_frames_per_second()
 
-	# Les jauges glissent vers leur valeur ; celles qui sont basses clignotent.
-	for j: Dictionary in _jauges:
-		var v: float = partie.vie.get(j.nom)
-		if j.nom in ["sante", "endurance"]:
-			v *= 100.0 / partie.vie.get(j.nom + "_max")
-		j.montre = lerpf(j.montre, v, 1.0 - exp(-10.0 * delta))
-		j.plein.size.x = maxf((LONG - 4) * j.montre / 100.0, 0.0)
-		j.plein.visible = j.montre > 0.6
-		var alerte: bool = v < 20.0 and j.nom != "endurance"
-		j.signe.modulate = Color(1.0, 0.45, 0.38, 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.007)) if alerte else Color(1, 1, 1, 0.92)
+	montre_les_jauges(delta)
+	montre_l_epingle(libre)
+	_depuis_xp += delta
+	_plus_xp.visible = _xp.visible and _depuis_xp < 2.0 and _xp_gagnee >= 0.5
+	_plus_xp.text = "+%d xp" % roundi(_xp_gagnee)
+	_plus_xp.modulate.a = 1.0 - smoothstep(1.4, 2.0, _depuis_xp)
 
 	montre_les_effets()
 	_xp.visible = not partie.batir.ouvert and libre
@@ -453,10 +602,16 @@ func _process(delta: float) -> void:
 	_niveau.visible = _xp.visible
 	var g := partie.progres
 	_xp.value = lerpf(_xp.value, g.xp / Progres.palier(g.niveau), 1.0 - exp(-6.0 * delta))
-	_niveau.text = "Niv. %d%s" % [g.niveau, "  +%d" % g.points if g.points > 0 else ""]
+	_niveau.text = "Niv. %d%s" % [g.niveau, "   ·   Tab : %d point%s" % [g.points, "s" if g.points > 1 else ""] if g.points > 0 else "   ·   Tab : un schéma" if _a_apprendre else ""]
+
+	var lunette := (partie.joueur.get_node("Vue") as Vue).longue_vue
+	_lunette.visible = lunette > 0.02
+	if _lunette.visible:
+		_lunette.material.set_shader_parameter("force", smoothstep(0.35, 0.95, lunette))
+		_lunette.material.set_shader_parameter("rapport", _lunette.size.x / maxf(_lunette.size.y, 1.0))
 
 	_mal = maxf(_mal - delta * 1.1, 0.0)
-	var bas := smoothstep(30.0, 5.0, partie.vie.sante) * (0.55 + 0.15 * sin(Time.get_ticks_msec() * 0.005))
+	var bas := smoothstep(0.30, 0.05, partie.vie.sante / partie.vie.sante_max) * (0.55 + 0.15 * sin(Time.get_ticks_msec() * 0.005))
 	_voile.material.set_shader_parameter("force", maxf(_mal * 0.8, bas))
 
 	var c := partie.recolte.cible

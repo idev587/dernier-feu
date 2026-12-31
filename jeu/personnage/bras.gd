@@ -138,6 +138,7 @@ func sors_le_suivant() -> void:
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
+	delta = minf(delta, 0.045)              # après une saccade, les bras reprennent calmement au lieu de s'emballer
 	temps += delta
 	var j := vue.joueur
 	en_l_air = lerpf(en_l_air, 0.0 if j.au_sol or j.vol else 1.0, 1.0 - exp(-(9.0 if j.au_sol or j.vol else 12.0) * delta))

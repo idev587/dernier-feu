@@ -62,6 +62,7 @@ func joue() -> void:
 			'bras': monde.get_node('Personnage/Vue/Camera/Bras').visible = false
 	if OS.get_environment('MESURE') != '': cache_tout()
 	printerr('chargé ', Time.get_ticks_msec())
+	root.disable_3d = true                      # entre deux photos, on ne dessine pas le monde : c'est cent fois plus rapide
 	await process_frame
 	var p: CharacterBody3D = monde.get_node("Personnage")
 	var vue: Node3D = p.get_node("Vue")
@@ -183,10 +184,12 @@ func joue() -> void:
 				vue.souris += Vector2(v[0], v[1])
 			"p":
 				RenderingServer.render_loop_enabled = true
+				root.disable_3d = false
 				for i in 3: await process_frame
 				printerr(r, ' ', Time.get_ticks_msec())
 				root.get_texture().get_image().save_jpg("/jeu/.essais/%s.jpg" % r, 0.92)
 				RenderingServer.render_loop_enabled = false
+				root.disable_3d = true
 			"T":                                    # pose d'essai : Tmain;poignet;pointe;dos;plis[;ecart]  (main = d ou g)
 				var l := r.split(";")
 				var v := func(i): var f: PackedFloat64Array = l[i].split_floats(","); return Vector3(f[0], f[1], f[2])
@@ -270,7 +273,6 @@ func joue() -> void:
 				await ciel.pret
 				ciel._en_cours = -1
 				RenderingServer.render_loop_enabled = false
-				root.disable_3d = false
 				monde.journee.regle(true)
 				for i in 2: await process_frame
 				monde.air_du_biome(vue.camera.global_position, 0.0)
@@ -281,6 +283,39 @@ func joue() -> void:
 						monde.partie.largage.envoie(int(gg[3]), Vector3(float(gg[1]), Carte.hauteur(float(gg[1]), float(gg[2])), float(gg[2])))
 						monde.partie.largage._descend = 0.999; monde.partie.largage._force = 1.0
 					"feu": monde.partie.dernier_feu.donne = {"planche": 200, "lingot": 20}; monde.partie.dernier_feu.allume = true; monde.partie.dernier_feu._force = 1.0; monde.partie.dernier_feu.montre()
+					"sait":                             # tous les schémas (gsait), ou les premiers (gsait,8)
+						for qs in Schemas.LISTE.slice(0, int(gg[1]) if gg.size() > 1 else 99): monde.partie.progres.connus[qs.cle] = true
+						monde.partie.progres.savoir = 14; monde.partie.progres.change.emit()
+					"etoile":                           # une météorite déjà tombée : getoile,x,z
+						monde.partie.meteores.place = Vector3(float(gg[1]), Carte.hauteur(float(gg[1]), float(gg[2])), float(gg[2])); monde.partie.meteores.atterrit()
+					"vole":                             # elle traverse le ciel, à ce point du vol : gvole,x,z,0.6
+						monde.partie.meteores.tombe(Vector3(float(gg[1]), Carte.hauteur(float(gg[1]), float(gg[2])), float(gg[2]))); monde.partie.meteores._vol = float(gg[3])
+					"huitre":                           # sous l'eau, devant une huître (ghuitre,3) ou un coffre englouti (ghuitre,c)
+						var tr: Fonds.Trouvable = monde.partie.fonds.tous.filter(func(t): return t.coffre == (gg[1] == "c") and Carte.eau(t.position.x, t.position.z) > t.position.y + 2.7)[0 if gg[1] == "c" else int(gg[1])]
+						var pl: Vector3 = tr.global_position + Vector3(1.9, 0.1, 1.2); pl.y = maxf(pl.y, Carte.hauteur(pl.x, pl.z) + 0.1)
+						p.set_physics_process(false); monde.partie.va(pl); p.plonge = true; p.nage = true; p.profondeur = Carte.eau(pl.x, pl.z) - pl.y
+						await process_frame; vue._process(0.0)
+						var dh: Vector3 = tr.global_position + Vector3.UP * 0.2 - (pl + Vector3.UP * 1.65)
+						vue.lacet = atan2(-dh.x, -dh.z); vue.tangage = atan2(dh.y, Vector2(dh.x, dh.z).length()); vue._process(0.0)
+						monde.vegetation.flore.finis(vue.camera.global_position); monde._process(0.0)
+						printerr("huître à ", tr.global_position, " eau ", Carte.eau(pl.x, pl.z))
+					"arbre":                            # devant cet arbre : garbre,chene
+						var pa = monde.vegetation.plants.filter(func(q): return q.espece == gg[1] and Carte.normale(q.place.x, q.place.z).y > 0.97)[int(gg[2]) if gg.size() > 2 else 0]
+						monde.partie.va(pa.place + Vector3(1.5, 0.2, 0.3)); await process_frame
+						var da: Vector3 = pa.place - p.global_position; vue.lacet = atan2(-da.x, -da.z); vue.tangage = -0.12; vue._process(0.0)
+						monde.vegetation.flore.finis(vue.camera.global_position); monde._process(0.0)
+					"pose":                             # une pièce devant nous : gpose,mortier,à droite,devant[,angle]
+						var dr: Vector3 = Basis(Vector3.UP, vue.lacet) * Vector3(float(gg[2]), 0, -float(gg[3])) + p.global_position
+						var cp := Batiments.Choix.new(); cp.place = Transform3D(Basis(Vector3.UP, vue.lacet + deg_to_rad(float(gg[4]) if gg.size() > 4 else 0.0)), Vector3(dr.x, Carte.hauteur(dr.x, dr.z), dr.z))
+						monde.partie.batiments.pose(gg[1], cp)
+					"serie": monde.partie.serie.combien = int(gg[1]); monde.partie.serie.reste = 5.0
+					"gagne": monde.partie.gagne(gg[1], int(gg[2]), vue.camera.global_position - vue.camera.global_basis.z * 1.3, vue.camera.global_basis.z, gg.size() > 3)
+					"boum": Explosion.saute(monde.partie, p.global_position + Basis(Vector3.UP, vue.lacet) * Vector3(0, 0, -float(gg[1])))
+					"lunette": vue.longue_vue = float(gg[1]); vue.frappe.set_process(gg[1] == "0")
+					"trouve": monde.partie.chiffres.trouvaille(gg[1])
+					"bilan": monde.partie.tableau.bilan("Arbre abattu", int(gg[1]))
+					"epingle": monde.partie.inventaire.epingle = gg[1]
+					"schema": monde.partie.fenetre._schema = gg[1]
 					"niveau": monde.partie.progres.niveau = int(gg[1]); monde.partie.progres.points = 3; monde.partie.progres.xp = 100.0; monde.partie.progres.change.emit()
 					"carnet", "filon":
 						var c: Node3D = monde.partie.carnets.tous[int(gg[1])] if gg[0] == "carnet" else monde.partie.gisements.tous.reduce(func(m, q): return q if q.global_position.distance_to(Carte.arrivee) < m.global_position.distance_to(Carte.arrivee) else m)
@@ -301,7 +336,7 @@ func joue() -> void:
 				if r != "": monde.partie.batir.choisit(Pieces.ORDRE.find(r))
 			"o":                                    # ouvre la fenêtre du sac (o), ou d'une pièce (ocoffre), ou ferme (o-)
 				if r == "-": monde.partie.fenetre.ferme()
-				elif r in ["toi", "defis"]: monde.partie.fenetre._page = r; monde.partie.fenetre.ouvre()
+				elif r in ["toi", "defis", "schemas", "fabriquer"]: monde.partie.fenetre._page = r; monde.partie.fenetre.ouvre()
 				elif r == "": monde.partie.fenetre.ouvre()
 				else: monde.partie.fenetre.ouvre(monde.partie.batiments.libres.filter(func(q): return q.quoi == r)[0])
 			"i": printerr("pos ", p.global_position.snappedf(0.01), " v ", snappedf(p.vitesse_au_sol(), 0.01), " sol ", p.au_sol, " pause ", paused, " regard ", snappedf(rad_to_deg(vue.lacet), 0.1), ",", snappedf(rad_to_deg(vue.tangage), 0.1), " souris ", Input.mouse_mode, " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))

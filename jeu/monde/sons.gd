@@ -4,7 +4,9 @@ class_name Sons
 
 const NOMS := ["coup_1", "coup_2", "coup_3", "coup_4", "coup_5", "craque", "chute", "impact", "geste_1", "geste_2", "geste_3", "planche_1", "planche_2", "planche_3",
 	"cueille_1", "cueille_2", "cueille_3", "pierre_1", "pierre_2", "pioche_1", "pioche_2", "pioche_3", "eboule", "eau", "boire", "mange_1", "mange_2",
-	"pose_1", "pose_2", "demonte", "porte", "feu", "fabrique", "fini", "casse", "clic", "non", "ouvre", "pluie", "tonnerre_1", "tonnerre_2"]
+	"pose_1", "pose_2", "demonte", "porte", "feu", "fabrique", "fini", "casse", "clic", "non", "ouvre", "pluie", "tonnerre_1", "tonnerre_2",
+	"hache_1", "hache_2", "hache_3", "hache_4", "pic_1", "pic_2", "pic_3", "pic_4", "pop_bois_1", "pop_bois_2", "pop_bois_3", "pop_pierre_1", "pop_pierre_2", "pop_pierre_3", "pop_doux_1", "pop_doux_2", "pop_doux_3",
+	"note", "trouvaille", "niveau", "schema", "explosion", "meteore", "pilon", "plouf", "bulles", "meche", "coquille"]
 
 static var _fichiers := {}
 
@@ -17,6 +19,17 @@ static func prepare() -> void:
 		var limite := AudioEffectHardLimiter.new()
 		limite.ceiling_db = -1.0
 		AudioServer.add_bus_effect(0, limite)
+		var sourd := AudioEffectLowPassFilter.new()
+		sourd.cutoff_hz = 620.0
+		sourd.resonance = 0.4
+		AudioServer.add_bus_effect(0, sourd)
+		AudioServer.set_bus_effect_enabled(0, 1, false)
+
+
+## Sous l'eau, tout s'entend de loin et sourd.
+static func etouffe(oui: bool) -> void:
+	if AudioServer.get_bus_effect_count(0) > 1:
+		AudioServer.set_bus_effect_enabled(0, 1, oui)
 
 
 static func fichier(nom: String) -> AudioStream:

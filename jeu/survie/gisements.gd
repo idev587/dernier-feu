@@ -7,13 +7,24 @@ const PAS := 34.0                       # on essaie un endroit tous les 34 m
 var tous: Array[Gisement] = []
 var _tour := 0.0
 
-static var _solide: ConvexPolygonShape3D
+static var _solides := {}
 
 
-static func forme_solide() -> ConvexPolygonShape3D:
-	if _solide == null:
-		_solide = Modeles.forme("gisement").create_convex_shape(true, true)
-	return _solide
+static func forme_solide(nom := "gisement") -> ConvexPolygonShape3D:
+	if not _solides.has(nom):
+		_solides[nom] = Modeles.forme(nom).create_convex_shape(true, true) if nom == "gisement" else dome()
+	return _solides[nom]
+
+
+## La météorite a des éclats tout autour : sa forme solide, c'est juste la grosse pierre du milieu.
+static func dome() -> ConvexPolygonShape3D:
+	var p := PackedVector3Array()
+	for h: Vector2 in [Vector2(-0.2, 1.0), Vector2(0.5, 0.95), Vector2(0.95, 0.62), Vector2(1.2, 0.2)]:
+		for k in 9:
+			p.append(Vector3(cos(k * TAU / 9.0) * h.y, h.x, sin(k * TAU / 9.0) * h.y))
+	var f := ConvexPolygonShape3D.new()
+	f.points = p
+	return f
 
 
 func _ready() -> void:

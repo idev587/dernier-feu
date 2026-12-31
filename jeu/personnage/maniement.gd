@@ -15,6 +15,7 @@ const GAUCHE := -0.145                  # où se tient la main gauche sur le man
 const CADENCE := 0.84
 const TEMPS := {"hache": 0.38, "pioche": 0.39, "faucille": 0.30, "flambeau": 0.33}
 const CHAMPS := ["base", "manche", "lame", "mains", "corps"]
+static var entrain := 1.0               # une bonne série : les coups vont un peu plus vite
 const ABATTRE := 0.11                   # du haut de l'élan jusqu'au choc
 const DEGAGER := 0.21                   # du choc jusqu'au moment où on peut relancer un coup
 
@@ -96,6 +97,7 @@ func repos() -> Pose:
 		"pioche": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.60, -0.34), Vector3(-0.25, 0.10, -0.96), 0.085)
 		"faucille": return p(Vector3(0.200, -0.185, -0.440), Vector3(-0.10, 0.90, -0.42), Vector3(-0.80, -0.25, -0.55))
 		"flambeau": return p(Vector3(0.262, -0.240, -0.500), Vector3(0.06, 0.96, -0.28), Vector3(-0.40, -0.10, -0.91))
+		"longue_vue": return p(Vector3(0.205, -0.200, -0.430), Vector3(-0.16, 0.80, -0.58), Vector3(-0.60, -0.40, -0.68))
 		"arrosoir": return p(Vector3(0.190, -0.165, -0.400), Vector3(-0.05, 0.98, -0.18), Vector3(-0.22, -0.16, -0.96))
 	return p(Vector3(0.175, -0.095, -0.500), Vector3(-1.0, 0.04, -0.16), Vector3(-0.16, -0.05, -0.98))
 
@@ -158,7 +160,7 @@ func est_range() -> bool:
 static func arrive(nom: String, depuis: float) -> float:
 	var k := rapidite(nom)
 	var c: float = TEMPS.get(Objets.famille(nom), 0.3)
-	return maxf(c * k, Frappe.CADENCES.get(nom, CADENCE) - depuis)
+	return maxf(c * k, Frappe.CADENCES.get(nom, CADENCE) / entrain - depuis)
 
 
 ## Quand peut-on relancer un coup, une fois que celui-ci a touché ?
@@ -167,7 +169,7 @@ static func degage(nom: String) -> float:
 
 
 static func rapidite(nom: String) -> float:
-	return Frappe.CADENCES.get(nom, CADENCE) / CADENCE if Objets.famille(nom) in A_DEUX_MAINS else 1.0
+	return (Frappe.CADENCES.get(nom, CADENCE) / CADENCE if Objets.famille(nom) in A_DEUX_MAINS else 1.0) / entrain
 
 
 ## Un coup avec l'outil. contact : dans combien de temps il touche. dans_le_vide : rien devant, l'outil passe tout droit.
@@ -370,6 +372,8 @@ func occupe() -> bool:
 # ---------------------------------------------------------------- à chaque image
 func avance(delta: float, vue: Vue, en_l_air: float, monte: float, regard: Vector2) -> void:
 	_temps += delta
+	if vue.frappe.arret > 0.0:              # l'outil reste planté un instant : on sent qu'il a mordu
+		delta *= 0.04
 	_t += delta * _vite
 
 	# 1. La pose normale : debout, ou en train de courir.

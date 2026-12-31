@@ -2,7 +2,8 @@ class_name Sac
 extends RefCounted
 ## Des cases où ranger des objets : le sac du joueur, un coffre, ou ce qui reste après une mort.
 ##
-## Une case vide vaut null. Sinon : {"quoi": "planche", "combien": 12}, et pour un outil "etat" (coups qui restent, ou gorgées d'eau).
+## Une case vide vaut null. Sinon : {"quoi": "planche", "combien": 12}, et pour un outil "etat" (coups qui restent, ou gorgées d'eau)
+## et parfois "q" (sa qualité, voir Objets.QUALITES).
 
 signal change
 
@@ -15,7 +16,7 @@ func _init(combien := 45) -> void:
 
 
 ## Range des objets. Rend ce qui n'a pas trouvé de place.
-func ajoute(quoi: String, combien: int, etat := -1) -> int:
+func ajoute(quoi: String, combien: int, etat := -1, q := 0) -> int:
 	var pile := Objets.pile(quoi)
 
 	# D'abord compléter les piles déjà commencées.
@@ -38,7 +39,9 @@ func ajoute(quoi: String, combien: int, etat := -1) -> int:
 			var ici := mini(pile, combien)
 			cases[i] = {"quoi": quoi, "combien": ici}
 			if Objets.genre(quoi) == Objets.Genre.OUTIL:
-				cases[i].etat = etat if etat >= 0 else int(Objets.fiche(quoi).get("usure", 0))
+				cases[i].etat = etat if etat >= 0 else int(Objets.fiche(quoi).get("usure", 0) * Objets.QUALITES[q][1])
+				if q > 0:
+					cases[i].q = q
 			combien -= ici
 	change.emit()
 	return combien
@@ -49,6 +52,14 @@ func combien_de(quoi: String) -> int:
 	for c in cases:
 		if c != null and est(c.quoi, quoi):
 			n += c.combien
+	return n
+
+
+func poids() -> float:
+	var n := 0.0
+	for c in cases:
+		if c != null:
+			n += Objets.poids(c.quoi) * c.combien
 	return n
 
 
@@ -167,7 +178,7 @@ func envoie(i: int, vers: Sac) -> void:
 	var a = cases[i]
 	if a == null:
 		return
-	var reste := vers.ajoute(a.quoi, a.combien, a.get("etat", -1))
+	var reste := vers.ajoute(a.quoi, a.combien, a.get("etat", -1), a.get("q", 0))
 	if reste <= 0:
 		cases[i] = null
 	else:

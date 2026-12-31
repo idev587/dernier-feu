@@ -64,6 +64,15 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
   - *Fer* (`gisements.gd`) : 257 filons sur l'île (le plus proche à 300 m du départ), four, lingots, hache et pioche en fer deux fois plus fortes.
   - *Construire* (`pieces.gd`) : familles Bois, Pierre, Meubles, Feu, eau et champ (touches 1 à 4) ; four, marmite, tonneau, puits, étagère, table, chaise, lanterne, épouvantail. Cuisine : plats avec effets.
   - *À trouver* : colis du ciel (`largage.gd`), 12 carnets qui racontent l'histoire (`carnets.gd`), le grand brasier du volcan à rallumer (`dernier_feu.gd`, 200 planches et 20 lingots) : le but du jeu.
+- **V14** (31 déc.) : « le même système que ARK » pour les niveaux, plus « de la jouabilité, que ce soit satisfaisant […] il manque ce truc-là qui te donne envie toujours de farm plus » (« on dirait que t'es raide »).
+  - *Récolter* : un **point faible** brille sur ce qu'on frappe (`survie/serie.gd`), les bons coups s'enchaînent (×2 à ×8, plus vite, note plus haute), tout ce qu'on gagne **jaillit puis vole dans le sac** (`Partie.gagne`, la seule porte d'entrée d'une récolte ; `monde/planche_volante.gd`), nombres qui sautent et trouvailles (`interface/chiffres.gd`), bilan de l'arbre abattu (`Tableau.bilan`), court arrêt au choc (`Frappe.arret`), cueillette à deux mains de plus en plus rapide. Sons dans `atelier/outils/sons_recolte.py`.
+  - *Bouger* (`personnage.gd`) : départs et arrêts vifs, petites marches avalées, rebords escaladés, s'accroupir et glisser (C), **plonger** (C descend, Espace remonte). Essai : `essai/bouge.gd`.
+  - *Compétences* (`survie/progres.gd`, `DONS`) : les 10 de ARK, 1 point par niveau, jusqu'à 60. Jauges chiffrées « 87 / 100 », poids en kilos (`Objets.POIDS`), oxygène, torpeur (`personnage/vie.gd`).
+  - *Schémas* (`survie/schemas.gd`) : 43, avec niveau, prix en points et schéma à connaître avant. Tout objet fabriqué et toute pièce doit y être. Le champ `niveau` des recettes n'existe plus.
+  - *Ateliers* : **mortier et pilon** (remèdes, narcotique, stimulant, poudres, ciment), **établi** (outils en fer et d'étoile). Les coffres à moins de 14 m servent pour fabriquer et construire. Une punaise garde un prix à l'écran.
+  - *Surprises* : qualité des outils (Solide à Légendaire, champ `q` d'une case), météorites la nuit (`meteores.gd`), baril de poudre (`explosion.gd`), huîtres et coffres engloutis (`fonds.gd`), longue-vue, vieux plans, potion d'oubli.
+  - *Saccades* : la sauvegarde et `fluidite.txt` s'écrivent sur un autre fil (jamais `WorkerThreadPool` : ses files sont pleines de plantes à calculer, attendre peut prendre 7 s) ; `Fluidite.mesure(nom, µs)` note les travaux lourds ; les ressorts de la caméra et des bras ne s'emballent plus après une image très longue.
+  - Le narcotique est prévu pour **endormir des animaux plus tard** : il l'a dit, mais il n'a pas encore demandé les animaux.
 - **À proposer ensuite, sans l'ajouter d'office** : animaux, froid, radeau.
 - **Décidé par Ilyass pour plus tard, ne pas l'ajouter avant qu'il le demande** :
   - des **zones plus difficiles** sur la map. (Règle qui reste : les arbres **ne repoussent pas** tout seuls, on replante leurs graines.)
@@ -128,11 +137,12 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 3. Vérifier : `gdl /jeu --fixed-fps 120 -s res://essai/gestes.gd` (5 s : aucun à-coup, mains sur le manche), puis `gd … essai/mains.gd -- pioche "0,0.2,0.39"` en images (temps négatif : en courant ; 3e mot : `sors`, `plonge`, `verse`, `boit`, `cueille` ; `ZOOM=980,480` : de près ; `SANS=vide` : sans tronc devant).
 
 ## Ajouter un objet, une recette, une pièce
-- Objet : une ligne dans `Objets.FICHES`, son modèle dans `objets.py`, son image avec `icone.gd`. Recette : une ligne dans `Recettes.LISTE`. Ce que donne une plante : `Recolte.GAINS`.
+- Objet : une ligne dans `Objets.FICHES`, son poids dans `Objets.POIDS`, son schéma dans `schemas.gd`, son modèle dans `objets.py` ou `objets_v14.py`, son image avec `icone.gd`. Recette : une ligne dans `Recettes.LISTE`. Ce que donne une plante : `Recolte.GAINS`.
 - Pièce : `Pieces.FICHES` + `ORDRE`, sa forme solide dans `Pieces.fabrique`, et si elle s'accroche à la maison, ses règles dans `Batiments.tient` et `places_possibles`.
 
 ## Vérifier la survie
 - `gdl /jeu --fixed-fps 60 -s res://essai/survie.gd` joue une partie entière sans images (1 min 15) : cueillir, fabriquer, couper, bâtir, semer, cuire, mourir, sauvegarder, vraies touches et vraie souris. Doit finir par « TOUT EST BON ».
+- `… -s res://essai/survie.gd -- schemas` : seulement les nouveautés de la V14. `essai/migre.gd` : ouvre une vraie partie d'une ancienne version et vérifie que rien ne se perd.
 - `essai/souris.gd` : la caméra et le clic passent partout, dans toutes les situations. `essai/singe.gd -- graine minutes` : un joueur au hasard qui bâtit, coupe, vole, meurt ; doit finir par « RIEN À SIGNALER ». `essai/cout.gd` : millisecondes par action. `gdl /jeu --fixed-fps 60 -s res://essai/banc.gd` : le vrai démarrage avec `Fluidite` active. **Un seul à la fois** : ils partagent le fichier de sauvegarde.
 - `gd /jeu --windowed --fixed-fps 60 -s res://essai/mains.gd -- hache "0,0.13,0.3"` photographie un geste sans charger l'île (effacer les caches de shaders avant, comme `joue`). `essai/etal.gd` photographie des modèles côte à côte, `essai/compile.gd` compile tous les scripts.
 - Dans `joue` : `Jplanche,100` donne · `Uhache` prend l'outil · `Ex,z,angle` pose une maison · `Lparcelle,x,z,angle,graine_ble,1.0` · `o`, `ocoffre`, `o-` fenêtre · `Kmur` construction · `$faim,10` · `X5` objectif · `Y` cache les gains.
