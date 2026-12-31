@@ -39,6 +39,7 @@ func _ready() -> void:
 func montre(cause: String) -> void:
 	_cause.text = CAUSES.get(cause, "Tu es mort.")
 	_fond.visible = true
+	_fond.mouse_filter = Control.MOUSE_FILTER_STOP
 	_fond.modulate.a = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var t := create_tween().set_parallel()
@@ -48,6 +49,7 @@ func montre(cause: String) -> void:
 
 func revient() -> void:
 	partie.revient()
+	_fond.mouse_filter = Control.MOUSE_FILTER_IGNORE        # l'écran s'efface doucement, mais on peut déjà bouger
 	var t := create_tween()
 	t.tween_property(_fond, "modulate:a", 0.0, 0.7)
 	t.tween_callback(func() -> void: _fond.visible = false)

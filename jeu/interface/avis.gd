@@ -68,6 +68,7 @@ func ligne(quoi: String) -> Dictionary:
 	rangee.add_child(Style.texte(Objets.nom(quoi), 22))
 	var total := Style.texte("", 20, Style.GRIS)
 	rangee.add_child(total)
+	Touches.laisse_passer(p)
 	_colonne.add_child(p)
 	return {"noeud": p, "gain": gain, "total": total, "combien": 0, "depuis": 0.0, "bond": 0.0}
 

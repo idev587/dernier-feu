@@ -41,8 +41,9 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and Touches.en_jeu():
+## « _input » et non « _unhandled_input » : la caméra reçoit la souris avant l'interface, rien à l'écran ne peut la bloquer.
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and Touches.en_jeu() and not (joueur.fige and Touches.essai):
 		lacet -= e.relative.x * SOURIS
 		tangage = clampf(tangage - e.relative.y * SOURIS, -LIMITE, LIMITE)
 		souris += e.relative

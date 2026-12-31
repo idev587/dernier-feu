@@ -10,6 +10,14 @@ static func en_jeu() -> bool:
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or essai
 
 
+## Tout ce qui est seulement affiché (jauges, invites, messages) laisse passer la souris.
+static func laisse_passer(n: Node) -> void:
+	if n is Control:
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for e in n.get_children():
+		laisse_passer(e)
+
+
 static func prepare() -> void:
 	ajoute("avance", [KEY_W, KEY_UP])
 	ajoute("recule", [KEY_S, KEY_DOWN])

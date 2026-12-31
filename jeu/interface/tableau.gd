@@ -48,6 +48,7 @@ func _ready() -> void:
 	partie.batir.change.connect(montre_le_chantier)
 	montre_la_barre()
 	montre_le_chantier()
+	Touches.laisse_passer(self)
 
 
 # ---------------------------------------------------------------- dessin
