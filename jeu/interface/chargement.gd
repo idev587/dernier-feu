@@ -14,6 +14,8 @@ var barre: ProgressBar
 func _ready() -> void:
 	dessine()
 	await get_tree().process_frame
+	if not await seul():
+		return
 	ouvre_les_gros_fichiers()
 	Partie.lis_l_heure()                               # le ciel de l'heure où on s'était arrêté
 	var nuages := Nuages.installe(get_tree())
@@ -51,6 +53,60 @@ func _ready() -> void:
 	get_tree().change_scene_to_file("res://monde/monde.tscn")
 
 
+## Deux jeux ouverts en même temps se gênent (et l'un des deux est souvent une vieille version) : le deuxième se ferme.
+static var _unique: Unique
+
+func seul() -> bool:
+	if _unique != null or Touches.essai:
+		return true
+	_unique = Unique.new()
+	_unique.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child.call_deferred(_unique)
+	await get_tree().process_frame
+	if await _unique.prend(Unique.JEU):
+		var t := get_tree().create_timer(12.0)
+		t.timeout.connect(refais_le_lanceur)
+		return true
+	barre.visible = false
+	var l := Label.new()
+	l.text = "Le jeu est déjà ouvert dans une autre fenêtre."
+	l.add_theme_font_size_override("font_size", 30)
+	l.set_anchors_and_offsets_preset(PRESET_CENTER)
+	l.grow_horizontal = GROW_DIRECTION_BOTH
+	add_child(l)
+	await get_tree().create_timer(3.5).timeout
+	get_tree().quit()
+	return false
+
+
+## Le lanceur ne peut pas se remplacer lui-même : c'est le jeu qui s'en charge, une fois que le lanceur est fermé.
+static func refais_le_lanceur() -> void:
+	var ici := OS.get_executable_path().get_base_dir().path_join("lanceur.pck")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("dossier="):
+			ici = a.trim_prefix("dossier=").path_join("lanceur.pck")
+	if not FileAccess.file_exists(ici) or not FileAccess.file_exists("res://interface/lanceur.bin"):
+		return
+	var neuf := FileAccess.get_file_as_bytes("res://interface/lanceur.bin")
+	if neuf.size() < 1000 or neuf == FileAccess.get_file_as_bytes(ici):
+		return
+	var f := FileAccess.open(ici + ".neuf", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_buffer(neuf)
+	f.close()
+	if FileAccess.get_file_as_bytes(ici + ".neuf") != neuf:            # disque plein ou coupure : on ne touche à rien
+		DirAccess.remove_absolute(ici + ".neuf")
+		return
+	DirAccess.remove_absolute(ici + ".avant")
+	if DirAccess.rename_absolute(ici, ici + ".avant") != OK:           # le lanceur est encore ouvert : la prochaine fois
+		DirAccess.remove_absolute(ici + ".neuf")
+		return
+	if DirAccess.rename_absolute(ici + ".neuf", ici) != OK:
+		DirAccess.rename_absolute(ici + ".avant", ici)
+	print("lanceur mis à jour")
+
+
 ## Le lanceur range les fichiers à côté du jeu et note leur nom dans installe.json.
 func ouvre_les_gros_fichiers() -> void:
 	var dossier := OS.get_executable_path().get_base_dir()
@@ -86,6 +142,14 @@ func dessine() -> void:
 	barre.add_theme_stylebox_override("background", trait_fin(Color(1, 1, 1, 0.10)))
 	barre.add_theme_stylebox_override("fill", trait_fin(Color(0.98, 0.52, 0.16)))
 	add_child(barre)
+
+	var version := Label.new()
+	version.text = "Version %s" % ProjectSettings.get_setting("application/config/version")
+	version.modulate = Color(1, 1, 1, 0.35)
+	version.add_theme_font_size_override("font_size", 18)
+	version.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 36)
+	version.grow_horizontal = GROW_DIRECTION_BOTH
+	add_child(version)
 
 
 func trait_fin(couleur: Color) -> StyleBoxFlat:

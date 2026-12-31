@@ -22,6 +22,11 @@ var endurance := 100.0
 var faim := 100.0
 var soif := 100.0
 
+var sante_max := 100.0
+var endurance_max := 100.0
+var appetit := 1.0                      # à quelle vitesse la faim et la soif viennent
+var effets := {}                        # les bienfaits d'un bon repas : nom → secondes qui restent
+
 var essouffle := false                  # endurance vidée : il faut souffler un peu avant de courir encore
 var vivant := true
 static var invincible := false          # pour les essais : ni fatigue ni blessure
@@ -39,18 +44,23 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not vivant:
 		return
+	for e: String in effets.keys():
+		effets[e] -= delta
+		if effets[e] <= 0.0:
+			effets.erase(e)
 	var court := joueur.en_course and joueur.vitesse_au_sol() > Personnage.MARCHE
 	var effort := COURIR_COUTE if court or joueur.nage else 1.0
-	faim = maxf(faim - 100.0 / DUREE_FAIM * effort * delta, 0.0)
-	soif = maxf(soif - 100.0 / DUREE_SOIF * effort * delta, 0.0)
+	faim = maxf(faim - 100.0 / DUREE_FAIM * effort * appetit * delta, 0.0)
+	soif = maxf(soif - 100.0 / DUREE_SOIF * effort * appetit * delta, 0.0)
 
 	# L'endurance : on la dépense en courant, elle revient dès qu'on souffle.
 	if court:
-		depense(ENDURANCE_COURSE * delta)
+		if not effets.has("souffle"):
+			depense(ENDURANCE_COURSE * delta)
 	else:
 		_attend -= delta
 		if _attend <= 0.0:
-			endurance = minf(endurance + REPOS * (0.45 if minf(faim, soif) < 12.0 else 1.0) * delta, 100.0)
+			endurance = minf(endurance + REPOS * (0.45 if minf(faim, soif) < 12.0 else 1.0) * delta, endurance_max)
 	if endurance <= 0.5:
 		essouffle = true
 	elif endurance > 22.0:
@@ -62,7 +72,7 @@ func _process(delta: float) -> void:
 	if soif <= 0.0:
 		perd(AFFAME * delta, "soif")
 	if faim > 25.0 and soif > 25.0:
-		sante = minf(sante + GUERIT * delta, 100.0)
+		sante = minf(sante + GUERIT * (5.0 if effets.has("soin") else 1.0) * delta, sante_max)
 
 
 func depense(combien: float) -> void:
@@ -86,12 +96,14 @@ func perd(combien: float, cause: String) -> void:
 ## Mange ou boit. Rend faux si ça ne servirait à rien.
 func avale(quoi: String) -> bool:
 	var f := Objets.fiche(quoi)
-	var utile: bool = f.get("faim", 0.0) > 0.0 and faim < 99.0 or f.get("soif", 0.0) > 0.0 and soif < 99.0 or f.get("vie", 0.0) > 0.0 and sante < 99.0
+	var utile: bool = f.get("faim", 0.0) > 0.0 and faim < 99.0 or f.get("soif", 0.0) > 0.0 and soif < 99.0 or f.get("vie", 0.0) > 0.0 and sante < sante_max - 1.0 or f.has("effet")
 	if not vivant or not utile:
 		return false
 	faim = minf(faim + f.get("faim", 0.0), 100.0)
 	soif = minf(soif + f.get("soif", 0.0), 100.0)
-	sante = minf(sante + f.get("vie", 0.0), 100.0)
+	sante = minf(sante + f.get("vie", 0.0), sante_max)
+	if f.has("effet"):
+		effets[f.effet[0]] = f.effet[1]
 	return true
 
 
@@ -101,8 +113,9 @@ func boit(combien: float) -> void:
 
 ## On revient à la vie, un peu affaibli.
 func renait() -> void:
-	sante = 100.0
-	endurance = 100.0
+	sante = sante_max
+	endurance = endurance_max
+	effets.clear()
 	faim = 60.0
 	soif = 60.0
 	essouffle = false
@@ -117,7 +130,7 @@ func _atterri(vitesse: float) -> void:
 
 # ---------------------------------------------------------------- pour la sauvegarde
 func donnees() -> Dictionary:
-	return {"sante": sante, "endurance": endurance, "faim": faim, "soif": soif}
+	return {"sante": sante, "endurance": endurance, "faim": faim, "soif": soif, "effets": effets}
 
 
 func reprend(d: Dictionary) -> void:
@@ -125,3 +138,4 @@ func reprend(d: Dictionary) -> void:
 	endurance = d.endurance
 	faim = d.faim
 	soif = d.soif
+	effets = d.get("effets", {})

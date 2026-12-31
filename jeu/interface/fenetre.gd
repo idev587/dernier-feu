@@ -20,6 +20,9 @@ var _refaire := false
 var _barre_feu: Label
 var _atelier: Label                     # ce qui est en train d'être fabriqué
 var _avance: ProgressBar
+var _page := "fabriquer"                # fabriquer, toi ou defis, quand on ouvre juste son sac
+var _defile: ScrollContainer
+var _hauteur := 0
 
 
 func _ready() -> void:
@@ -81,6 +84,7 @@ func _ready() -> void:
 	_avance.add_theme_stylebox_override("fill", Style.boite(Style.AMBRE, 3))
 	gauche.add_child(_avance)
 	partie.inventaire.sac.change.connect(func() -> void: _refaire = true)
+	partie.progres.change.connect(func() -> void: _refaire = true)
 	partie.inventaire.change.connect(func(_a: String, _b: int, _c: int) -> void: _refaire = true)
 
 
@@ -173,8 +177,8 @@ func _process(_delta: float) -> void:
 	if not file.is_empty():
 		_avance.value = 1.0 - file[0].reste / file[0].recette.duree
 		_atelier.text = "En cours : %s%s" % [Objets.nom(file[0].recette.quoi), "   (encore %d après)" % (file.size() - 1) if file.size() > 1 else ""]
-	if _barre_feu and piece and piece.quoi == "feu":
-		_barre_feu.text = "Le feu brûle encore %d s" % int(piece.foyer.bois) if piece.foyer.brule() else "Le feu est éteint : ajoute une planche."
+	if _barre_feu and piece and piece.foyer:
+		_barre_feu.text = "Le feu brûle encore %d s" % int(piece.foyer.bois) if piece.foyer.brule() else "Il pleut dessus : il lui faut un toit." if piece.foyer.noye else "Le feu est éteint : ajoute une planche."
 
 
 func montre() -> void:
@@ -192,26 +196,26 @@ func montre_la_droite() -> void:
 	_barre_feu = null
 	var quoi := piece.quoi if piece else ""
 	match quoi:
-		"coffre", "sac":
-			_droite.add_child(Style.texte(Pieces.nom(quoi), 30))
+		"coffre", "sac", "etagere", "caisse":
+			_droite.add_child(Style.texte(Pieces.nom(quoi) if quoi != "caisse" else Largage.RARETES[partie.largage.rarete][0], 30))
 			var g := GridContainer.new()
 			g.columns = 6
 			g.add_theme_constant_override("h_separation", 7)
 			g.add_theme_constant_override("v_separation", 7)
 			_droite.add_child(g)
 			for i in piece.sac.cases.size():
-				if quoi == "coffre" or i < 45 and (piece.sac.cases[i] != null or i < 24):
+				if quoi != "sac" or i < 45 and (piece.sac.cases[i] != null or i < 24):
 					g.add_child(nouvelle_case(piece.sac, i, _autres))
 			var boutons := HBoxContainer.new()
 			boutons.add_theme_constant_override("separation", 10)
 			_droite.add_child(boutons)
 			boutons.add_child(Style.bouton("Tout prendre", tout_prendre))
-			if quoi == "coffre":
+			if quoi in ["coffre", "etagere"]:
 				boutons.add_child(Style.bouton("Tout déposer", tout_deposer))
 				boutons.add_child(Style.bouton("Ranger", func() -> void: piece.sac.trie()))
 			montre()
-		"feu":
-			_droite.add_child(Style.texte("Feu de camp", 30))
+		"feu", "marmite", "four":
+			_droite.add_child(Style.texte(Pieces.nom(quoi), 30))
 			_barre_feu = Style.texte(" ", 20, Style.AMBRE)
 			_droite.add_child(_barre_feu)
 			var b := Style.bouton("Ajouter une planche  (+%d s)" % int(Foyer.PAR_PLANCHE), func() -> void:
@@ -219,26 +223,142 @@ func montre_la_droite() -> void:
 					piece.foyer.bois += Foyer.PAR_PLANCHE)
 			b.disabled = partie.inventaire.combien_de("planche") < 1
 			_droite.add_child(b)
-			liste_des_recettes("feu")
+			liste_des_recettes(quoi)
 		"compost":
 			_droite.add_child(Style.texte("Bac à compost", 30))
 			liste_des_recettes("compost")
 		"parcelle":
 			liste_des_graines()
 		_:
-			_droite.add_child(Style.texte("Fabriquer", 30))
-			liste_des_recettes("main")
-			var note := Style.texte("Pour bâtir une maison, un feu de camp, un coffre, un lit ou des cultures : ferme le sac et appuie sur B.", 18, Style.GRIS)
-			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			note.custom_minimum_size.x = 480
-			_droite.add_child(note)
+			var onglets := HBoxContainer.new()
+			onglets.add_theme_constant_override("separation", 8)
+			_droite.add_child(onglets)
+			for o: Array in [["fabriquer", "Fabriquer"], ["toi", "Toi" + ("  (%d)" % partie.progres.points if partie.progres.points > 0 else "")], ["defis", "Défis"]]:
+				var b := Style.bouton(o[1], ouvre_la_page.bind(o[0]), 23)
+				b.modulate = Color.WHITE if _page == o[0] else Color(1, 1, 1, 0.50)
+				onglets.add_child(b)
+			match _page:
+				"toi": page_toi()
+				"defis": page_defis()
+				_:
+					liste_des_recettes("main")
+					var note := Style.texte("Pour bâtir une maison, un feu, un four ou des cultures : ferme le sac et appuie sur B.", 18, Style.GRIS)
+					note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					note.custom_minimum_size.x = 480
+					_droite.add_child(note)
+
+
+func ouvre_la_page(nom: String) -> void:
+	_page = nom
+	_defile = null
+	_hauteur = 0
+	_refaire = true
+	Sons.joue_ici(self, "clic", -20.0)
+
+
+## Une liste qu'on fait défiler ; elle garde sa place quand la page est refaite.
+func defile(haut := 590.0) -> VBoxContainer:
+	if is_instance_valid(_defile):
+		_hauteur = _defile.scroll_vertical
+	_defile = ScrollContainer.new()
+	_defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_defile.custom_minimum_size = Vector2(560, haut)
+	_droite.add_child(_defile)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 9)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_defile.add_child(v)
+	remets_la_hauteur(_defile, _hauteur)
+	return v
+
+
+func remets_la_hauteur(d: ScrollContainer, ou: int) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(d):
+		d.scroll_vertical = ou
+
+
+func page_toi() -> void:
+	var g := partie.progres
+	_droite.add_child(Style.texte("Niveau %d" % g.niveau, 30, Style.AMBRE))
+	_droite.add_child(barre(g.xp, Progres.palier(g.niveau), 9, Style.AMBRE))
+	_droite.add_child(Style.texte("%d sur %d d'expérience" % [int(g.xp), int(Progres.palier(g.niveau))], 18, Style.GRIS))
+	_droite.add_child(Style.texte("%d point%s à dépenser" % [g.points, "s" if g.points > 1 else ""] if g.points > 0 else "Un point à chaque niveau", 21, Style.VERT if g.points > 0 else Style.GRIS))
+	for d: String in Progres.DONS:
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", Style.boite(Style.CASE, 12, 12))
+		_droite.add_child(p)
+		var rangee := HBoxContainer.new()
+		rangee.add_theme_constant_override("separation", 14)
+		p.add_child(rangee)
+		var colonne := VBoxContainer.new()
+		colonne.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		colonne.add_theme_constant_override("separation", 0)
+		rangee.add_child(colonne)
+		colonne.add_child(Style.texte("%s   %d / %d" % [Progres.DONS[d][0], g.dons[d], Progres.DONS[d][2]], 23))
+		colonne.add_child(Style.texte(Progres.DONS[d][1] + " par point", 18, Style.GRIS))
+		var b := Style.bouton("  +  ", ameliore.bind(d), 24)
+		b.disabled = g.points <= 0 or g.dons[d] >= Progres.DONS[d][2]
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rangee.add_child(b)
+	for n in range(g.niveau + 1, Progres.MAXI):
+		var neuf := Progres.nouveautes(n)
+		if not neuf.is_empty():
+			var l := Style.texte("Au niveau %d : %s" % [n, ", ".join(neuf)], 18, Style.GRIS)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size.x = 520
+			_droite.add_child(l)
+			break
+
+
+func ameliore(don: String) -> void:
+	if partie.progres.depense(don):
+		Sons.joue_ici(self, "fini", -14.0, 1.3)
+
+
+func barre(valeur: float, maxi_: float, haut: float, couleur: Color) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.step = 0.0
+	b.max_value = maxi_
+	b.value = valeur
+	b.custom_minimum_size.y = haut
+	b.add_theme_stylebox_override("background", Style.boite(Color(1, 1, 1, 0.07), 3))
+	b.add_theme_stylebox_override("fill", Style.boite(couleur, 3))
+	return b
+
+
+func page_defis() -> void:
+	var g := partie.progres
+	var liste := defile(690.0)
+	for d: Array in Progres.DEFIS:
+		var fini: int = g.compte.get("defi_" + d[0], 0)
+		var but: int = d[3][mini(fini, 2)]
+		var fait: int = mini(int(g.compte.get(d[0], 0)), but)
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", Style.boite(Style.CASE, 12, 11))
+		liste.add_child(p)
+		var colonne := VBoxContainer.new()
+		colonne.add_theme_constant_override("separation", 3)
+		p.add_child(colonne)
+		var tete := HBoxContainer.new()
+		colonne.add_child(tete)
+		var nom := Style.texte("%s %s" % [d[1], ["I", "II", "III"][mini(fini, 2)]], 22, Style.VERT if fini >= 3 else Style.BLANC)
+		nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tete.add_child(nom)
+		tete.add_child(Style.texte("Réussi" if fini >= 3 else "+%d" % int(Progres.PRIX[fini]), 19, Style.VERT if fini >= 3 else Style.AMBRE))
+		colonne.add_child(Style.texte("%s   ·   %d / %d" % [d[2] % but, fait, but], 18, Style.GRIS))
+		colonne.add_child(barre(fait, but, 5, Style.VERT if fini >= 3 else Style.AMBRE))
 
 
 func liste_des_recettes(ou: String) -> void:
+	var liste := defile(590.0 if ou == "main" else 480.0)
 	for r: Dictionary in Recettes.de(ou):
+		var ferme: bool = partie.progres.niveau < r.get("niveau", 1)
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", Style.boite(Style.CASE, 12, 10))
-		_droite.add_child(p)
+		liste.add_child(p)
+		p.modulate = Color(1, 1, 1, 0.45) if ferme else Color.WHITE
 		var rangee := HBoxContainer.new()
 		rangee.add_theme_constant_override("separation", 14)
 		p.add_child(rangee)
@@ -256,15 +376,15 @@ func liste_des_recettes(ou: String) -> void:
 		p.mouse_entered.connect(func() -> void:
 			_aide_nom.text = Objets.nom(r.quoi)
 			_aide.text = Objets.aide(r.quoi))
-		var b := Style.bouton("Cuire" if ou == "feu" else "Fabriquer", fabrique.bind(r))
-		b.disabled = not partie.inventaire.sac.a_tout(r.cout)
+		var b := Style.bouton("Niveau %d" % r.niveau if ferme else {"feu": "Cuire", "marmite": "Cuisiner", "four": "Fondre"}.get(ou, "Fabriquer"), fabrique.bind(r))
+		b.disabled = ferme or not partie.inventaire.sac.a_tout(r.cout)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rangee.add_child(b)
 
 
 func fabrique(r: Dictionary) -> void:
-	if r.ou == "feu" and not piece.foyer.brule():
-		dis("Le feu est éteint.")
+	if r.ou in ["feu", "marmite", "four"] and not piece.foyer.brule():
+		dis("Le feu est éteint : ajoute une planche.")
 		return
 	if partie.inventaire.fabrique(r):
 		Sons.joue_ici(self, "fabrique", -13.0, randf_range(0.95, 1.05))

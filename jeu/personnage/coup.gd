@@ -87,7 +87,7 @@ static func prepare(genre: int, distance: float, cote: float, haut: float) -> Ar
 	return l
 
 
-# ---------------------------------------------------------------- avec un outil, et les petits gestes
+# ---------------------------------------------------------------- les petits gestes de la main gauche
 ## Un geste : ses images clés, sa durée, et le moment où il touche.
 class Geste:
 	var cles: Array[Cle]
@@ -100,51 +100,9 @@ class Geste:
 		contact = contact_
 
 
-## Les coups d'outil et les gestes de tous les jours. haut : à quelle hauteur est la cible.
-static func geste(nom: String, haut := 0.0) -> Geste:
+## Les gestes de tous les jours : cueillir, manger, boire. Ceux des outils sont dans maniement.gd.
+static func geste(nom: String) -> Geste:
 	match nom:
-		# La hache monte à droite de la tête, puis s'abat en travers du tronc.
-		"hache": return Geste.new([
-			tenu(0.000, Vector3(0.205, -0.205, -0.410), Vector3(-0.30, 0.84, -0.46), Vector3(-0.40, -0.30, -0.86), 0.0, 0.0),
-			tenu(0.130, Vector3(0.290, -0.120, -0.330), Vector3(0.16, 0.95, 0.05), Vector3(-0.45, 0.05, -0.88), -0.45, 0.0),
-			tenu(0.235, Vector3(0.330, -0.035, -0.265), Vector3(0.52, 0.76, 0.36), Vector3(-0.62, 0.05, -0.78), -0.85, 0.0),
-			tenu(0.300, Vector3(0.290, -0.050, -0.360), Vector3(0.40, 0.80, -0.42), Vector3(-0.80, 0.05, -0.55), -0.20, 0.3),
-			tenu(0.350, Vector3(0.190, -0.130 + haut, -0.500), Vector3(0.02, 0.46, -0.89), Vector3(-0.90, -0.36, -0.20), 0.80, 0.9),
-			tenu(0.380, Vector3(0.170, -0.140 + haut, -0.515), Vector3(-0.06, 0.40, -0.91), Vector3(-0.92, -0.34, -0.10), 1.00, 1.0),
-			tenu(0.450, Vector3(0.174, -0.142 + haut, -0.508), Vector3(-0.04, 0.42, -0.90), Vector3(-0.92, -0.34, -0.12), 0.95, 1.0),
-			tenu(0.560, Vector3(0.235, -0.170, -0.420), Vector3(0.02, 0.74, -0.66), Vector3(-0.72, -0.30, -0.60), 0.35, 0.4),
-			tenu(0.760, Vector3(0.205, -0.205, -0.410), Vector3(-0.30, 0.84, -0.46), Vector3(-0.40, -0.30, -0.86), 0.0, 0.0),
-		], 0.76, 0.365)
-		# La pioche passe au-dessus de l'épaule et retombe droit devant, la pointe en premier.
-		"pioche": return Geste.new([
-			tenu(0.000, Vector3(0.205, -0.205, -0.410), Vector3(-0.30, 0.84, -0.46), Vector3(-0.40, -0.30, -0.86), 0.0, 0.0),
-			tenu(0.140, Vector3(0.235, -0.110, -0.360), Vector3(-0.10, 0.98, 0.05), Vector3(-0.20, 0.05, -0.97), -0.40, 0.0),
-			tenu(0.260, Vector3(0.235, 0.010, -0.300), Vector3(0.04, 0.80, 0.60), Vector3(-0.14, 0.60, -0.79), -0.75, 0.0),
-			tenu(0.330, Vector3(0.205, 0.000, -0.400), Vector3(-0.02, 0.98, -0.20), Vector3(-0.14, -0.20, -0.97), -0.10, 0.4),
-			tenu(0.385, Vector3(0.150, -0.110 + haut, -0.500), Vector3(-0.10, 0.52, -0.85), Vector3(-0.14, -0.84, -0.52), 0.85, 0.9),
-			tenu(0.410, Vector3(0.140, -0.135 + haut, -0.510), Vector3(-0.12, 0.40, -0.91), Vector3(-0.14, -0.90, -0.40), 1.00, 1.0),
-			tenu(0.480, Vector3(0.144, -0.130 + haut, -0.505), Vector3(-0.12, 0.43, -0.90), Vector3(-0.14, -0.89, -0.42), 0.95, 1.0),
-			tenu(0.590, Vector3(0.190, -0.170, -0.430), Vector3(-0.20, 0.76, -0.62), Vector3(-0.26, -0.55, -0.79), 0.30, 0.4),
-			tenu(0.800, Vector3(0.205, -0.205, -0.410), Vector3(-0.30, 0.84, -0.46), Vector3(-0.40, -0.30, -0.86), 0.0, 0.0),
-		], 0.80, 0.395)
-		# La faucille balaie de droite à gauche, au ras des plantes.
-		"faucille": return Geste.new([
-			tenu(0.000, Vector3(0.215, -0.200, -0.420), Vector3(-0.28, 0.80, -0.52), Vector3(-0.55, -0.35, -0.76), 0.0, 0.0),
-			tenu(0.130, Vector3(0.335, -0.155, -0.330), Vector3(0.72, 0.42, -0.55), Vector3(-0.45, -0.10, -0.89), -0.70, 0.0),
-			tenu(0.220, Vector3(0.300, -0.190, -0.450), Vector3(0.50, 0.12, -0.86), Vector3(-0.86, -0.06, -0.50), 0.20, 0.5),
-			tenu(0.290, Vector3(0.130, -0.225, -0.540), Vector3(-0.10, 0.05, -0.99), Vector3(-0.99, -0.06, 0.10), 0.90, 1.0),
-			tenu(0.360, Vector3(-0.050, -0.215, -0.480), Vector3(-0.72, 0.10, -0.69), Vector3(-0.68, -0.04, 0.73), 1.10, 0.8),
-			tenu(0.480, Vector3(0.090, -0.215, -0.420), Vector3(-0.55, 0.62, -0.56), Vector3(-0.70, -0.30, -0.64), 0.35, 0.3),
-			tenu(0.660, Vector3(0.215, -0.200, -0.420), Vector3(-0.28, 0.80, -0.52), Vector3(-0.55, -0.35, -0.76), 0.0, 0.0),
-		], 0.66, 0.27)
-		# Le seau plonge devant soi, puis remonte. Le même geste sert à arroser.
-		"seau": return Geste.new([
-			tenu(0.000, Vector3(0.270, -0.060, -0.520), Vector3(-1.0, 0.05, -0.12), Vector3(-0.10, -0.12, -0.99), 0.0, 0.0),
-			tenu(0.180, Vector3(0.200, -0.070, -0.580), Vector3(-0.96, 0.05, -0.26), Vector3(-0.20, -0.55, -0.81), 0.30, 0.6),
-			tenu(0.330, Vector3(0.150, -0.130, -0.610), Vector3(-0.94, 0.02, -0.33), Vector3(-0.25, -0.80, -0.55), 0.55, 0.9),
-			tenu(0.480, Vector3(0.200, -0.080, -0.570), Vector3(-0.96, 0.05, -0.25), Vector3(-0.18, -0.50, -0.85), 0.30, 0.5),
-			tenu(0.720, Vector3(0.270, -0.060, -0.520), Vector3(-1.0, 0.05, -0.12), Vector3(-0.10, -0.12, -0.99), 0.0, 0.0),
-		], 0.72, 0.30)
 		# La main gauche va chercher quelque chose devant, se referme dessus, et revient.
 		"cueille": return Geste.new([
 			libre(0.000, Vector3(0.266, -0.199, -0.430), Vector3(-0.42, 0.63, -0.65), Vector3(0.19, 0.72, 0.67), [1.02, 1.14, 1.22, 1.28, 0.37], 0.0),
@@ -162,11 +120,6 @@ static func geste(nom: String, haut := 0.0) -> Geste:
 		libre(0.390, Vector3(0.060, -0.160, -0.285), Vector3(-0.75, 0.64, -0.05), Vector3(0.45, 0.10, -0.86), [0.95, 1.00, 1.05, 1.10, 0.50], 0.10),
 		libre(0.560, Vector3(0.266, -0.199, -0.430), Vector3(-0.42, 0.63, -0.65), Vector3(0.19, 0.72, 0.67), [1.02, 1.14, 1.22, 1.28, 0.37], 0.0),
 	], 0.56, 0.28)
-
-
-## Une image clé, la main refermée sur un manche.
-static func tenu(t: float, poignet: Vector3, manche: Vector3, pointe: Vector3, torse: float, tendu: float) -> Cle:
-	return Cle.new(t, Tenues.tient(poignet, manche, pointe), Vector3(0.020, 0.010, -0.060) * maxf(torse, 0.0), 0.35 * absf(torse), torse, tendu)
 
 
 ## Une image clé, la main libre.

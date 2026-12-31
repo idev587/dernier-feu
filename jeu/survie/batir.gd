@@ -1,7 +1,7 @@
 class_name Batir
 extends Node3D
 ## Le mode construction (touche B) : la pièce choisie apparaît en transparence là où on regarde. Verte : on peut ; rouge : non.
-## Clic : poser. R : tourner. Molette ou 1 à 9 : changer de pièce. X gardé enfoncé : démonter.
+## Clic : poser. R : tourner. Molette : changer de pièce. 1 à 4 : bois, pierre, meubles, feu et champ. X gardé enfoncé : démonter.
 
 const DUREE_DEMONTER := 0.8
 
@@ -58,10 +58,30 @@ func ouvre(oui: bool, graine_ := "") -> void:
 
 func choisit(i: int) -> void:
 	choisie = posmod(i, Pieces.ORDRE.size())
+	_derniere[Pieces.famille(quoi_de(choisie))] = quoi_de(choisie)
 	graine = ""
 	tours = 0
 	Sons.joue_ici(self, "clic", -20.0)
 	change.emit()
+
+
+static func quoi_de(i: int) -> String:
+	return Pieces.ORDRE[i]
+
+
+## La molette tourne dans la famille ouverte.
+func suivante(sens: int) -> void:
+	var l: Array = Pieces.FAMILLES[Pieces.famille(quoi_de(choisie))][1]
+	choisit(Pieces.ORDRE.find(l[posmod(l.find(quoi_de(choisie)) + sens, l.size())]))
+
+
+## 1 à 4 : une autre famille, à la dernière pièce qu'on y avait choisie.
+func ouvre_famille(f: int) -> void:
+	if f < Pieces.FAMILLES.size():
+		choisit(Pieces.ORDRE.find(_derniere.get(f, Pieces.FAMILLES[f][1][0])))
+
+
+var _derniere := {}
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -79,12 +99,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif Touches.molette(e) != 0.0 and graine == "":
 		_molette += Touches.molette(e)
 		if absf(_molette) >= 1.0:               # un pavé tactile envoie plein de petits crans : on les additionne
-			choisit(choisie + int(signf(_molette)))
+			suivante(int(signf(_molette)))
 			_molette = 0.0
 	else:
 		for i in 9:
 			if e.is_action_pressed("barre_%d" % (i + 1)):
-				choisit(i)
+				ouvre_famille(i)
 
 
 func _process(delta: float) -> void:
@@ -99,22 +119,30 @@ func _process(delta: float) -> void:
 
 	var yeux := vue.camera.global_position
 	choix = partie.batiments.cherche(quoi(), yeux, -vue.camera.global_basis.z, tours, vue.lacet)
+	if graine == "" and verrou(quoi()) != "":
+		choix.refus = verrou(quoi())
 	if choix.refus == "" and graine == "" and not partie.inventaire.sac.a_tout(Pieces.FICHES[quoi()].cout):
 		choix.refus = "Il manque des matériaux"
 	montre()
 
 	# Le clic gardé enfoncé pose les pièces l'une après l'autre (murs, clôtures...).
 	_tenu = _tenu and Input.is_action_pressed("frapper")
-	if _tenu and _attente <= 0.0 and choix.refus == "" and quoi() in ["fondation", "mur", "mur_fenetre", "toit", "plancher", "barriere", "pignon"]:
+	if _tenu and _attente <= 0.0 and choix.refus == "" and Pieces.FICHES[quoi()].genre in [Pieces.Genre.FONDATION, Pieces.Genre.MUR, Pieces.Genre.TOIT, Pieces.Genre.PLANCHER, Pieces.Genre.BARRIERE, Pieces.Genre.PIGNON]:
 		pose()
+
+
+## Ce qui empêche encore de construire cette pièce ("" : rien).
+func verrou(q: String) -> String:
+	var n: int = Pieces.FICHES[q].get("niveau", 1)
+	return "Niveau %d nécessaire" % n if partie.progres.niveau < n else ""
 
 
 func montre() -> void:
 	# Une pièce de maison qui n'a aucune place en vue : rien à montrer, l'aide dit quoi viser.
-	if choix.groupe == null and not quoi() in ["fondation", "barriere"] and not Pieces.est_libre(quoi()):
+	if choix.groupe == null and not quoi() in ["fondation", "fondation_pierre", "barriere"] and not Pieces.est_libre(quoi()):
 		_fantome.visible = false
 		return
-	var nom := quoi() if not (quoi() == "pignon" and choix.mirroir) else "pignon_b"
+	var nom := quoi() + "_b" if choix.mirroir and quoi().begins_with("pignon") else quoi()
 	if nom != _montre:
 		_montre = nom
 		_fantome.mesh = Modeles.forme(nom) if nom != "jeune" else pousse()
@@ -153,6 +181,7 @@ func pose() -> void:
 		p = partie.batiments.pose(nom, choix)
 		Sons.joue(self, "pose_%d" % randi_range(1, 2), choix.place.origin, -8.0, randf_range(0.92, 1.06))
 		partie.a_fait(nom)
+		partie.a_fait("construire", 1, Partie.prix(Pieces.FICHES[nom].cout))
 	partie.monte_dessus(p)
 	Effets.poussiere_de_pose(partie.monde, p.global_position + Vector3.UP * 0.1, 0.5 if Pieces.est_libre(nom) else 2.6)
 	vue.frappe.geste("cueille")

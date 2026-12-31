@@ -41,7 +41,8 @@ static func fichiers() -> Array[String]:
 	return l
 
 
-const IMAGES := ["bois", "ecorce", "corde", "paille", "terre", "pierre", "seau", "coffre", "patate", "banane", "pain", "bol"]
+const IMAGES := ["bois", "ecorce", "corde", "paille", "terre", "pierre", "seau", "coffre", "patate", "banane", "pain", "bol", "fer", "papier", "moellon", "dalle", "ardoise", "filon", "hache_fer", "pioche_fer", "arrosoir", "acier"]
+const METAL := {"fer": 0.75, "acier": 0.70, "hache_fer": 0.12, "pioche_fer": 0.12, "arrosoir": 0.80, "filon": 0.12}
 
 
 ## Prépare tous les modèles pendant le chargement : pas de saccade la première fois qu'on en pose un.
@@ -52,6 +53,8 @@ static func prepare() -> void:
 
 
 static func matiere(nom: String, teinte := Color.WHITE) -> Material:
+	if nom == "bol":                    # le plat change de couleur, pas le bol
+		teinte = Color.WHITE
 	var cle := nom if teinte == Color.WHITE else nom + teinte.to_html(false)
 	if _matieres.has(cle):
 		return _matieres[cle]
@@ -66,6 +69,7 @@ static func matiere(nom: String, teinte := Color.WHITE) -> Material:
 		m.set_shader_parameter("couleur", load(DOSSIER + nom + "_couleur.webp"))
 		m.set_shader_parameter("relief", load(DOSSIER + nom + "_relief.webp"))
 		m.set_shader_parameter("teinte", teinte)
+		m.set_shader_parameter("metal", METAL.get(nom, 0.0))
 	m.resource_name = nom
 	_matieres[cle] = m
 	return m

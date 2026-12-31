@@ -18,6 +18,8 @@ const FICHES := {
 	"pierre": {"nom": "Pierres", "genre": Genre.MATIERE, "pile": 200, "modele": "ob_pierre"},
 	"silex": {"nom": "Silex", "genre": Genre.MATIERE, "pile": 200, "modele": "ob_silex"},
 	"ble": {"nom": "Blé", "genre": Genre.MATIERE, "pile": 100, "modele": "ob_ble"},
+	"minerai": {"nom": "Minerai de fer", "genre": Genre.MATIERE, "pile": 200, "modele": "ob_minerai"},
+	"lingot": {"nom": "Lingots de fer", "genre": Genre.MATIERE, "pile": 200, "modele": "ob_lingot"},
 	"compost": {"nom": "Compost", "genre": Genre.MATIERE, "pile": 50, "modele": "ob_compost"},
 
 	"baie_rouge": {"nom": "Baies rouges", "genre": Genre.NOURRITURE, "pile": 100, "faim": 2.5, "soif": 2.0, "modele": "ob_baie", "teinte": ROUGE},
@@ -32,6 +34,11 @@ const FICHES := {
 	"patate_cuite": {"nom": "Patate braisée", "genre": Genre.NOURRITURE, "pile": 50, "faim": 24.0, "vie": 5.0, "modele": "ob_patate", "teinte": Color(0.62, 0.46, 0.36)},
 	"pain": {"nom": "Pain", "genre": Genre.NOURRITURE, "pile": 50, "faim": 34.0, "vie": 6.0, "modele": "ob_pain"},
 	"soupe": {"nom": "Soupe de légumes", "genre": Genre.NOURRITURE, "pile": 20, "faim": 48.0, "soif": 34.0, "vie": 25.0, "modele": "ob_soupe"},
+	"ragout": {"nom": "Ragoût du fermier", "genre": Genre.NOURRITURE, "pile": 20, "faim": 62.0, "soif": 18.0, "vie": 20.0, "effet": ["recolte", 420.0], "modele": "ob_soupe", "teinte": Color(0.60, 0.50, 0.50)},
+	"compote": {"nom": "Compote de baies", "genre": Genre.NOURRITURE, "pile": 20, "faim": 24.0, "soif": 26.0, "effet": ["vitesse", 360.0], "modele": "ob_soupe", "teinte": Color(0.55, 0.07, 0.45)},
+	"tisane": {"nom": "Tisane violette", "genre": Genre.NOURRITURE, "pile": 20, "soif": 45.0, "vie": 10.0, "effet": ["soin", 240.0], "modele": "ob_soupe", "teinte": Color(0.24, 0.13, 1.4)},
+	"bouillie": {"nom": "Bouillie à la banane", "genre": Genre.NOURRITURE, "pile": 20, "faim": 46.0, "soif": 8.0, "effet": ["souffle", 300.0], "modele": "ob_soupe", "teinte": Color(1.0, 1.45, 2.2)},
+	"tarte": {"nom": "Tarte aux baies", "genre": Genre.NOURRITURE, "pile": 20, "faim": 55.0, "vie": 10.0, "effet": ["savoir", 480.0], "modele": "ob_tarte"},
 
 	"graine_ble": {"nom": "Graines de blé", "genre": Genre.GRAINE, "pile": 100, "modele": "ob_graine_ble"},
 	"graine_mais": {"nom": "Graines de maïs", "genre": Genre.GRAINE, "pile": 100, "modele": "ob_graine_mais"},
@@ -44,6 +51,9 @@ const FICHES := {
 
 	"hache": {"nom": "Hache en pierre", "genre": Genre.OUTIL, "pile": 1, "usure": 160, "modele": "hache", "aide": "Abat un arbre en 5 coups et donne bien plus de bois."},
 	"pioche": {"nom": "Pioche en pierre", "genre": Genre.OUTIL, "pile": 1, "usure": 160, "modele": "pioche", "aide": "Casse les rochers : pierres et silex."},
+	"hache_fer": {"nom": "Hache en fer", "genre": Genre.OUTIL, "pile": 1, "usure": 700, "modele": "hache_fer", "aide": "Abat un arbre en 3 coups, avec deux fois plus de bois."},
+	"pioche_fer": {"nom": "Pioche en fer", "genre": Genre.OUTIL, "pile": 1, "usure": 700, "modele": "pioche_fer", "aide": "Casse les rochers et le minerai deux fois plus vite."},
+	"arrosoir": {"nom": "Arrosoir", "genre": Genre.OUTIL, "pile": 1, "eau": 15, "modele": "arrosoir", "aide": "Trois fois plus d'eau qu'un seau, et il arrose toutes les parcelles autour."},
 	"faucille": {"nom": "Faucille", "genre": Genre.OUTIL, "pile": 1, "usure": 200, "modele": "faucille", "aide": "Coupe toutes les plantes devant toi d'un seul geste."},
 	"flambeau": {"nom": "Torche", "genre": Genre.OUTIL, "pile": 1, "usure": 900, "modele": "flambeau", "aide": "Éclaire autour de toi. Elle brûle 15 minutes quand tu la tiens."},
 	"seau": {"nom": "Seau", "genre": Genre.OUTIL, "pile": 1, "eau": 5, "modele": "seau", "aide": "Se remplit dans l'eau douce. Pour boire et arroser."},
@@ -57,7 +67,15 @@ const ARBRES := {
 	"paletuvier_1": "palétuvier", "paletuvier_2": "palétuvier",
 }
 
+# Un outil en fer se tient et s'utilise comme son petit frère.
+const FAMILLES := {"hache_fer": "hache", "pioche_fer": "pioche", "arrosoir": "seau"}
+const EFFETS := {"recolte": "Récolte +35 %", "vitesse": "Vitesse +12 %", "soin": "Guérison rapide", "souffle": "Endurance sans fin", "savoir": "Expérience +50 %"}
+
 static var _images := {}
+
+
+static func famille(outil: String) -> String:
+	return FAMILLES.get(outil, outil)
 
 
 static func fiche(quoi: String) -> Dictionary:
@@ -98,8 +116,10 @@ static func aide(quoi: String) -> String:
 			for effet: Array in [["faim", "faim"], ["soif", "soif"], ["vie", "santé"]]:
 				if f.has(effet[0]):
 					l.append("+%s %s" % [String.num(f[effet[0]], 1).trim_suffix(".0"), effet[1]])
+			if f.has("effet"):
+				l.append("%s pendant %d min" % [EFFETS[f.effet[0]], int(f.effet[1] / 60.0)])
 			return ", ".join(l)
 		Genre.GRAINE:
 			return "À semer dans une parcelle de culture."
 	return {"planche": "Pour construire et fabriquer.", "fibre": "Pour attacher et tresser.", "pierre": "Pour les outils et le feu.", "silex": "Pour les lames.",
-		"ble": "Trois gerbes font un pain, au feu de camp.", "compost": "Une parcelle pousse deux fois plus vite avec."}.get(quoi, "")
+		"ble": "Trois gerbes font un pain, au feu de camp.", "minerai": "Se fond dans un four. On en trouve dans les montagnes, à la pioche.", "lingot": "Pour les outils solides, la marmite, les lanternes.", "compost": "Une parcelle pousse deux fois plus vite avec."}.get(quoi, "")

@@ -33,12 +33,19 @@ var _solidite: ProgressBar              # ce qui reste à un arbre ou à un roch
 var _depuis_coup := 99.0
 var _compteur: Label
 var _annonce: Control
+var _niveau: Label
+var _xp: ProgressBar
+var _effets: VBoxContainer
+var _familles: Array[Button] = []
+var _rangee: HBoxContainer              # les pièces de la famille ouverte
+var _famille := -1
 
 
 func _ready() -> void:
 	layer = 4
 	dessine_le_voile()
 	dessine_les_jauges()
+	dessine_les_effets()
 	dessine_la_barre()
 	dessine_l_invite()
 	dessine_l_objectif()
@@ -105,6 +112,29 @@ func dessine_les_jauges() -> void:
 		_jauges.append({"nom": j[1], "plein": plein, "signe": signe, "montre": 100.0, "couleur": j[2]})
 
 
+## Les bienfaits du dernier repas, avec le temps qui reste, au-dessus des jauges.
+func dessine_les_effets() -> void:
+	_effets = VBoxContainer.new()
+	_effets.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_effets.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_effets.offset_left = 38
+	_effets.offset_bottom = -158
+	add_child(_effets)
+
+
+func montre_les_effets() -> void:
+	var e := partie.vie.effets
+	while _effets.get_child_count() < e.size():
+		var l := Style.ombre(Style.texte("", 19, Style.VERT))
+		_effets.add_child(l)
+	var noms := e.keys()
+	for i in _effets.get_child_count():
+		var l: Label = _effets.get_child(i)
+		l.visible = i < noms.size()
+		if l.visible:
+			l.text = "%s   %d:%02d" % [Objets.EFFETS.get(noms[i], noms[i]), int(e[noms[i]] / 60.0), int(e[noms[i]]) % 60]
+
+
 func dessine_la_barre() -> void:
 	_barre = PanelContainer.new()
 	_barre.add_theme_stylebox_override("panel", Style.boite(Color(0.03, 0.035, 0.04, 0.58), 14, 6))
@@ -124,10 +154,27 @@ func dessine_la_barre() -> void:
 		_cases.append(c)
 		rangee.add_child(c)
 
+	# l'expérience : un trait fin juste au-dessus de la barre, et le niveau à gauche
+	_xp = petite_barre(Style.AMBRE, 660, 5)
+	_xp.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_xp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_xp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_xp.offset_top = -124
+	_xp.offset_bottom = -119
+	_xp.visible = true
+	_niveau = Style.ombre(Style.texte("", 19, Style.AMBRE))
+	_niveau.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_niveau.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_niveau.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_niveau.offset_right = -342
+	_niveau.offset_left = -342
+	_niveau.offset_bottom = -108
+	add_child(_niveau)
+
 	_nom_outil = Style.ombre(Style.texte("", 22))
-	en_bas_au_milieu(_nom_outil, -124)
+	en_bas_au_milieu(_nom_outil, -134)
 	_fabrique = Style.ombre(Style.texte("", 20, Style.AMBRE))
-	en_bas_au_milieu(_fabrique, -152)
+	en_bas_au_milieu(_fabrique, -162)
 
 
 func en_bas_au_milieu(l: Label, haut: float) -> void:
@@ -254,32 +301,28 @@ func dessine_le_chantier() -> void:
 	_piece_aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lignes.add_child(_piece_aide)
 
+	var onglets := HBoxContainer.new()
+	onglets.alignment = BoxContainer.ALIGNMENT_CENTER
+	onglets.add_theme_constant_override("separation", 8)
+	colonne.add_child(onglets)
+	for i in Pieces.FAMILLES.size():
+		var b := Style.bouton("%d   %s" % [i + 1, Pieces.FAMILLES[i][0]], func() -> void: pass, 18)
+		onglets.add_child(b)
+		_familles.append(b)
+
 	var fond := PanelContainer.new()
 	fond.add_theme_stylebox_override("panel", Style.boite(Color(0.03, 0.035, 0.04, 0.55), 14, 7))
+	fond.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	colonne.add_child(fond)
-	var rangee := HBoxContainer.new()
-	rangee.add_theme_constant_override("separation", 5)
-	fond.add_child(rangee)
-	for q: String in Pieces.ORDRE:
-		if q == "feu":                      # la maison à gauche, ce qu'on met dedans à droite
-			var vide := Control.new()
-			vide.custom_minimum_size.x = 14
-			rangee.add_child(vide)
-		var p := Panel.new()
-		p.custom_minimum_size = Vector2(70, 70)
-		p.add_theme_stylebox_override("panel", Style.bordee(Style.CASE, Color(1, 1, 1, 0), 10, 2))
-		var i := Style.image(Pieces.image(q), 58)
-		i.position = Vector2(6, 6)
-		i.size = Vector2(58, 58)
-		p.add_child(i)
-		rangee.add_child(p)
-		_pieces.append(p)
+	_rangee = HBoxContainer.new()
+	_rangee.add_theme_constant_override("separation", 5)
+	fond.add_child(_rangee)
 
 	var touches := HBoxContainer.new()
 	touches.alignment = BoxContainer.ALIGNMENT_CENTER
 	touches.add_theme_constant_override("separation", 10)
 	colonne.add_child(touches)
-	for t: Array in [["Molette", "choisir"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
+	for t: Array in [["Molette", "choisir"], ["1 à 4", "famille"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
 		touches.add_child(Style.touche(t[0], 16))
 		touches.add_child(Style.ombre(Style.texte(t[1] + "    ", 17, Color(1, 1, 1, 0.80))))
 
@@ -336,13 +379,46 @@ func montre_le_chantier() -> void:
 		return
 	var fiche: Dictionary = Pieces.FICHES[b.quoi()]
 	_piece_nom.text = Objets.nom(b.graine) if plante else fiche.nom
-	for i in _pieces.size():
-		_pieces[i].add_theme_stylebox_override("panel", Style.bordee(Style.CASE_VIVE if i == b.choisie and not plante else Style.CASE, Style.AMBRE if i == b.choisie and not plante else Color(1, 1, 1, 0), 10, 2))
-	_pieces[0].get_parent().get_parent().visible = not plante
+	_rangee.get_parent().visible = not plante
+	_familles[0].get_parent().visible = not plante
+	if not plante:
+		montre_la_famille(Pieces.famille(b.quoi()), b.quoi())
 	for n in _piece_cout.get_children():
 		n.queue_free()
 	if not plante:
 		montre_un_cout(_piece_cout, fiche.cout, partie.inventaire.sac, 34, 21)
+
+
+## Les pièces de cette famille ; celles qu'on ne peut pas encore construire sont grisées, avec leur niveau.
+func montre_la_famille(f: int, choisie: String) -> void:
+	var l: Array = Pieces.FAMILLES[f][1]
+	if f != _famille:
+		_famille = f
+		_pieces.clear()
+		for n in _rangee.get_children():
+			n.queue_free()
+		for q: String in l:
+			var p := Panel.new()
+			p.custom_minimum_size = Vector2(74, 74)
+			var i := Style.image(Pieces.image(q), 62)
+			i.position = Vector2(6, 6)
+			i.size = Vector2(62, 62)
+			p.add_child(i)
+			var v := Style.ombre(Style.texte("", 17))
+			v.position = Vector2(7, 49)
+			p.add_child(v)
+			_rangee.add_child(p)
+			_pieces.append(p)
+		Touches.laisse_passer(_rangee)
+	for k in _familles.size():
+		_familles[k].modulate = Color.WHITE if k == f else Color(1, 1, 1, 0.55)
+	for k in l.size():
+		var ici: bool = l[k] == choisie
+		var n: int = Pieces.FICHES[l[k]].get("niveau", 1)
+		var ferme := partie.progres.niveau < n
+		_pieces[k].add_theme_stylebox_override("panel", Style.bordee(Style.CASE_VIVE if ici else Style.CASE, Style.AMBRE if ici else Color(1, 1, 1, 0), 10, 2))
+		(_pieces[k].get_child(0) as CanvasItem).modulate = Color(0.35, 0.36, 0.40, 0.75) if ferme else Color.WHITE
+		(_pieces[k].get_child(1) as Label).text = "niv. %d" % n if ferme else ""
 
 
 ## « 12/16 » avec l'image de chaque matériau ; en rouge ce qui manque.
@@ -363,11 +439,21 @@ func _process(delta: float) -> void:
 	# Les jauges glissent vers leur valeur ; celles qui sont basses clignotent.
 	for j: Dictionary in _jauges:
 		var v: float = partie.vie.get(j.nom)
+		if j.nom in ["sante", "endurance"]:
+			v *= 100.0 / partie.vie.get(j.nom + "_max")
 		j.montre = lerpf(j.montre, v, 1.0 - exp(-10.0 * delta))
 		j.plein.size.x = maxf((LONG - 4) * j.montre / 100.0, 0.0)
 		j.plein.visible = j.montre > 0.6
 		var alerte: bool = v < 20.0 and j.nom != "endurance"
 		j.signe.modulate = Color(1.0, 0.45, 0.38, 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.007)) if alerte else Color(1, 1, 1, 0.92)
+
+	montre_les_effets()
+	_xp.visible = not partie.batir.ouvert and libre
+	_barre.visible = _xp.visible
+	_niveau.visible = _xp.visible
+	var g := partie.progres
+	_xp.value = lerpf(_xp.value, g.xp / Progres.palier(g.niveau), 1.0 - exp(-6.0 * delta))
+	_niveau.text = "Niv. %d%s" % [g.niveau, "  +%d" % g.points if g.points > 0 else ""]
 
 	_mal = maxf(_mal - delta * 1.1, 0.0)
 	var bas := smoothstep(30.0, 5.0, partie.vie.sante) * (0.55 + 0.15 * sin(Time.get_ticks_msec() * 0.005))
@@ -384,7 +470,10 @@ func _process(delta: float) -> void:
 			_invite_ligne.visible = _invite_ligne.text != ""
 			_invite.get_child(0).visible = c.piece.quoi != "jeune"
 		else:
-			_invite.get_child(0).visible = true
+			_invite.get_child(0).visible = c.quoi != "gisement"
+			if c.get("ligne", "") != "":
+				_invite_ligne.text = c.ligne
+				_invite_ligne.visible = true
 	_point.visible = libre and (montre or partie.inventaire.outil() != "" or partie.batir.ouvert)
 
 	if partie.batir.ouvert:

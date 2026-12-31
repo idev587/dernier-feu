@@ -13,10 +13,14 @@ var sac: Sac = null                     # coffre, sac abandonné
 var culture: Culture = null
 var foyer: Foyer = null
 var ouverte := false                    # porte
+var eau := 0.0                          # tonneau : de 0 à 100
 var espece := ""                        # jeune arbre
 var age := 0.0
 
 const DUREE_ARBRE := 25.0 * 60.0
+const TONNEAU := 240.0                  # secondes de pluie pour le remplir
+
+var _surface: MeshInstance3D
 
 
 static func cree(quoi_: String, partie_: Partie, mirroir_ := false) -> Piece:
@@ -41,26 +45,75 @@ func _ready() -> void:
 		n.transform = s[1]
 		add_child(n)
 	match quoi:
-		"coffre", "sac":
-			sac = Sac.new(36 if quoi == "coffre" else Inventaire.CASES) if sac == null else sac
+		"coffre", "sac", "etagere", "caisse":
+			sac = Sac.new({"coffre": 36, "etagere": 18, "caisse": 12}.get(quoi, Inventaire.CASES)) if sac == null else sac
+		"tonneau", "puits":
+			fait_l_eau()
 		"parcelle":
 			culture = Culture.new()
 			add_child(culture)
-		"feu", "torche":
+		"feu", "torche", "four", "marmite", "lanterne":
 			foyer = Foyer.new()
-			foyer.gros = 1.0 if quoi == "feu" else 0.36
-			foyer.position = Vector3(0, 0.06, 0) if quoi == "feu" else Vector3(0, 1.48, 0)
-			if quoi == "torche":
+			foyer.gros = {"feu": 1.0, "torche": 0.36, "four": 0.62, "marmite": 0.60, "lanterne": 0.13}[quoi]
+			foyer.position = {"feu": Vector3(0, 0.06, 0), "torche": Vector3(0, 1.48, 0), "four": Vector3(0, 0.18, 0.06), "marmite": Vector3(0, 0.06, 0), "lanterne": Vector3(0.34, 1.812, 0)}[quoi]
+			if quoi in ["torche", "lanterne"]:
 				foyer.bois = INF
+			foyer.a_l_abri = quoi in ["torche", "lanterne", "four"]
+			if quoi == "lanterne":
+				foyer.clarte = 0.75
+			elif quoi == "four":
+				foyer.devant = Vector3(0, 0.25, 0.85)          # la lumière sort par la gueule du four
 			add_child(foyer)
-			foyer.a_l_abri = quoi == "torche"
+			if quoi == "marmite":
+				fait_le_bouillon()
 		"jeune":
 			montre_l_arbre()
-	set_process(quoi in ["jeune", "sac"])
+	set_process(quoi in ["jeune", "sac", "tonneau", "caisse"])
 
 
 func nom_du_modele() -> String:
-	return "pignon_b" if quoi == "pignon" and mirroir else quoi
+	return quoi + "_b" if mirroir and Pieces.genre(quoi) == Pieces.Genre.PIGNON else quoi
+
+
+## La surface de l'eau dans un tonneau ou un puits.
+func fait_l_eau() -> void:
+	_surface = MeshInstance3D.new()
+	var d := CylinderMesh.new()
+	d.height = 0.004
+	d.radial_segments = 32
+	d.rings = 1
+	d.top_radius = 0.285 if quoi == "tonneau" else 0.62
+	d.bottom_radius = d.top_radius
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.035, 0.075, 0.080)
+	m.roughness = 0.06
+	m.metallic_specular = 0.75
+	d.material = m
+	_surface.mesh = d
+	_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_surface)
+	montre_l_eau()
+
+
+func montre_l_eau() -> void:
+	_surface.visible = quoi == "puits" or eau > 1.0
+	_surface.position.y = 0.40 if quoi == "puits" else lerpf(0.10, 0.88, eau / 100.0)
+
+
+## Un bouillon brun dans la marmite.
+func fait_le_bouillon() -> void:
+	var b := MeshInstance3D.new()
+	var d := CylinderMesh.new()
+	d.height = 0.004
+	d.top_radius = 0.262
+	d.bottom_radius = 0.262
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.20, 0.085, 0.025)
+	m.roughness = 0.25
+	d.material = m
+	b.mesh = d
+	b.position.y = 0.70
+	add_child(b)
 
 
 # ---------------------------------------------------------------- E
@@ -69,7 +122,15 @@ func texte(_partie: Partie) -> String:
 	match quoi:
 		"porte": return "Fermer" if ouverte else "Ouvrir"
 		"coffre": return "Ouvrir le coffre"
-		"feu": return "Cuisiner" if foyer.brule() else "Rallumer le feu"
+		"etagere": return "Ouvrir l'étagère"
+		"caisse": return "Ouvrir le colis"
+		"chaise": return "S'asseoir"
+		"feu", "marmite": return "Cuisiner" if foyer.brule() else "Rallumer le feu"
+		"four": return "Fondre le fer" if foyer.brule() else "Allumer le four"
+		"tonneau", "puits":
+			if quoi == "tonneau" and eau < 5.0:
+				return "Tonneau vide" if Objets.famille(partie.inventaire.outil()) != "seau" or partie.inventaire.case_en_main().etat <= 0 else "Verser de l'eau"
+			return "Remplir : %s" % Objets.nom(partie.inventaire.outil()).to_lower() if a_remplir() else "Boire"
 		"lit": return "Dormir jusqu'au matin" if tard() else "Dormir ici" if partie.lit != self else "Ton lit"
 		"parcelle": return culture.texte(partie)
 		"compost": return "Faire du compost"
@@ -82,16 +143,60 @@ func deuxieme_ligne() -> String:
 	match quoi:
 		"parcelle": return culture.etat()
 		"jeune": return "%d %%  ·  encore %d min" % [int(age * 100.0), ceili((1.0 - age) * DUREE_ARBRE / 60.0)]
-		"feu": return "sous la pluie : il lui faut un toit" if foyer.noye else "encore %d s de feu" % int(foyer.bois) if foyer.brule() else "éteint"
+		"tonneau": return "%d %% plein  ·  se remplit quand il pleut" % int(eau)
+		"feu", "marmite", "four": return "sous la pluie : il lui faut un toit" if foyer.noye else "encore %d s de feu" % int(foyer.bois) if foyer.brule() else "éteint"
 		"lit": return "" if tard() else "on peut dormir quand le soir tombe" if partie.lit == self else "tu reviendras ici si tu meurs"
 	return ""
+
+
+## Tient-on un seau ou un arrosoir qui n'est pas plein ?
+func a_remplir() -> bool:
+	var i := partie.inventaire
+	return Objets.famille(i.outil()) == "seau" and int(i.case_en_main().etat) < int(Objets.fiche(i.outil()).eau)
+
+
+func puise() -> void:
+	var i := partie.inventaire
+	var vue: Vue = partie.joueur.get_node("Vue")
+	if quoi == "tonneau" and eau < 5.0:
+		if Objets.famille(i.outil()) == "seau" and i.case_en_main().etat > 0:
+			eau = minf(eau + 9.0 * i.case_en_main().etat, 100.0)
+			i.case_en_main().etat = 0
+			i.sac.change.emit()
+			vue.frappe.geste("plonge")
+			Sons.joue(self, "eau", global_position, -10.0)
+		return
+	if a_remplir():
+		var manque := int(Objets.fiche(i.outil()).eau) - int(i.case_en_main().etat)
+		var pris := manque if quoi == "puits" else mini(manque, ceili(eau / 9.0))
+		i.case_en_main().etat += pris
+		i.sac.change.emit()
+		if quoi == "tonneau":
+			eau = maxf(eau - 9.0 * pris, 0.0)
+		vue.frappe.geste("plonge")
+		Sons.joue(self, "eau", global_position, -10.0)
+	else:
+		partie.vie.boit(16.0)
+		if quoi == "tonneau":
+			eau = maxf(eau - 6.0, 0.0)
+		vue.frappe.geste("boit")
+		partie.a_fait("boire")
+		Sons.joue_ici(self, "boire", -9.0, randf_range(0.92, 1.08))
+	montre_l_eau()
 
 
 func agit(_partie: Partie) -> void:
 	match quoi:
 		"porte":
 			ouvre(not ouverte)
-		"coffre", "sac", "compost", "feu":
+		"tonneau", "puits":
+			puise()
+		"chaise":
+			partie.assois(self)
+		"caisse":
+			partie.largage.ouvert(self)
+			partie.fenetre.ouvre(self)
+		"coffre", "sac", "compost", "feu", "etagere", "marmite", "four":
 			partie.fenetre.ouvre(self)
 		"lit":
 			if tard():
@@ -146,8 +251,21 @@ func _process(delta: float) -> void:
 			montre_l_arbre()
 		if age >= 1.0:
 			partie.arbre_adulte(self)
-	elif quoi == "sac" and sac != null and sac.est_vide() and not partie.fenetre.regarde(self):
+	elif quoi == "tonneau":
+		if Journee.pluie > 0.3 and eau < 100.0:
+			_regarde -= delta
+			if _regarde <= 0.0:
+				_regarde = 6.0
+				_dehors = not partie.batiments.a_l_abri(global_position + Vector3.UP * 1.1)
+			if _dehors:
+				eau = minf(eau + 100.0 / TONNEAU * Journee.pluie * delta, 100.0)
+				montre_l_eau()
+	elif quoi in ["sac", "caisse"] and sac != null and sac.est_vide() and not partie.fenetre.regarde(self):
 		partie.batiments.enleve(self)
+
+
+var _regarde := 0.0
+var _dehors := true
 
 
 func montre_l_arbre() -> void:
@@ -178,7 +296,8 @@ func donnees() -> Dictionary:
 	if mirroir: d.mirroir = true
 	if sac: d.sac = sac.donnees()
 	if culture: d.culture = culture.donnees()
-	if quoi == "feu": d.bois = foyer.bois
+	if foyer and foyer.bois < INF: d.bois = foyer.bois
+	if quoi == "tonneau": d.eau = eau
 	if ouverte: d.ouverte = true
 	if quoi == "jeune":
 		d.espece = espece
@@ -190,6 +309,9 @@ func donnees() -> Dictionary:
 func reprend(d: Dictionary) -> void:
 	if d.has("sac"): sac.reprend(d.sac)
 	if d.has("culture"): culture.reprend(d.culture)
-	if d.has("bois"): foyer.bois = d.bois
+	if d.has("bois") and foyer: foyer.bois = d.bois
+	if d.has("eau"):
+		eau = d.eau
+		montre_l_eau()
 	if d.has("ouverte"): ouvre(true, true)
 	if d.has("lit"): partie.lit = self

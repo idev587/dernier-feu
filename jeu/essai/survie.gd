@@ -25,6 +25,7 @@ func _initialize() -> void:
 		await confort()
 		await vol()
 		await le_ciel()
+		await atelier()
 	await corps()
 	await sauvegarde()
 	print("=== ", "TOUT EST BON" if rates == 0 else "%d PROBLÈMES" % rates)
@@ -115,7 +116,7 @@ func cueillette() -> void:
 func arbre_et_rocher() -> void:
 	print("--- outils")
 	for q in {"planche": 60, "fibre": 60, "pierre": 20, "silex": 12}: partie.inventaire.ajoute(q, {"planche": 60, "fibre": 60, "pierre": 20, "silex": 12}[q])
-	for r in Recettes.de("main"): verifie("fabrique " + r.quoi, partie.inventaire.fabrique(r))
+	for r in Recettes.de("main").filter(func(q): return q.get("niveau", 1) == 1): verifie("fabrique " + r.quoi, partie.inventaire.fabrique(r))
 	await attends(14.0)
 	verifie("les outils sont là", n("hache") == 1 and n("pioche") == 1 and n("faucille") == 1 and n("seau") == 1, etat())
 	for quoi in ["hache", "pioche"]:
@@ -423,9 +424,9 @@ func clavier() -> void:
 	for k in 6: await souris(b.lerp(bord, (k + 1) / 6.0), 0, true)
 	await souris(bord, MOUSE_BUTTON_LEFT, false)
 	verifie("lâché dehors : posé par terre", vide.contenu() == null and partie.batiments.libres.size() == libres + 1)
-	var bouton: Button = f._droite.find_children("*", "Button", true, false)[0]
+	var bouton: Button = f._defile.find_children("*", "Button", true, false)[0]
 	partie.inventaire.sac.ajoute("planche", 30); partie.inventaire.sac.ajoute("fibre", 30); await attends(0.1)
-	bouton = f._droite.find_children("*", "Button", true, false)[0]
+	bouton = f._defile.find_children("*", "Button", true, false)[0]
 	var d := bouton.get_global_rect().get_center(); var pioches := n("pioche")
 	await souris(d); await souris(d, MOUSE_BUTTON_LEFT, true); await souris(d, MOUSE_BUTTON_LEFT, false)
 	await attends(2.4)
@@ -637,3 +638,147 @@ func le_ciel() -> void:
 	for q in [champ, feu, lit]: partie.batiments.enleve(q)
 	partie.exploration.repere = Vector3.INF; Journee.heure = 10.0
 	partie.vie.sante = 100.0; partie.vie.faim = 90.0; partie.vie.soif = 90.0
+
+
+func pose_ici(quoi: String, x: float, z: float) -> Piece:
+	var c := Batiments.Choix.new()
+	c.place = Transform3D(Basis.IDENTITY, Vector3(x, Carte.hauteur(x, z), z))
+	return partie.batiments.pose(quoi, c)
+
+
+func atelier() -> void:
+	print("--- niveaux, fer, pierre, cuisine, colis, carnets, brasier")
+	var g := partie.progres
+	var ici := plat(p.global_position.x - 60, p.global_position.z - 40)
+	partie.va(ici + Vector3.UP * 0.1); await attends(0.3)
+	var i := partie.inventaire
+	i.sac.cases.fill(null); i.choisi = -1; i.sac.change.emit()
+	# niveaux
+	var avant := g.niveau; var pts := g.points
+	g.gagne(Progres.palier(g.niveau) + 1.0)
+	verifie("l'expérience fait monter de niveau", g.niveau == avant + 1 and g.points == pts + 1, [g.niveau, g.xp])
+	var sante := partie.vie.sante_max
+	verifie("un point donne plus de santé", g.depense("sante") and partie.vie.sante_max == sante + 10.0 and g.points == pts)
+	verifie("sans point, on ne peut rien améliorer", g.points > 0 or not g.depense("force") if Progres.DONS.has("force") else true)
+	g.points = 3; g.depense("vitesse"); g.depense("recolte"); g.depense("estomac")
+	verifie("vitesse, récolte et estomac comptent", p.rapide > 1.01 and g.recolte() > 1.05 and partie.vie.appetit < 0.95, [p.rapide, g.recolte(), partie.vie.appetit])
+	g.compte["arbre"] = 4; partie.a_fait("arbre"); verifie("un défi se termine", g.compte.get("defi_arbre", 0) >= 1, g.compte.get("defi_arbre", 0))
+	# niveau trop bas pour une pièce
+	g.niveau = 1; partie.batir.ouvre(true); partie.batir.choisit(Pieces.ORDRE.find("four")); await attends(0.2)
+	verifie("le four est bloqué au niveau 1", partie.batir.choix.refus.contains("Niveau 5"), partie.batir.choix.refus)
+	await touche("barre_2"); verifie("touche 2 : la pierre", partie.batir.quoi() == "fondation_pierre", partie.batir.quoi())
+	await touche("barre_4"); verifie("touche 4 : revient au four", partie.batir.quoi() == "four", partie.batir.quoi())
+	for k in 40: partie.batir.suivante(1)
+	verifie("la molette reste dans la famille", Pieces.famille(partie.batir.quoi()) == 3, partie.batir.quoi())
+	partie.batir.ouvre(false)
+	g.niveau = 12
+	# four
+	var four := pose_ici("four", ici.x + 3, ici.z)
+	i.ajoute("minerai", 10); i.ajoute("planche", 40)
+	partie.fenetre.ouvre(four); await attends(0.2)
+	verifie("le four brûle, même sous la pluie", four.foyer.brule() and four.foyer.a_l_abri)
+	var fondre: Dictionary = Recettes.LISTE.filter(func(r: Dictionary) -> bool: return r.quoi == "lingot")[0]
+	partie.fenetre.fabrique(fondre); partie.fenetre.fabrique(fondre); await attends(11.0)
+	verifie("on fond deux lingots", n("lingot") == 2 and n("minerai") == 6, etat())
+	partie.fenetre.ferme()
+	# marmite et bienfaits
+	var marmite := pose_ici("marmite", ici.x + 6, ici.z)
+	i.ajoute("baie_rouge", 30); partie.fenetre.ouvre(marmite); await attends(0.2)
+	partie.fenetre.fabrique(Recettes.LISTE.filter(func(r: Dictionary) -> bool: return r.quoi == "compote")[0]); await attends(8.0); partie.fenetre.ferme()
+	verifie("la compote est prête", n("compote") == 1, etat())
+	partie.mange(i.sac.cases.find_custom(func(o: Variant) -> bool: return o != null and o.quoi == "compote")); await attends(0.1)
+	verifie("elle donne de la vitesse", partie.vie.effets.has("vitesse"), partie.vie.effets)
+	# chaque recette a son image et son objet, chaque pièce sa forme et sa place dans une famille
+	for r in Recettes.LISTE: verifie("recette " + r.quoi, Objets.FICHES.has(r.quoi) and Objets.image(r.quoi) != null and r.cout.keys().all(func(q: String) -> bool: return q == "baies" or Objets.FICHES.has(q)))
+	var vues := 0
+	for f in Pieces.FAMILLES:
+		for q in f[1]: vues += 1; verifie("pièce " + q, Pieces.ORDRE.has(q) and Pieces.solides(q).size() > 0 and Pieces.image(q) != null and Modeles.forme(q) != null)
+	verifie("toutes les pièces sont dans une famille", vues == Pieces.ORDRE.size(), vues)
+	# tonneau, puits, arrosoir
+	var tonneau := pose_ici("tonneau", ici.x, ici.z + 4)
+	Meteo.change(true); Journee.gris = 1.0; await attends(12.0); Meteo.change(false); Journee.gris = 0.0
+	verifie("le tonneau se remplit sous la pluie", tonneau.eau > 3.0, tonneau.eau)
+	tonneau.eau = 50.0; partie.vie.soif = 40.0; tonneau.agit(partie); verifie("on y boit", partie.vie.soif > 50.0 and tonneau.eau < 50.0, [partie.vie.soif, tonneau.eau])
+	var puits := pose_ici("puits", ici.x - 5, ici.z)
+	i.ajoute("arrosoir", 1); await attends(0.1)
+	var a: int = i.sac.cases.find_custom(func(o: Variant) -> bool: return o != null and o.quoi == "arrosoir")
+	partie.utilise(a); await attends(0.1); i.case_en_main().etat = 0
+	verifie("le puits propose de remplir l'arrosoir", puits.texte(partie).contains("arrosoir"), puits.texte(partie))
+	puits.agit(partie); verifie("l'arrosoir est plein", int(i.case_en_main().etat) == 15, i.case_en_main())
+	var champs := [pose_ici("parcelle", ici.x - 1.2, ici.z - 3.0), pose_ici("parcelle", ici.x + 1.2, ici.z - 3.0)]
+	for ch in champs: ch.culture.pres_de_l_eau = false; ch.culture.eau = 0.0
+	partie.va(Vector3(ici.x, Carte.hauteur(ici.x, ici.z) + 0.1, ici.z)); vue.lacet = 0.0; vue.tangage = -0.3; await attends(0.3)
+	partie.sert_le_seau(); verifie("l'arrosoir arrose les deux parcelles d'un coup", champs.all(func(ch: Piece) -> bool: return ch.culture.eau > 80.0), champs.map(func(ch: Piece) -> float: return ch.culture.eau))
+	var garde := pose_ici("epouvantail", ici.x, ici.z - 5.5); await attends(7.0)
+	verifie("l'épouvantail aide les cultures", champs[0].culture.garde())
+	# étagère, chaise, lanterne
+	var etagere := pose_ici("etagere", ici.x + 3, ici.z + 5); verifie("l'étagère a 18 cases", etagere.sac.cases.size() == 18)
+	var chaise := pose_ici("chaise", ici.x + 5, ici.z + 5); chaise.agit(partie); await attends(1.0)
+	verifie("on est assis", p.assis and p.global_position.distance_to(chaise.global_position) < 0.8, p.global_position.distance_to(chaise.global_position))
+	Input.action_press("avance"); await attends(0.3); Input.action_release("avance"); await attends(0.4)
+	verifie("un pas et on se lève, sans être coincé", not p.assis and p.au_sol, [p.assis, p.au_sol])
+	var lanterne := pose_ici("lanterne", ici.x + 7, ici.z + 5); await attends(2.0); verifie("la lanterne éclaire", lanterne.foyer._lumiere.light_energy > 0.4, lanterne.foyer._lumiere.light_energy)
+	# une maison en pierre
+	var gr := Batiments.Groupe.new(); gr.base = Transform3D(Basis.IDENTITY, Vector3(ici.x + 14, Carte.hauteur(ici.x + 14, ici.z) + 0.6, ici.z)); partie.batiments.groupes.append(gr)
+	var met := func(quoi: String, cle: Array, mirroir := false) -> Piece:
+		var c := Batiments.Choix.new(); c.groupe = gr; c.cle = cle; c.mirroir = mirroir; partie.batiments.oriente(c, Pieces.genre(quoi), 0, 0.0); return partie.batiments.pose(quoi, c)
+	met.call("fondation_pierre", ["sol", 0, 0, 0, 0])
+	for c in 4: met.call(["mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "mur_pierre"][c], Batiments.bord(0, 0, 0, c))
+	verifie("une porte tient dans un mur de pierre", partie.batiments.tient(gr, ["porte"] + Batiments.bord(0, 0, 0, 1).slice(1), Pieces.Genre.PORTE))
+	met.call("toit_ardoise", ["toit", 0, 0, 1, 0]); await attends(0.2)
+	verifie("la maison de pierre tient debout", gr.cases.size() == 6 and partie.batiments.a_l_abri(gr.base.origin + Vector3.UP * 1.5), gr.cases.size())
+	# le fer dans la montagne
+	var tous := partie.gisements.tous; var pres := INF
+	for q in tous: pres = minf(pres, q.global_position.distance_to(Carte.arrivee))
+	verifie("il y a du fer sur l'île", tous.size() > 60 and tous.size() < 420, "%d filons, le plus proche à %d m du départ" % [tous.size(), int(pres)])
+	var filon: Gisement = tous[0]
+	for q in tous:
+		if q.global_position.distance_to(Carte.arrivee) < filon.global_position.distance_to(Carte.arrivee): filon = q
+	print("      filon : ", filon.global_position)
+	i.ajoute("pioche", 1); await attends(0.1); partie.utilise(i.sac.cases.find_custom(func(o: Variant) -> bool: return o != null and o.quoi == "pioche"))
+	var fer := n("minerai")
+	for k in 8: vue.frappe.frappe_un_gisement(filon, filon.global_position + Vector3.UP * 0.5, Vector3.UP); await process_frame
+	verifie("huit coups de pioche vident un filon", filon.reste == 0 and not filon.visible and n("minerai") >= fer + 8, [filon.reste, n("minerai") - fer])
+	filon.retour = Partie.temps - 1.0; await attends(4.5); verifie("il revient plus tard", filon.reste == Gisement.SOLIDITE and filon.visible)
+	# les carnets : tous posés au sec, à plat, et lisibles
+	for c in partie.carnets.tous:
+		var q := c.global_position; var pente := Carte.normale(q.x, q.z).y
+		verifie("carnet %d (%s)" % [c.numero + 1, Carnets.TEXTES[c.numero][0]], Carte.eau(q.x, q.z) < q.y and pente > 0.80 and partie.vegetation.scans.autour(q, 1.6).is_empty(), [q.snappedf(1), snappedf(pente, 0.01)])
+	var carnet: Carnet = partie.carnets.tous[1]
+	partie.va(carnet.global_position + Vector3(0, 0.1, 1.6)); await attends(0.5); regarde(carnet.global_position + Vector3.UP * 0.35); await attends(0.3)
+	verifie("E propose de lire", partie.recolte.cible.get("quoi", "") == "carnet", partie.recolte.cible)
+	await touche("interagir"); await attends(0.2); verifie("la page s'ouvre", partie.carnets._page != null and partie.carnets.lus.has(1))
+	await attends(1.0); await touche("interagir"); await attends(0.2); verifie("E la referme", partie.carnets._page == null)
+	# un colis
+	partie.largage.envoie(3, ici + Vector3(0, 0, 9)); await attends(1.0)
+	verifie("un colis descend du ciel", partie.largage.caisse.global_position.y > ici.y + 60.0 and partie.reperes().any(func(r: Array) -> bool: return r[0] == "colis"), partie.largage.caisse.global_position.y - ici.y)
+	await attends(27.0); var caisse := partie.largage.caisse
+	verifie("il se pose par terre", absf(caisse.global_position.y - Carte.hauteur(caisse.global_position.x, caisse.global_position.z)) < 0.6, caisse.global_position.y)
+	verifie("il est bien rempli", caisse.sac.cases.filter(func(o: Variant) -> bool: return o != null).size() >= 7, caisse.sac.cases)
+	verifie("il n'est pas dans la sauvegarde", not partie.batiments.donnees().libres.any(func(d: Dictionary) -> bool: return d.quoi == "caisse"))
+	partie.va(caisse.global_position + Vector3(0, 0.1, 1.5)); await attends(0.3)
+	caisse.agit(partie); await attends(0.2); partie.fenetre.tout_prendre(); await attends(0.1); partie.fenetre.ferme(); await attends(1.0)
+	verifie("vidé, il disparaît", not is_instance_valid(partie.largage.caisse) and g.compte.get("balise", 0) == 1)
+	for k in 6:
+		partie.largage.envoie(); var ou := partie.largage.place
+		verifie("place de colis %d" % k, ou != Vector3.INF and Carte.eau(ou.x, ou.z) < ou.y and Carte.normale(ou.x, ou.z).y > 0.9, ou)
+		partie.largage.retire(); await process_frame
+	# le grand brasier
+	var feu := partie.dernier_feu
+	partie.va(feu.global_position + Vector3(3.6, 0.2, 2.6)); await attends(1.0)
+	verifie("on tient debout à côté du brasier", p.au_sol and not Vie.invincible and partie.vie.vivant, p.global_position)
+	regarde(feu.global_position + Vector3.UP * 1.4); await attends(0.3); verifie("E propose de le nourrir", partie.recolte.cible.get("quoi", "") == "dernier_feu", partie.recolte.cible)
+	i.sac.cases.fill(null); i.ajoute("planche", 250); i.ajoute("lingot", 12); feu.agit()
+	verifie("il prend ce qu'il faut", feu.donne.planche == 200 and feu.donne.lingot == 12 and n("planche") == 50 and not feu.pret(), feu.donne)
+	i.ajoute("lingot", 30); feu.agit(); verifie("il est prêt", feu.pret() and n("lingot") == 22, feu.donne)
+	feu.agit(); await attends(5.0); verifie("le dernier feu brûle", feu.allume and feu._lumiere.light_energy > 2.0, feu._lumiere.light_energy)
+	# la sauvegarde
+	partie.enregistre(); var d := partie.lis()
+	verifie("tout est gardé", d.progres.niveau == g.niveau and d.dernier_feu.allume and 1 in d.carnets and d.batiments.libres.any(func(q: Dictionary) -> bool: return q.quoi == "tonneau" and q.eau > 20.0), [d.progres.niveau, d.dernier_feu, d.carnets])
+	partie.va(ici + Vector3.UP * 0.1)
+	for q in [four, marmite, tonneau, puits, champs[0], champs[1], garde, etagere, chaise, lanterne]: partie.batiments.enleve(q)
+	for q in gr.cases.values().duplicate(): if is_instance_valid(q) and gr.cases.values().has(q): partie.batiments.enleve(q)
+	i.sac.cases.fill(null); i.choisi = -1; i.sac.change.emit(); partie.vie.effets.clear(); g.dons = {"sante": 0, "souffle": 0, "estomac": 0, "recolte": 0, "vitesse": 0}; g.applique()
+	partie.vie.sante = 100.0; partie.vie.faim = 90.0; partie.vie.soif = 90.0; Journee.heure = 10.0; partie.largage.reste = INF
+	for q in ["planche", "fibre", "pierre", "silex", "banane"]: i.ajoute(q, 12)
+	await attends(0.5)

@@ -75,7 +75,7 @@ func verifie_la_main() -> void:
 ## Un coup de plus : l'outil s'use, et finit par casser.
 func use() -> void:
 	var c = case_en_main()
-	if c == null or not c.has("etat") or c.quoi == "seau":
+	if c == null or not c.has("etat") or Objets.famille(c.quoi) == "seau":
 		return
 	c.etat -= 1
 	if c.etat <= 0:

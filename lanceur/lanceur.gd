@@ -23,6 +23,17 @@ func _ready() -> void:
 	dessine()
 	installe = lis_json(dossier.path_join("installe.json"))
 	await get_tree().process_frame
+	# Un double-clic de trop : un lanceur travaille déjà, ou le jeu est déjà ouvert.
+	var unique := Unique.new()
+	add_child(unique)
+	if not await unique.prend(Unique.LANCEUR):
+		get_tree().quit()
+		return
+	if await unique.repond(Unique.JEU):
+		dis("Le jeu est déjà ouvert.", "Regarde dans la barre des tâches, en bas de l'écran.")
+		await get_tree().create_timer(3.5).timeout
+		get_tree().quit()
+		return
 	var erreur := await met_a_jour()
 	if erreur != "":
 		print("mise à jour : ", erreur)
@@ -54,7 +65,16 @@ func met_a_jour() -> String:
 
 	dis("Mise à jour vers la version %s" % nouveau.version, nouveau.get("nouveautes", ""))
 	for nom: String in a_prendre:
-		if not await telecharge(base, nom, nouveau.fichiers[nom]):
+		var recu_ := false
+		for essai in 3:                          # une coupure d'internet : on réessaie avant de garder l'ancienne version
+			recu_ = await telecharge(base, nom, nouveau.fichiers[nom])
+			if recu_:
+				break
+			dis("Mise à jour vers la version %s" % nouveau.version, "Le téléchargement a coupé, nouvel essai…")
+			await get_tree().create_timer(1.5).timeout
+		if not recu_:
+			dis("La mise à jour n'a pas pu se télécharger.", "Le jeu s'ouvre dans l'ancienne version (%s). Relance-le plus tard." % installe.get("version", "?"))
+			await get_tree().create_timer(4.0).timeout
 			return "téléchargement raté : " + nom
 
 	# Tout est arrivé en bon état : maintenant seulement, on passe à la nouvelle version.
@@ -85,7 +105,7 @@ func deja_la(nom: String, infos: Dictionary) -> bool:
 
 func telecharge(base: String, nom: String, infos: Dictionary) -> bool:
 	var fin := chemin(nom, infos)
-	var temporaire := fin + ".tmp"
+	var temporaire := "%s.%d.tmp" % [fin, OS.get_process_id()]
 	var h := HTTPRequest.new()
 	h.use_threads = true
 	h.download_file = temporaire
@@ -126,7 +146,7 @@ func lance_le_jeu() -> void:
 		await get_tree().create_timer(6.0).timeout
 		get_tree().quit(1)
 		return
-	dis("C'est parti !")
+	dis("C'est parti !", "Version %s" % installe.get("version", ""))
 	OS.create_process(OS.get_executable_path(), ["--main-pack", chemin("jeu.pck", fichiers["jeu.pck"])])
 	await get_tree().create_timer(0.6).timeout
 	get_tree().quit()

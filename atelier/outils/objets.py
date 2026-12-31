@@ -159,6 +159,7 @@ def images():
     for nom, d, n in (('seau', 'polyhaven-models-containers-and-storage/wooden_bucket_01', 1024), ('coffre', 'polyhaven-models-containers-and-storage/wooden_crate_01', 1024), ('patate', 'polyhaven-models-food-and-kitchen/sweet_potato', 512), ('bol', 'polyhaven-models-food-and-kitchen/wooden_bowl_02', 512), ('banane', 'polyhaven-models-food-and-kitchen/bananas', 512)):
         t = R + d + '/1k/textures/'; paire(glob.glob(t + '*_diff_*')[0], glob.glob(t + '*_nor_gl_*')[0], glob.glob(t + '*_arm_*')[0], n, nom, True)
     b = R + 'ambientcg-models/3DBread009/LQ-1K-JPG/3DBread009_LQ-1K-JPG_'; image(Image.open(b + 'Color.jpg'), 512, 'pain_couleur'); a = np.asarray(Image.open(b + 'NormalGL.jpg').convert('RGB').resize((512, 512))); Image.fromarray(np.dstack([a[..., :2], np.full((512, 512), 200, np.uint8)])).save(D + 'pain_relief.webp', quality=92)
+    images_du_fer(); images_de_pierre()
     # corde et paille : des centaines de brins tirés un par un
     r = np.random.default_rng(3); n = 512
     def brins(combien, fin, couleurs, biais):
@@ -171,7 +172,42 @@ def images():
     for nom, a in (('paille', (1500, (1.6, 4.2), [(.50, .36, .13), (.42, .29, .10), (.58, .44, .19), (.33, .24, .09)], .10)), ('corde', (700, (3., 7.), [(.36, .27, .14), (.30, .22, .11), (.43, .33, .18)], .38))): co, re = brins(*a); co.save(D + nom + '_couleur.webp', quality=90); re.save(D + nom + '_relief.webp', quality=92)
 
 
+def images_du_fer():
+    """Le fer forgé (sombre, martelé, un peu de rouille), et le papier jauni d'un carnet, couvert d'une petite écriture."""
+    from scipy.ndimage import gaussian_filter
+    r = np.random.default_rng(8); n = 512; b = lambda s: (lambda x: (x - x.mean()) / x.std())(gaussian_filter(r.normal(size=(n, n)), s, mode='wrap')); grand, moyen, fin = b(34), b(9), b(1.2); ray = gaussian_filter(r.normal(size=(n, n)), (.6, 14), mode='wrap'); ray /= ray.std(); h = moyen * .9 + grand * .4 + fin * .10 + ray * .10
+    rouille = np.clip((grand * .6 + moyen * .5 + fin * .25 - 1.05) * 1.6, 0, 1)[..., None]; g = (.205 + .020 * moyen + .012 * fin + .022 * ray)[..., None]; c = g * np.array([1., .985, .965]) * (1 - rouille) + np.array([.30, .135, .055]) * (1 + .20 * fin[..., None]) * rouille
+    Image.fromarray(np.uint8(np.clip(c, 0, 1) ** (1 / 1.55) * 255)).save(D + 'fer_couleur.webp', quality=90); gx = np.roll(h, 1, 1) - np.roll(h, -1, 1); gy = np.roll(h, -1, 0) - np.roll(h, 1, 0); Image.fromarray(np.uint8(np.dstack([np.clip(.5 + gx * .55, 0, 1), np.clip(.5 + gy * .55, 0, 1), np.clip(.46 + .05 * moyen + .30 * rouille[..., 0], 0, 1)]) * 255)).save(D + 'fer_relief.webp', quality=92)
+    c2 = (.50 + .035 * moyen + .020 * fin + .045 * ray)[..., None] * np.array([.97, .985, 1.]); Image.fromarray(np.uint8(np.clip(c2, 0, 1) ** (1 / 1.55) * 255)).save(D + 'acier_couleur.webp', quality=90); Image.open(D + 'fer_relief.webp').save(D + 'acier_relief.webp', quality=92)
+    p = np.ones((n, n, 3)) * np.array([.80, .70, .50]) * (1 + .035 * grand + .02 * moyen + .015 * fin)[..., None]
+    for y in range(26, n - 20, 21):
+        x = 24
+        while x < n - 40:
+            w = min(r.integers(14, 62), n - 12 - x); t = np.arange(w); yy = (y + 3.2 * np.sin(t * .9 + r.uniform(0, 6)) + 1.5 * np.sin(t * 2.1)).astype(int); p[yy, x + t] *= .35; p[yy + 1, x + t] *= .55; x += w + r.integers(6, 13)
+    Image.fromarray(np.uint8(np.clip(p, 0, 1) * 255)).save(D + 'papier_couleur.webp', quality=90); Image.fromarray(np.uint8(np.dstack([np.clip(.5 + (np.roll(moyen, 1, 1) - np.roll(moyen, -1, 1)) * .1, 0, 1), np.full((n, n), .5), np.full((n, n), .9)]) * 255)).save(D + 'papier_relief.webp', quality=92)
+
+
+def images_de_pierre():
+    for nom, d, n, g, sa in (('moellon', 'polyhaven-textures-stone-4/stone_wall_04', 1024, (.74, .705, .665), .8), ('dalle', 'polyhaven-textures-stone-2/large_grey_tiles', 1024, (.70, .68, .65), .85), ('ardoise', 'polyhaven-textures-stone-4/roof_slates_03', 1024, (.62, .645, .69), .9)):
+        b = R + d + '/2k/' + d.split('/')[1] + '_'; paire(b + 'diff_2k.jpg', b + 'nor_gl_2k.jpg', b + 'rough_2k.jpg', n, nom); corrige(nom, g, sa)
+    for nom, d, n in (('hache_fer', 'wooden_axe_03', 1024), ('pioche_fer', 'picke_dirty_01', 1024), ('arrosoir', 'watering_can_metal_01', 512)): t = R + 'polyhaven-models-tools-and-equipment/' + d + '/1k/textures/'; paire(glob.glob(t + '*_diff_*')[0], glob.glob(t + '*_nor_gl_*')[0], glob.glob(t + '*_arm_*')[0], n, nom, True)
+    image_du_filon()
+
+
+def image_du_filon():
+    """La même pierre, tachée de rouille brune et traversée de veines de métal gris. Pas d'orange vif : ça ressemblait à de la lave."""
+    from scipy.ndimage import gaussian_filter
+    r = np.random.default_rng(5); n = 512; b = lambda s: (lambda x: (x - x.mean()) / x.std())(gaussian_filter(r.normal(size=(n, n)), s, mode='wrap')); c = np.asarray(Image.open(D + 'pierre_couleur.webp').convert('RGB').resize((n, n))).astype(float) / 255 * .80
+    e = b(22); v = np.exp(-(e / .30) ** 2) * (b(12) > -.6); v2 = np.exp(-(b(14) / .13) ** 2) * (b(30) > .1); tache = np.clip(np.exp(-(e / .95) ** 2) * (.62 + .30 * b(9)), 0, .85)[..., None]; c = c * (1 - tache) + c * np.array([1.28, .86, .60]) * tache
+    t = np.clip((v + v2 * .7) * (.80 + .16 * b(1.4)), 0, .92)[..., None]; c = c * (1 - t) + np.array([.37, .215, .135]) * (1 + .16 * b(1.8)[..., None]) * t
+    m = np.clip(gaussian_filter((v * (b(3.) > .55) + v2 * (b(3.) > .8)).astype(float), .7) * 1.25, 0, 1)[..., None]; c = c * (1 - m) + np.array([.66, .65, .64]) * (1 + .10 * b(1.1)[..., None]) * m; Image.fromarray(np.uint8(np.clip(c, 0, 1) * 255)).save(D + 'filon_couleur.webp', quality=90)
+    a = np.asarray(Image.open(D + 'pierre_relief.webp').convert('RGB').resize((n, n))).copy(); a[..., 2] = np.uint8(np.clip(a[..., 2] * (1 - .62 * m[..., 0]), 0, 255)); Image.fromarray(a).save(D + 'filon_relief.webp', quality=92)
+
+
 # ---------------------------------------------------------------- les outils
+BAS_DU_MANCHE = -.215        # la main gauche est à -.145, la droite glisse entre -.045 et .13 (voir personnage/maniement.gd)
+
+
 def manche(f, bas=-.13, haut=.40, r=.0145): f.rondin((0, bas, 0), (0, haut, 0), r * 1.06, r * .94, 14, 9, 'ecorce', .03, 1.05, True, .22)
 
 
@@ -185,19 +221,19 @@ def croise(f, y, rx, rz, haut, z=0., r=.0032):
 
 
 def hache():
-    f = Forme(15); r = f.r; manche(f); P = []
+    f = Forme(15); r = f.r; manche(f, BAS_DU_MANCHE); P = []
     for _ in range(95):                                     # une lame de pierre : épaisse au manche, mince au tranchant
         t = r.random(); a = r.uniform(0, 6.283); z = .052 - t * .190; e = .024 * (1 - t) ** .75 + .0012; h = .036 + .024 * t ** 1.4; P.append([np.cos(a) * e * r.uniform(.86, 1.05), .335 + np.sin(a) * h * r.uniform(.90, 1.04) - .010 * t, z + r.normal(0, .003)])
-    f.eclat(P, 'pierre', 1.); croise(f, .335, .027, .034, .030); ficelle(f, .268, .296, .0170, .0170, 5); ficelle(f, .374, .392, .0165, .0165, 3); ficelle(f, -.05, .045, .0163, .0163, 11, 0, .0026); return f
+    f.eclat(P, 'pierre', 1.); croise(f, .335, .027, .034, .030); ficelle(f, .268, .296, .0170, .0170, 5); ficelle(f, .374, .392, .0165, .0165, 3); ficelle(f, -.192, -.092, .0163, .0163, 12, 0, .0026); return f
 
 
 def pioche():
-    f = Forme(12); r = f.r; manche(f, -.13, .41); P = []
+    f = Forme(12); r = f.r; manche(f, BAS_DU_MANCHE, .41); P = []
     for sg in (-1, 1):
         Q = []
         for _ in range(60): t = r.random() ** .8; a = r.uniform(0, 6.283); e = .0215 * (1 - t) ** .62 + .0022; Q.append([np.cos(a) * e * r.uniform(.88, 1.05), .350 + np.sin(a) * e * 1.15 - .050 * t ** 1.8, sg * (-.012 + t * (.205 if sg < 0 else .165))])
         f.eclat(Q, 'pierre', 1.)
-    croise(f, .350, .026, .032, .028); ficelle(f, .290, .316, .0172, .0172, 5); ficelle(f, .384, .402, .0165, .0165, 3); ficelle(f, -.05, .045, .0163, .0163, 11, 0, .0026); return f
+    croise(f, .350, .026, .032, .028); ficelle(f, .290, .316, .0172, .0172, 5); ficelle(f, .384, .402, .0165, .0165, 3); ficelle(f, -.192, -.092, .0163, .0163, 12, 0, .0026); return f
 
 
 def faucille():
@@ -428,6 +464,277 @@ def torche():
     return f
 
 
+def tour(f, profil, mat, cotes=32, tuile=(1., 1.), teinte=(1, 1, 1, 1), M=np.eye(3), o=(0, 0, 0), creux=0., nb=16):
+    """Une forme tournée autour de Y. profil : (rayon, hauteur) de bas en haut. creux : profondeur des joints entre nb douves."""
+    q = np.asarray(profil, float); an = np.linspace(0, 6.283185, cotes + 1); d = np.gradient(q, axis=0); nr, ny = d[:, 1], -d[:, 0]; k = (an * nb / 6.283185) % 1; ra = 1 - creux * np.exp(-(np.minimum(k, 1 - k) / .055) ** 2)
+    P = np.stack([np.cos(an)[None] * q[:, :1] * ra, np.repeat(q[:, 1:], cotes + 1, 1), np.sin(an)[None] * q[:, :1] * ra], -1).reshape(-1, 3); N = np.stack([np.cos(an)[None] * nr[:, None], np.repeat(ny[:, None], cotes + 1, 1), np.sin(an)[None] * nr[:, None]], -1).reshape(-1, 3)
+    lg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; uv = np.stack(np.broadcast_arrays(lg[:, None] / tuile[0], an[None] / 6.283185 * tuile[1]), -1).reshape(-1, 2); i = np.arange((len(q) - 1) * (cotes + 1)).reshape(len(q) - 1, -1)[:, :-1].ravel(); som = np.repeat(np.where(creux > 0, 1 - .55 * np.exp(-(np.minimum(k, 1 - k) / .05) ** 2), 1.)[None], len(q), 0).reshape(-1)
+    M = np.asarray(M, float); return f.ajoute(mat, P @ M.T + np.asarray(o), N @ M.T, uv, np.c_[i, i + cotes + 1, i + cotes + 2, i, i + cotes + 2, i + 1], np.c_[som * teinte[0], som * teinte[1], som * teinte[2], np.ones(len(P))])
+
+
+def disque(f, r, y, mat, teinte=(1, 1, 1, 1), haut=1, cotes=32, tuile=1.):
+    a = np.linspace(0, 6.283185, cotes + 1); q = np.vstack([[0, y, 0], np.c_[np.cos(a) * r, np.full(cotes + 1, y), np.sin(a) * r]]); j = np.arange(1, cotes + 1); return f.ajoute(mat, q, np.tile([0, haut, 0], (cotes + 2, 1)), q[:, [0, 2]] / tuile + .5, np.c_[np.zeros(cotes, int), j + 1, j] if haut > 0 else np.c_[np.zeros(cotes, int), j, j + 1], teinte)
+
+
+def tonneau():
+    """Il se remplit quand il pleut. L'eau est ajoutée par le jeu, entre y = .10 et y = .86."""
+    f = Forme(80); y = np.linspace(0, .95, 13); ra = .285 + .062 * np.sin(np.pi * y / .95); tour(f, np.c_[ra, y], 'bois', 96, (TUILE, 2.6), (.80, .74, .66, 1), creux=.030)
+    tour(f, np.c_[ra[::-1] - .026, y[::-1]], 'bois', 48, (TUILE, 2.6), (.42, .38, .34, 1), creux=.02); tour(f, [(ra[-1], .95), (ra[-1] - .026, .95)], 'bois', 96, (TUILE, 2.6), (.95, .86, .74, 1), creux=.02); disque(f, .28, .07, 'bois', (.35, .32, .28, 1), 1, 32, TUILE)
+    for h in (.085, .285, .665, .865):
+        r0 = .285 + .062 * np.sin(np.pi * h / .95); tour(f, [(r0 + .002, h - .026), (r0 + .0105, h - .024), (r0 + .0115, h), (r0 + .0105, h + .024), (r0 + .002, h + .026)], 'fer', 48, (.4, 3.), (.85, .82, .80, 1))
+    return f
+
+
+def table():
+    f = Forme(81)
+    for k in range(5): z = -.36 + k * .18; f.planche((-.80, .765, z), (.80, .765, z), .176, .042, (0, 1, 0), 1.02)
+    for x in (-.62, .62):
+        for z in (-.30, .30): poutre(f, (x, 0, z), (x, .745, z), .085, .085, (0, 0, 1), .80)
+        poutre(f, (x, .70, -.40), (x, .70, .40), .075, .085, (0, 1, 0), .76); poutre(f, (x, .20, -.27), (x, .20, .27), .06, .06, (0, 1, 0), .76)
+    poutre(f, (-.60, .20, 0), (.60, .20, 0), .06, .06, (0, 1, 0), .76); return f
+
+
+def chaise():
+    f = Forme(82)
+    for k in range(3): z = -.145 + k * .145; f.planche((-.225, .45, z), (.225, .45, z), .142, .032, (0, 1, 0), 1.)
+    for x in (-.185, .185): poutre(f, (x, 0, .18), (x, .435, .18), .052, .052, (0, 0, 1), .82); poutre(f, (x, 0, -.19), (x * 1.0, 1.02, -.245), .052, .052, (0, 0, 1), .82); poutre(f, (x, .22, -.17), (x, .22, .17), .036, .036, (0, 1, 0), .78)
+    for y in (.66, .80, .94): f.planche((-.20, y, -.228 - (y - .66) * .055), (.20, y, -.228 - (y - .66) * .055), .092, .022, (0, 0, 1), .96)
+    poutre(f, (-.17, .30, .18), (.17, .30, .18), .036, .036, (0, 1, 0), .78); return f
+
+
+def etagere():
+    """Contre un mur : le dos est à z = -.19."""
+    f = Forme(83)
+    for x in (-.60, .60): f.planche((x, 0, 0), (x, 1.78, 0), .36, .040, (1, 0, 0), .84)
+    for y in (.10, .62, 1.14, 1.66): f.planche((-.585, y, .092), (.585, y, .092), .180, .034, (0, 1, 0), 1.); f.planche((-.585, y, -.090), (.585, y, -.090), .180, .034, (0, 1, 0), 1.)
+    for k in range(6): x = -.49 + k * .196; f.planche((x, .06, -.172), (x, 1.70, -.172), .190, .018, (0, 0, 1), .70)
+    return f
+
+
+def epouvantail():
+    f = Forme(84); r = f.r; f.rondin((0, -.7, 0), (.02, 1.62, 0), .045, .036, 11, 7, 'ecorce', .2, 1.); f.rondin((-.72, 1.22, .01), (.72, 1.26, -.01), .030, .026, 9, 6, 'ecorce', .3, 1.)
+    coussin(f, np.array([0, 1.02, 0]), np.array([.235, .30, .14]), 'corde', .55, 18, 2.4, (.62, .44, .30, 1)); coussin(f, np.array([.015, 1.56, .01]), np.array([.135, .155, .13]), 'corde', .92, 16, 3., (1.35, 1.22, .98, 1))
+    for sg in (-1, 1):
+        for k in range(3): coussin(f, np.array([sg * (.30 + .11 * k), 1.225 + .006 * k * sg, 0]), np.array([.075, .078 - .006 * k, .078 - .006 * k]), 'corde', .5, 9, 2.8, (.62, .44, .30, 1))
+        for _ in range(34): a = np.array([sg * .60, 1.24, 0]) + r.normal(0, .022, 3); f.tube([a, a + np.array([sg * r.uniform(.08, .20), r.uniform(-.10, .05), r.normal(0, .05)])], .0032, 3, 'paille', (1.15, 1.1, .9, 1), .1)
+        boule(f, np.array([.015 + sg * .048, 1.585, .127]), .013, (.03, .025, .02), 'fruit', 1)
+    for _ in range(46): a = r.uniform(0, 6.283); q = np.array([np.cos(a) * .16, .76, np.sin(a) * .10]); f.tube([q, q + np.array([np.cos(a) * .06, -r.uniform(.10, .26), np.sin(a) * .05])], .0036, 3, 'paille', (1.15, 1.1, .9, 1), .1)
+    M = rot('z', 7) @ rot('x', -6); tour(f, [(.30, -.012), (.27, .0), (.15, .018), (.128, .05), (.112, .13), (.075, .165), (.004, .172)], 'paille', 40, (.30, 5.), (.95, .86, .66, 1), M, (.015, 1.665, .0)); tour(f, [(.128, .012), (.15, .008), (.30, -.018)], 'paille', 40, (.30, 5.), (.5, .45, .34, 1), M, (.015, 1.665, .0)); tour(f, [(.137, .028), (.131, .062)], 'corde', 30, (.2, 4.), (.30, .10, .07, 1), M, (.015, 1.668, .0)); return f
+
+
+def caisse():
+    """Un colis tombé du ciel : bois clair, coins et cerclages de fer."""
+    f = Forme(85); c = .42
+    for ax in range(3):
+        for sg in (-1, 1):
+            for k in range(5):
+                u = -c + (k + .5) * 2 * c / 5; a, b, n = np.zeros(3), np.zeros(3), np.zeros(3); n[ax] = sg; g1, g2 = [(2, 1), (0, 2), (0, 1)][ax]; a[ax] = b[ax] = sg * c; a[g1], b[g1] = -c, c; a[g2] = b[g2] = u; a[1] += c; b[1] += c; f.planche(a, b, 2 * c / 5 - .006, .032, n, 1.08)
+    for x in (-1, 1):
+        for y in (0, 1):
+            for z in (-1, 1): p = np.array([x * c, y * 2 * c, z * c]); f.planche(p + [x * .012, -.006 if y == 0 else .006, z * .012], p + [-x * .16, -.006 if y == 0 else .006, z * .012], .075, .075, (0, 1, 0), .9, 0, .006, 0, 'fer'); f.planche(p + [x * .013, 0, z * .013], p + [x * .013, (.16 if y == 0 else -.16), z * .013], .070, .070, (0, 0, 1), .9, 0, .006, 0, 'fer'); f.planche(p + [x * .012, -.007 if y == 0 else .007, z * .012], p + [x * .012, -.007 if y == 0 else .007, -z * .16], .072, .072, (0, 1, 0), .9, 0, .006, 0, 'fer')
+    for x in (-.17, .17):
+        for z in (-1, 1): poutre(f, (x, .02, z * (c + .022)), (x, 2 * c - .02, z * (c + .022)), .060, .020, (0, 0, 1), .62)
+    a = np.linspace(0, 6.283, 40); f.tube(np.c_[np.cos(a) * .11, 2 * c + .075 + np.sin(a) * .085, 0 * a], .014, 8, 'corde', (.9, .85, .75, 1), .05); return f
+
+
+def carnet():
+    """Des pierres empilées, et dessus un vieux carnet ouvert."""
+    f = Forme(86); r = f.r; G = []
+    for k in range(4): _galets[10 + k] = 1; G.append(galet(2))
+    for k, (x, y, z, t) in enumerate(((-.22, -.05, .10, .52), (.20, -.06, .14, .50), (.02, -.05, -.20, .56), (-.12, .13, -.04, .46), (.14, .13, .02, .44), (0, .28, .02, .42))): f.pose(G[k % 4], rot('y', r.uniform(0, 360)) @ rot('x', r.uniform(-9, 9)) * t, (x, y, z), (.95, .93, .90, 1))
+    f.eclat([(np.cos(a) * r.uniform(.23, .28), .455 + h, np.sin(a) * r.uniform(.18, .22)) for a in np.linspace(0, 6.1, 15) for h in (0, .045)], 'pierre', 1.05, .3); y0 = .512
+    for sg in (-1, 1):
+        d = np.array([np.cos(.12), np.sin(.12), 0]) * [sg, 1, 1]; n = np.array([-sg * np.sin(.12), np.cos(.12), 0]); f.planche(np.array([0, y0, 0]), np.array([0, y0, 0]) + d * .125, .185, .007, n, 1., 0, .002, 0, 'corde'); l = f.m['corde']; l[3][-1] = l[3][-1] * np.array([.42, .20, .12, 1], np.float32)
+        for h in range(3): f.planche(np.array([0, y0 + .010, 0]) + n * h * .0035, np.array([0, y0 + .010, 0]) + d * (.117 - .003 * h) + n * h * .0035, .172, .0045, n, 1., 0, .001, 0, 'papier')
+    f.tube([[.0, y0 + .02, -.085], [.004, y0 + .026, .0], [.012, y0 + .012, .10], [.03, y0 - .02, .15]], .0035, 5, 'corde', (.60, .12, .08, 1), .04); return f
+
+
+# ---------------------------------------------------------------- la pierre
+CARREAU = 1.5                                          # la photo de pierres se répète tous les 1,5 m : deux murs voisins se suivent sans couture
+_HAUT = {}
+
+
+def releve(nom, chemin):
+    """La hauteur de chaque point de la photo, de 0 à 1."""
+    if nom not in _HAUT: h = np.asarray(Image.open(chemin).convert('L').resize((256, 256), Image.BOX)).astype(float); lo, hi = np.percentile(h, (1, 99)); _HAUT[nom] = np.clip((h - lo) / (hi - lo), 0, 1)
+    return _HAUT[nom]
+
+
+def lit_haut(h, u, v): n = len(h); a, b = (u % 1) * n, (v % 1) * n; i, j = a.astype(int) % n, b.astype(int) % n; fa, fb = a % 1, b % 1; return (h[j, i] * (1 - fa) + h[j, (i + 1) % n] * fa) * (1 - fb) + (h[(j + 1) % n, i] * (1 - fa) + h[(j + 1) % n, (i + 1) % n] * fa) * fb
+
+
+def pan(f, o, x, y, lx, ly, n, mat='moellon', fond=.040, garde=lambda a, b: True, pas=.058, uv=(0., 0.), teinte=1., bord=True, carreau=CARREAU):
+    """Une surface en relief : o + x·a + y·b, avec les vraies bosses de la photo. garde(a, b) : les endroits pleins."""
+    h = releve(mat, {'moellon': R + 'polyhaven-textures-stone-4/stone_wall_04/1k/stone_wall_04_disp_1k.jpg', 'dalle': R + 'polyhaven-textures-stone-2/large_grey_tiles/1k/large_grey_tiles_disp_1k.jpg', 'ardoise': R + 'polyhaven-textures-stone-4/roof_slates_03/1k/roof_slates_03_disp_1k.jpg'}[mat])
+    o, x, y, n = (np.asarray(q, float) for q in (o, x, y, n)); na, nb = max(2, round(lx / pas)), max(2, round(ly / pas)); A, B = np.meshgrid(np.linspace(0, lx, na + 1), np.linspace(0, ly, nb + 1), indexing='ij'); cu, cv = carreau if isinstance(carreau, tuple) else (carreau, carreau); U, V = A / cu + uv[0], -B / cv + uv[1]; H_ = lit_haut(h, U, V) - .75
+    if bord: H_ *= np.clip(np.minimum(np.minimum(A, lx - A), np.minimum(B, ly - B)) / .03, 0, 1)
+    P = o + x * A[..., None] + y * B[..., None] + n * (H_ * fond)[..., None]; ga, gb = np.gradient(H_ * fond, lx / na, ly / nb); N = n - x * ga[..., None] - y * gb[..., None]; i = np.arange(na * (nb + 1)).reshape(na, nb + 1)[:, :-1]; plein = np.array([[garde((a + .5) * lx / na, (b + .5) * ly / nb) for b in range(nb)] for a in range(na)]); i = i[plein]; sens = np.cross(x, y) @ n > 0; I = np.c_[i, i + nb + 1, i + nb + 2, i, i + nb + 2, i + 1]; I = I if sens else I.reshape(-1, 3)[:, ::-1]
+    return f.ajoute(mat, P.reshape(-1, 3), N.reshape(-1, 3), np.stack([U, V], -1).reshape(-1, 2), I, (teinte, teinte, teinte, 1))
+
+
+E2 = .13                                               # la moitié de l'épaisseur d'un mur de pierre
+
+
+def pierre_murale(f, trous=(), forme=lambda x, y: True, haut=H):
+    g = lambda sg: (lambda a, b: forme((a - 1.5) * sg, b) and not any(t[0] < (a - 1.5) * sg < t[1] and t[2] < b < t[3] for t in trous))
+    pan(f, (-1.5, 0, E2), (1, 0, 0), (0, 1, 0), 3, haut, (0, 0, 1), garde=g(1)); pan(f, (1.5, 0, -E2), (-1, 0, 0), (0, 1, 0), 3, haut, (0, 0, -1), garde=g(-1), uv=(.33, 0)); return f
+
+
+def tranche(f, a, b, n, large=2 * E2, mat='moellon', t=.8):
+    """Le côté étroit d'un mur, entre deux points."""
+    a, b, n = (np.asarray(q, float) for q in (a, b, n)); x = b - a; lg = np.linalg.norm(x); x /= lg; z = np.array([0, 0, 1.]); pan(f, a - z * large / 2, x, z, lg, large, n, mat, .012, pas=.09, teinte=t)
+
+
+def mur_pierre():
+    f = pierre_murale(Forme(90))
+    for sg in (-1, 1): tranche(f, (sg * 1.5, 0, 0), (sg * 1.5, H, 0), (sg, 0, 0))
+    tranche(f, (-1.5, H, 0), (1.5, H, 0), (0, 1, 0)); return f
+
+
+def linteau(f, x0, x1, y, e=.17, prof=.32): poutre(f, (x0, y, 0), (x1, y, 0), e, prof, (0, 1, 0), .74)
+
+
+def mur_porte_pierre():
+    f = pierre_murale(Forme(91), [(-.60, .60, -1, 2.27)])
+    for sg in (-1, 1): tranche(f, (sg * 1.5, 0, 0), (sg * 1.5, H, 0), (sg, 0, 0)); poutre(f, (sg * .655, 0, 0), (sg * .655, 2.27, 0), .11, 2 * E2 + .05, (sg, 0, 0) if False else (0, 0, 1), .72)
+    linteau(f, -.86, .86, 2.36, .19, 2 * E2 + .07); tranche(f, (-1.5, H, 0), (1.5, H, 0), (0, 1, 0)); return f
+
+
+def mur_fenetre_pierre():
+    f = pierre_murale(Forme(92), [(-.55, .55, 1.17, 2.12)])
+    for sg in (-1, 1): tranche(f, (sg * 1.5, 0, 0), (sg * 1.5, H, 0), (sg, 0, 0)); poutre(f, (sg * .585, 1.17, 0), (sg * .585, 2.12, 0), .08, 2 * E2 + .03, (0, 0, 1), .72)
+    linteau(f, -.78, .78, 2.20, .17, 2 * E2 + .06); poutre(f, (-.72, 1.135, 0), (.72, 1.135, 0), .07, 2 * E2 + .14, (0, 0, 1), .72); poutre(f, (0, 1.17, 0), (0, 2.12, 0), .045, .045, (0, 0, 1), .66); poutre(f, (-.55, 1.645, 0), (.55, 1.645, 0), .045, .045, (0, 0, 1), .66); tranche(f, (-1.5, H, 0), (1.5, H, 0), (0, 1, 0)); return f
+
+
+def pignon_pierre():
+    f = Forme(93); k = PENTE / L; pierre_murale(f, (), lambda x, y: y < (x + 1.5) * k + .02, PENTE); tranche(f, (1.5, 0, 0), (1.5, PENTE, 0), (1, 0, 0)); n = np.array([-k, 1, 0]) / np.hypot(k, 1); tranche(f, (-1.5, -.01, 0), (1.5, PENTE - .01, 0), n, 2 * E2 + .02, t=.9); return f
+
+
+def fondation_pierre():
+    f = Forme(94); pan(f, (-1.5, 0, 1.5), (1, 0, 0), (0, 0, -1), 3, 3, (0, 1, 0), 'dalle', .010, pas=.075, bord=False)
+    for a, x, n in (((-1.5, -3.4, 1.5), (1, 0, 0), (0, 0, 1)), ((1.5, -3.4, 1.5), (0, 0, -1), (1, 0, 0)), ((1.5, -3.4, -1.5), (-1, 0, 0), (0, 0, -1)), ((-1.5, -3.4, -1.5), (0, 0, 1), (-1, 0, 0))): pan(f, a, x, (0, 1, 0), 3, 3.4, n, 'moellon', .035, pas=.085, uv=(0, .27), teinte=.92)
+    return f
+
+
+def toit_ardoise():
+    f = Forme(95); d = np.array([0, PENTE, -L]) / np.hypot(PENTE, L); n = np.array([0, L, PENTE]) / np.hypot(PENTE, L); a = np.array([0, 0, L / 2]) - d * .42; lg = np.hypot(PENTE, L) + .42
+    for x in (-1.36, -.45, .45, 1.36): p = np.array([x, 0, 0]) + n * .02; poutre(f, a + p + d * .04, a + p + d * lg, .10, .13, n, .72)
+    for k in range(13): c = a + d * (.10 + k * (lg - .14) / 12) + n * .10; f.planche(c - np.array([1.5, 0, 0]), c + np.array([1.5, 0, 0]), (lg - .1) / 12.6, .028, n, .74)
+    pan(f, a + n * .150 + np.array([-1.5, 0, 0]), (1, 0, 0), d, 3, lg, n, 'ardoise', .022, pas=.055, bord=False, carreau=(3.0, lg)); e = a + n * .125
+    pan(f, e + np.array([-1.5, 0, 0]) - n * .02, (1, 0, 0), n, 3, .045, -d, 'ardoise', .0, pas=.2, bord=False)
+    for sg in (-1, 1): pan(f, e + np.array([sg * 1.5, 0, 0]) - n * .02, d, n, lg, .045, (sg, 0, 0), 'ardoise', .0, pas=.3, bord=False, teinte=.8)
+    return f
+
+
+def rond_de_pierre(f, r0, r1, y0, y1, mat='moellon', ouvert=None, dedans=True, fond=.05, pas=.065, tours=None):
+    """Un mur rond, qui peut se resserrer en haut. ouvert(angle, y) : là où il y a un trou."""
+    h = releve(mat, R + 'polyhaven-textures-stone-4/stone_wall_04/1k/stone_wall_04_disp_1k.jpg'); c = max(1, round(6.283 * r0 / CARREAU)) if tours is None else tours
+    for sens in ((1, -1) if dedans else (1,)):
+        ra0, ra1 = (r0, r1) if sens > 0 else (r0 - .17, r1 - .17); na, nb = round(6.283 * r0 / pas), max(2, round((y1 - y0) / pas)); A, Y = np.meshgrid(np.linspace(0, 6.283185, na + 1), np.linspace(y0, y1, nb + 1), indexing='ij'); U, V = A / 6.283185 * c, -Y / CARREAU; q = (lit_haut(h, U, V) - .75) * fond; ra = ra0 + (ra1 - ra0) * (Y - y0) / (y1 - y0) + q * sens; P = np.stack([np.cos(A) * ra, Y, np.sin(A) * ra], -1); ga, gb = np.gradient(q * sens, 6.283 * r0 / na, (y1 - y0) / nb); T = np.stack([-np.sin(A), 0 * A, np.cos(A)], -1); N = (np.stack([np.cos(A), 0 * A - (ra1 - ra0) / (y1 - y0), np.sin(A)], -1) - T * ga[..., None] - np.array([0, 1, 0]) * gb[..., None]) * sens
+        i = np.arange(na * (nb + 1)).reshape(na, nb + 1)[:, :-1]; plein = np.array([[ouvert is None or not ouvert((a + .5) / na * 6.283185, y0 + (b + .5) / nb * (y1 - y0)) for b in range(nb)] for a in range(na)]); i = i[plein]; I = np.c_[i, i + nb + 2, i + nb + 1, i, i + 1, i + nb + 2]; I = I if sens > 0 else I.reshape(-1, 3)[:, ::-1]; f.ajoute(mat, P.reshape(-1, 3), N.reshape(-1, 3), np.stack([U, V], -1).reshape(-1, 2), I, (1, 1, 1, 1) if sens > 0 else (.40, .38, .37, 1))
+    return f
+
+
+def four():
+    """Le four à fer : l'ouverture regarde vers +z, le feu est à l'intérieur."""
+    f = Forme(96); o = lambda a, y: abs((a - 1.5708 + 3.14159) % 6.283185 - 3.14159) < .46 and .16 < y < .16 + .52 * np.sqrt(max(0, 1 - ((a - 1.5708) / .50) ** 2)); rond_de_pierre(f, .64, .56, 0, .95, ouvert=o); rond_de_pierre(f, .56, .21, .95, 1.42, dedans=False); rond_de_pierre(f, .21, .17, 1.42, 2.05, dedans=False, pas=.05); disque(f, .30, 1.94, 'terre', (.10, .10, .10, 1)) if False else None
+    disque(f, .165, 2.02, 'terre', (.05, .05, .05, 1), 1, 20); disque(f, .60, .13, 'terre', (.22, .20, .19, 1), 1, 24)
+    for k in range(11): a = k / 10 * 3.14159; c = np.array([np.cos(a) * .345, .20 + np.sin(a) * .50, .655 - .03 * abs(np.cos(a))]); q = Forme(200 + k); _galets.setdefault(20 + k, 1); g = galet(2); f.pose(g, rot('z', np.degrees(a)) @ np.diag([.36, .32, .40]), c - (rot('z', np.degrees(a)) @ [0, .07, 0]), (.86, .84, .82, 1))
+    for k in range(7): a = f.r.uniform(-.9, .9); f.rondin((np.sin(a) * .30, .17 + .02 * k, -.10 + f.r.uniform(-.1, .1)), (-np.sin(a) * .25, .19 + .025 * k, .34 + f.r.uniform(-.08, .08)), .042, .036, 9, 3, 'ecorce', .15, .42)
+    return f
+
+
+def marmite():
+    """Une grosse marmite de fer sur son trépied. Le feu est à y = .08, le bouillon à y = .70."""
+    f = Forme(97); t = np.linspace(-1.25, .55, 13); prof = [(max(.002, .30 * np.cos(q) ** .8), .60 + .27 * np.sin(q)) for q in t]; prof += [(.262, .755), (.285, .775), (.292, .790)]; tour(f, prof, 'fer', 40, (.5, 4.), (1.1, 1.08, 1.05, 1)); tour(f, [(.292, .790), (.268, .790), (.250, .755), (.270, .68), (.262, .58), (.18, .42), (.01, .38)], 'fer', 40, (.5, 4.), (.45, .44, .43, 1))
+    for k in range(3): a = k / 3 * 6.283 + .5; f.rondin((np.cos(a) * .52, -.12, np.sin(a) * .52), (np.cos(a + 3.0) * .06, 1.34, np.sin(a + 3.0) * .06), .030, .022, 9, 6, 'ecorce', .18, 1.)
+    ficelle(f, 1.17, 1.25, .062, .062, 6, 0, .008); f.tube([[0, 1.20, 0], [.01, 1.08, .0], [0, .99, 0]], .006, 6, 'fer', (1.2, 1.2, 1.2, 1), .05); a = np.linspace(.25, 2.89, 22); f.tube(np.c_[np.cos(a) * .285, .775 + np.sin(a) * .215, 0 * a], .0075, 7, 'fer', (1.2, 1.2, 1.2, 1), .05); G = []
+    for k in range(3): _galets[40 + k] = 1; G.append(galet(2))
+    for k in range(9): a = k / 9 * 6.283 + f.r.normal(0, .06); t = f.r.uniform(.22, .29); f.pose(G[k % 3], rot('y', f.r.uniform(0, 360)) * t, (np.cos(a) * .40, -.03, np.sin(a) * .40), (.90, .88, .86, 1))
+    for k in range(6): a = k / 6 * 6.283; f.rondin((np.cos(a) * .32, .03, np.sin(a) * .32), (-np.cos(a) * .03, .20, -np.sin(a) * .03), .036, .030, 9, 3, 'ecorce', .2, .45)
+    return f
+
+
+def puits():
+    """L'eau est ajoutée par le jeu à y = .42."""
+    f = Forme(98); rond_de_pierre(f, .80, .78, -.8, .78, fond=.055); tour(f, [(.83, .775), (.83, .83), (.60, .83), (.60, .775)], 'moellon', 48, (1.5, 3.), (.95, .94, .92, 1))
+    for sg in (-1, 1): poutre(f, (sg * .70, .5, 0), (sg * .70, 2.12, 0), .12, .12, (0, 0, 1), .78); f.planche((sg * .70, 1.92, -.02), (sg * .70, 2.10, .36), .08, .06, (1, 0, 0), .74); f.planche((sg * .70, 1.92, .02), (sg * .70, 2.10, -.36), .08, .06, (1, 0, 0), .74)
+    f.rondin((-.80, 1.62, 0), (.88, 1.62, 0), .052, .050, 11, 5, 'ecorce', .05, 1.); ficelle_x(f, -.16, .16, 1.62, .060, 9, .011); f.tube([[.02, 1.57, .06], [.02, 1.30, .065], [.02, 1.13, .06]], .011, 6, 'corde', (1, 1, 1, 1), .05); f.tube([[.88, 1.62, 0], [.93, 1.62, 0], [.94, 1.45, .10], [1.02, 1.44, .10]], .013, 7, 'fer', (1.2, 1.2, 1.2, 1), .05)
+    for sg in (-1, 1):
+        d = np.array([0, -.42, sg * .72]); d /= np.linalg.norm(d); n = np.array([0, .72, sg * .42]); n /= np.linalg.norm(n)
+        for k in range(5):
+            x = -.98
+            while x < .96: w = min(f.r.uniform(.13, .24), .98 - x); w = .98 - x if .98 - x - w < .08 else w; o = np.array([x + w / 2, 2.42, 0]); f.planche(o + d * (k * .165 - .01) + n * .035, o + d * (k * .165 + .235) + n * .012, w - .007, .020, n, f.r.uniform(.72, 1.02)); x += w
+    b, _ = scan('polyhaven-models-containers-and-storage/wooden_bucket_01', .34, 'seau'); f.pose(b, np.eye(3), (.02, .84, .06)); return f
+
+
+def ficelle_x(f, x0, x1, y, r, tours, e): t = np.linspace(0, 1, tours * 14); a = t * tours * 6.283; f.tube(np.c_[x0 + (x1 - x0) * t, y + np.cos(a) * r, np.sin(a) * r], e, 6, 'corde', (1, 1, 1, 1), .05)
+
+
+def lanterne():
+    """Un poteau et sa lanterne de fer. La flamme est à (.34, 1.86, 0)."""
+    f = Forme(99); f.rondin((0, -.6, 0), (.0, 2.30, 0), .052, .044, 11, 7, 'ecorce', .10, 1.); f.rondin((-.08, 2.18, 0), (.46, 2.20, 0), .030, .026, 9, 4, 'ecorce', .08, 1.); f.rondin((.02, 1.86, 0), (.24, 2.17, 0), .022, .020, 8, 3, 'ecorce', .06, 1.); x = .34; T = (1.3, 1.28, 1.24, 1)
+    f.tube([[x, 2.18, 0], [x, 2.09, 0]], .005, 6, 'fer', T, .05)
+    for y, r in ((1.735, .088), (1.752, .078), (2.005, .082)): f.planche((x - r, y, 0), (x + r, y, 0), 2 * r, .016, (0, 1, 0), 1.1, 0, .004, 0, 'fer')
+    tour(f, [(.115, 2.012), (.070, 2.050), (.028, 2.078), (.012, 2.100)], 'fer', 4, (.2, 1.), T, rot('y', 45), (x, 0, 0))
+    for sx in (-1, 1):
+        for sz in (-1, 1): f.planche((x + sx * .070, 1.755, sz * .070), (x + sx * .070, 2.0, sz * .070), .013, .013, (0, 0, 1), 1.1, 0, .002, 0, 'fer')
+    tour(f, [(.018, 1.76), (.018, 1.815), (.0, 1.816)], 'papier', 12, (.2, 1.), (1.1, 1.08, .98, 1), np.eye(3), (x, 0, 0)); return f
+
+
+def scan_outil(dossier, mat, taille, tourne, main):
+    """Un vrai outil scanné, remis dans notre repère : le manche monte le long de Y, la tête vers -Z, la main à y = 0."""
+    f, _ = scan(dossier, None, mat); lo, hi = f.bornes(); f = Forme().pose(f, tourne, (0, 0, 0)); lo, hi = f.bornes(); k = taille / (hi[1] - lo[1]); P = np.vstack([np.vstack(l[0]) for l in f.m.values()]); bas = P[P[:, 1] < lo[1] + (hi[1] - lo[1]) * .35]; c = (bas.min(0) + bas.max(0)) / 2; return Forme().pose(f, np.eye(3) * k, (-c[0] * k, -lo[1] * k - main, -c[2] * k))
+
+
+def tarte():
+    """Une tarte dans sa croûte dorée, couverte de baies."""
+    f = Forme(106); r = f.r; tour(f, [(.002, 0), (.075, .0), (.092, .012), (.100, .032), (.097, .040), (.088, .038), (.084, .026)], 'pain', 60, (.10, 3.), (1., .95, .85, 1), creux=.05, nb=22); disque(f, .087, .027, 'fruit', (.16, .012, .030, 1), 1, 40)
+    for k in range(64): a = k * 2.39996; q = .080 * np.sqrt((k + .5) / 64); co = [(.52, .02, .035), (.45, .015, .05), (.10, .03, .16)][r.integers(3)]; boule(f, np.array([np.cos(a) * q, .031, np.sin(a) * q]), .0088 * r.uniform(.9, 1.1), np.array(co) * r.uniform(.8, 1.2), 'fruit', 1)
+    return f
+
+
+def lingot():
+    f = Forme(101)
+    for (x, y, z, a) in ((-.045, 0, 0, 4), (.045, 0, .006, -5), (0, .045, .0, 9)):
+        P = [(sx * (.036 if h else .042) , h * .042, sz * (.082 if h else .092)) for sx in (-1, 1) for sz in (-1, 1) for h in (0, 1)]; f.eclat([rot('y', a) @ np.array(q) + [x, y, z] for q in P], 'acier', 1., .25)
+    return f
+
+
+def minerai():
+    f = Forme(102); r = f.r
+    for k, (x, y, z, t) in enumerate(((0, 0, 0, .062), (.062, -.012, .030, .045), (-.050, -.012, .040, .042), (.018, .030, .012, .040))):
+        P = r.normal(size=(24, 3)); P /= np.linalg.norm(P, axis=1, keepdims=True); f.eclat(P * t * [1, .8, 1] * r.uniform(.8, 1.05, (24, 1)) + [x, y + .045, z], 'filon', 1.05, .16)
+    return f
+
+
+def gisement():
+    """Un gros rocher à facettes, traversé de veines rousses et de métal."""
+    f = Forme(103); r = f.r
+    for (x, y, z, t, n) in ((0, .30, 0, .62, 60), (.48, .16, .22, .40, 44), (-.44, .14, .24, .38, 44), (.10, .12, -.48, .42, 44), (-.28, .52, -.12, .30, 34), (.30, .46, -.10, .26, 30)):
+        P = r.normal(size=(n, 3)); P /= np.linalg.norm(P, axis=1, keepdims=True); q = P * t * [1, .92, 1] * r.uniform(.86, 1.06, (n, 1)); q = q @ rot('y', r.uniform(0, 90)).T; f.eclat(q + [x, y, z], 'filon', .92, 1.15)
+    return f
+
+
+def brasier():
+    """Le grand brasier des gardiens, au bord du cratère : une base de pierre et une vasque de fer de 3 m."""
+    f = Forme(104); rond_de_pierre(f, 1.95, 1.90, -1.6, .34, dedans=False, fond=.07); disque(f, 1.93, .335, 'dalle', (.75, .74, .72, 1), 1, 48, 1.5); rond_de_pierre(f, 1.05, .72, .33, 1.05, dedans=False, fond=.06)
+    t = np.linspace(-1.35, .30, 14); prof = [(max(.03, 1.52 * np.cos(q) ** .7), 1.72 + .78 * np.sin(q)) for q in t] + [(1.52, 1.98), (1.60, 2.02), (1.60, 2.08)]; tour(f, prof, 'fer', 64, (1.2, 8.), (1.15, 1.12, 1.08, 1)); tour(f, [(1.60, 2.08), (1.46, 2.08), (1.40, 1.96), (1.30, 1.62), (.9, 1.30), (.02, 1.18)], 'fer', 64, (1.2, 8.), (.40, .38, .37, 1))
+    for k in range(8): a = k / 8 * 6.283; c, z = np.cos(a), np.sin(a); f.tube([[c * 1.0, 1.02, z * 1.0], [c * 1.42, 1.22, z * 1.42], [c * 1.62, 1.62, z * 1.62], [c * 1.60, 2.06, z * 1.60]], .042, 7, 'fer', (1.1, 1.05, 1., 1), .2)
+    G = []
+    for k in range(4): _galets[60 + k] = 1; G.append(galet(2))
+    for k in range(9): a = k / 9 * 6.283 + .2; f.pose(G[k % 4], rot('y', f.r.uniform(0, 360)) * f.r.uniform(.8, 1.2), (np.cos(a) * 2.25, -.12, np.sin(a) * 2.25), (.86, .84, .82, 1))
+    return f
+
+
+def buches():
+    """Le tas de bois du brasier."""
+    f = Forme(105); r = f.r
+    for k in range(9): a = k / 9 * 6.283 + r.normal(0, .1); f.rondin((np.cos(a) * 1.10, 1.52, np.sin(a) * 1.10), (np.cos(a + 3.) * .12, 2.75 + r.uniform(-.1, .15), np.sin(a + 3.) * .12), .115, .090, 10, 5, 'ecorce', .15, .80)
+    for k in range(7): a = r.uniform(0, 6.283); f.rondin((np.cos(a) * 1.0, 1.50 + k * .05, np.sin(a) * 1.0), (-np.cos(a) * 1.0, 1.55 + k * .05, -np.sin(a) * 1.0), .10, .085, 9, 4, 'ecorce', .15, .75)
+    return f
+
+
 def sac():
     """Le sac laissé à l'endroit où on est mort."""
     f = Forme(37); coussin(f, np.array([0, .21, 0]), np.array([.25, .21, .20]), 'corde', .85, 18, 2.2, (.95, .85, .70, 1)); coussin(f, np.array([0, .43, 0]), np.array([.085, .07, .08]), 'corde', .8, 10, 3., (.95, .85, .70, 1)); a = np.linspace(0, 6.283 * 3, 48); f.tube(np.c_[np.cos(a) * .075, .385 + np.linspace(-.012, .012, 48), np.sin(a) * .070], .008, 6, 'corde', (.55, .48, .38, 1), .04); return f
@@ -579,7 +886,8 @@ def soupe():
 def mais_seul(): f = Forme(61); epi(f, np.array([-.085, .024, 0]), (1, 0, 0), .165, False, (19, 14)); return f
 
 
-TOUT = {'hache': hache, 'pioche': pioche, 'faucille': faucille, 'flambeau': flambeau, 'seau': seau, 'fondation': fondation, 'mur': mur, 'mur_porte': mur_porte, 'mur_fenetre': mur_fenetre, 'porte': porte, 'plancher': plancher, 'toit': toit, 'pignon': pignon, 'pignon_b': lambda: Forme().pose(pignon(), np.diag([-1., 1., 1.])), 'escalier': escalier, 'perron': perron, 'barriere': barriere, 'feu': feu, 'coffre': coffre, 'lit': lit, 'parcelle': parcelle, 'compost': compost, 'torche': torche, 'sac': sac,
+TOUT = {'hache': hache, 'pioche': pioche, 'faucille': faucille, 'flambeau': flambeau, 'seau': seau, 'fondation': fondation, 'mur': mur, 'mur_porte': mur_porte, 'mur_fenetre': mur_fenetre, 'porte': porte, 'plancher': plancher, 'toit': toit, 'pignon': pignon, 'pignon_b': lambda: Forme().pose(pignon(), np.diag([-1., 1., 1.])), 'escalier': escalier, 'perron': perron, 'barriere': barriere, 'feu': feu, 'coffre': coffre, 'lit': lit, 'parcelle': parcelle, 'compost': compost, 'torche': torche, 'sac': sac, 'tonneau': tonneau, 'table': table, 'chaise': chaise, 'etagere': etagere, 'epouvantail': epouvantail, 'caisse': caisse, 'carnet': carnet, 'mur_pierre': mur_pierre, 'mur_porte_pierre': mur_porte_pierre, 'mur_fenetre_pierre': mur_fenetre_pierre, 'pignon_pierre': pignon_pierre, 'pignon_pierre_b': lambda: Forme().pose(pignon_pierre(), np.diag([-1., 1., 1.])), 'fondation_pierre': fondation_pierre, 'toit_ardoise': toit_ardoise, 'four': four, 'marmite': marmite, 'puits': puits, 'lanterne': lanterne,
+        'hache_fer': lambda: scan_outil('polyhaven-models-tools-and-equipment/wooden_axe_03', 'hache_fer', .60, rot('y', 180), .205), 'pioche_fer': lambda: scan_outil('polyhaven-models-tools-and-equipment/picke_dirty_01', 'pioche_fer', .64, rot('y', 90), .210), 'arrosoir': lambda: scan('polyhaven-models-tools-and-equipment/watering_can_metal_01', .42, 'arrosoir')[0], 'gisement': gisement, 'brasier': brasier, 'buches': buches, 'ob_lingot': lingot, 'ob_tarte': tarte, 'ob_minerai': minerai,
         'plant_ble': ble, 'plant_mais': mais, 'plant_carotte': carotte, 'plant_patate': patate, 'plant_baies': baies_du_buisson,
         'ob_baie': lambda: grappe((.9, .9, .9)), 'ob_graine_ble': lambda: tas_de_graines((.36, .21, .065)), 'ob_graine_mais': lambda: tas_de_graines((.52, .28, .030), (.0092, .0058, .0085), 20), 'ob_graine_carotte': lambda: tas_de_graines((.20, .14, .060), (.0070, .0026, .0034), 40), 'ob_graine_patate': lambda: tas_de_graines((.30, .20, .095), (.0125, .0098, .0108), 12), 'ob_graine_baie': lambda: tas_de_graines((.9, .9, .9), (.0062, .0046, .0052), 30),
         'ob_fibre': fibre, 'ob_ble': gerbe, 'ob_pierre': caillou, 'ob_silex': silex, 'ob_compost': cailloux_de_compost, 'ob_gland': gland, 'ob_carotte': carottes, 'ob_soupe': soupe, 'ob_mais': mais_seul,

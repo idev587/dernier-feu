@@ -43,7 +43,7 @@ func joue() -> void:
 			m.ao_texture = m.roughness_texture
 	images_brutes(monde.get_node('Vegetation'))
 	# les objets fabriqués : on prépare leurs matières avec les images d'origine
-	for nom in ["bois", "ecorce", "corde", "paille", "terre", "pierre", "seau", "coffre", "patate", "banane", "pain", "bol"]: images_de(Modeles.matiere(nom))
+	for nom in Modeles.IMAGES: images_de(Modeles.matiere(nom))
 	for fo in monde.vegetation.scans.formes.values(): images_de(fo.surface_get_material(0))
 	memoire('images')
 	var e: Environment = monde.get_node('Ciel').environment
@@ -194,7 +194,7 @@ func joue() -> void:
 				var br: Bras = vue.get_node("Camera/Bras")
 				(br.tenue.droite if l[0] == "d" else br.tenue.gauche).repos = att
 			"O":                                    # outil factice dans la main : Ohache, Ofusil, Orien
-				essaie_un_outil(vue.get_node("Camera/Bras"), r)
+				vue.frappe.outil = r.trim_prefix("rien"); (vue.get_node("Camera/Bras") as Bras).prend(vue.frappe.outil)
 			"k", "l":                               # k = appuie sur une vraie touche, l = la relâche
 				var t := InputEventKey.new()
 				t.physical_keycode = OS.find_keycode_from_string(r)
@@ -243,7 +243,7 @@ func joue() -> void:
 				ch.place = Transform3D(Basis(Vector3.UP, deg_to_rad(float(l[3]) if l.size() > 3 else 0.0)), Vector3(float(l[1]), Carte.hauteur(float(l[1]), float(l[2])) + (0.1 if l[0] == "parcelle" else 0.0), float(l[2])))
 				var pi: Piece = monde.partie.batiments.pose(l[0], ch, {"espece": "chene", "age": 0.5})
 				if l.size() > 4: pi.culture.seme(l[4]); pi.culture.eau = 90.0; pi.culture.age = float(l[5]); pi.culture._process(0.0)
-			"E": construit_une_maison(r.split_floats(","))            # Ex,z,angle[,combien de murs]
+			"E": construit_une_maison(r.split_floats(","))            # Ex,z,angle[,combien de murs[,1 : en pierre]]
 			"$":                                    # la santé, la faim... : $faim,12
 				var l := r.split(",")
 				monde.partie.vie.set(l[0], float(l[1]))
@@ -274,6 +274,19 @@ func joue() -> void:
 				monde.journee.regle(true)
 				for i in 2: await process_frame
 				monde.air_du_biome(vue.camera.global_position, 0.0)
+			"g":                                    # gcolis,x,z,rareté · gfeu (le brasier brûle) · gcarnet,2 (va devant) · gfilon · gniveau,12
+				var gg := r.split(",")
+				match gg[0]:
+					"colis":
+						monde.partie.largage.envoie(int(gg[3]), Vector3(float(gg[1]), Carte.hauteur(float(gg[1]), float(gg[2])), float(gg[2])))
+						monde.partie.largage._descend = 0.999; monde.partie.largage._force = 1.0
+					"feu": monde.partie.dernier_feu.donne = {"planche": 200, "lingot": 20}; monde.partie.dernier_feu.allume = true; monde.partie.dernier_feu._force = 1.0; monde.partie.dernier_feu.montre()
+					"niveau": monde.partie.progres.niveau = int(gg[1]); monde.partie.progres.points = 3; monde.partie.progres.xp = 100.0; monde.partie.progres.change.emit()
+					"carnet", "filon":
+						var c: Node3D = monde.partie.carnets.tous[int(gg[1])] if gg[0] == "carnet" else monde.partie.gisements.tous.reduce(func(m, q): return q if q.global_position.distance_to(Carte.arrivee) < m.global_position.distance_to(Carte.arrivee) else m)
+						monde.partie.va(c.global_position + Vector3(1.6, 0.2, 2.2)); await process_frame; vue._process(0.0)
+						var de: Vector3 = c.global_position + Vector3.UP * 0.4 - (p.global_position + Vector3.UP * 1.65)
+						vue.lacet = atan2(-de.x, -de.z); vue.tangage = atan2(de.y, Vector2(de.x, de.z).length()); vue._process(0.0)
 			"R":                                    # RM ouvre la carte, Rr les réglages, R- ferme
 				if r == "M": monde.partie.plan.ouvre()
 				elif r == "r":
@@ -288,6 +301,7 @@ func joue() -> void:
 				if r != "": monde.partie.batir.choisit(Pieces.ORDRE.find(r))
 			"o":                                    # ouvre la fenêtre du sac (o), ou d'une pièce (ocoffre), ou ferme (o-)
 				if r == "-": monde.partie.fenetre.ferme()
+				elif r in ["toi", "defis"]: monde.partie.fenetre._page = r; monde.partie.fenetre.ouvre()
 				elif r == "": monde.partie.fenetre.ouvre()
 				else: monde.partie.fenetre.ouvre(monde.partie.batiments.libres.filter(func(q): return q.quoi == r)[0])
 			"i": printerr("pos ", p.global_position.snappedf(0.01), " v ", snappedf(p.vitesse_au_sol(), 0.01), " sol ", p.au_sol, " pause ", paused, " regard ", snappedf(rad_to_deg(vue.lacet), 0.1), ",", snappedf(rad_to_deg(vue.tangage), 0.1), " souris ", Input.mouse_mode, " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -368,39 +382,6 @@ func brute(n: String) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 
-# Des formes simples pour vérifier que les mains tiennent bien un outil. Ça n'existe pas dans le jeu.
-func essaie_un_outil(b: Bras, quoi: String) -> void:
-	var point: Node3D = b.cotes[1].prise.get_node("Point")
-	for x in point.get_children(): x.free()
-	if quoi == "rien":
-		b.change_tenue(Tenues.mains_vides())
-		return
-	var t := Tenues.mains_vides()
-	if quoi == "hache":
-		t.droite.repos = Tenues.tient(Vector3(.205, -.205, -.410), Vector3(-.30, .84, -.46), Vector3(-.40, -.30, -.86))
-		barre(point, .015, .50, Vector3(0, .13, 0), Color(.45, .30, .18))
-		boite(point, Vector3(.03, .10, .16), Vector3(0, .35, -.05), Color(.35, .36, .38))
-	else:
-		t.droite.repos = Tenues.tient(Vector3(.165, -.205, -.300), Vector3(-.02, .97, .22), Vector3(-.10, .06, -1.0))
-		t.gauche.repos = Tenues.tient(Vector3(-.055, -.225, -.560), Vector3(-.12, .10, -1.0), Vector3(-.60, .80, .0), .80)
-		boite(point, Vector3(.034, .055, .30), Vector3(0, .075, -.10), Color(.16, .17, .18))
-		boite(point, Vector3(.036, .09, .24), Vector3(0, .040, .17), Color(.36, .24, .15))
-		boite(point, Vector3(.038, .042, .26), Vector3(0, .060, -.37), Color(.36, .24, .15))
-		boite(point, Vector3(.018, .018, .50), Vector3(0, .090, -.48), Color(.12, .12, .13))
-		boite(point, Vector3(.028, .10, .034), Vector3(0, .0, .0), Color(.36, .24, .15))
-	b.change_tenue(t)
-
-func boite(parent: Node3D, taille: Vector3, place: Vector3, c: Color) -> void:
-	var m := BoxMesh.new(); m.size = taille; pose(parent, m, place, c)
-
-func barre(parent: Node3D, r: float, l: float, place: Vector3, c: Color) -> void:
-	var m := CylinderMesh.new(); m.top_radius = r; m.bottom_radius = r; m.height = l; pose(parent, m, place, c)
-
-func pose(parent: Node3D, m: Mesh, place: Vector3, c: Color) -> void:
-	var i := MeshInstance3D.new(); i.mesh = m; i.position = place; i.layers = 2; i.extra_cull_margin = 2
-	var a := StandardMaterial3D.new(); a.albedo_color = c; a.roughness = .6; a.use_fov_override = true; a.fov_override = 55; i.material_override = a; parent.add_child(i)
-
-
 var monde: Node
 var _groupes := ["rien", "herbe", "terrain", "eau", "touffes", "flore", "lointains", "bois", "feuilles", "rochers", "scans", "buissons"]
 
@@ -445,9 +426,13 @@ func construit_une_maison(v: PackedFloat64Array) -> void:
 		b.oriente(c, Pieces.genre(quoi), tours, t.basis.get_euler().y)
 		return b.pose(quoi, c)
 	var combien: int = int(v[3]) if v.size() > 3 else 99
-	for q in [[0, 0], [1, 0], [0, -1], [1, -1]]: pose_ici.call("fondation", ["sol", q[0], q[1], 0, 0])
+	var pierre := v.size() > 4 and v[4] > 0.5
+	for q in [[0, 0], [1, 0], [0, -1], [1, -1]]: pose_ici.call("fondation_pierre" if pierre else "fondation", ["sol", q[0], q[1], 0, 0])
 	pose_ici.call("perron", ["perron", 0, 0, 0, 0])
 	var suite := [["mur_porte", ["mur", 0, 0, 0, 1]], ["mur_fenetre", ["mur", 1, 0, 0, 1]], ["mur_fenetre", ["mur", 1, 0, 0, 0]], ["mur", ["mur", 1, -1, 0, 0]], ["mur", ["mur", 1, -2, 0, 1]], ["mur_fenetre", ["mur", 0, -2, 0, 1]], ["mur", ["mur", -1, -1, 0, 0]], ["mur", ["mur", -1, 0, 0, 0]],
 		["porte", ["porte", 0, 0, 0, 1]], ["toit", ["toit", 0, 0, 1, 0]], ["toit", ["toit", 1, 0, 1, 0]], ["toit", ["toit", 0, -1, 1, 0]], ["toit", ["toit", 1, -1, 1, 0]],
 		["pignon", ["mur", 1, 0, 1, 0]], ["pignon", ["mur", 1, -1, 1, 0]], ["pignon", ["mur", -1, 0, 1, 0]], ["pignon", ["mur", -1, -1, 1, 0]]]
-	for k in mini(combien, suite.size()): pose_ici.call(suite[k][0], suite[k][1])
+	for k in mini(combien, suite.size()):
+		var nom: String = suite[k][0]
+		if pierre: nom = {"toit": "toit_ardoise", "porte": "porte"}.get(nom, nom + "_pierre")
+		pose_ici.call(nom, suite[k][1])

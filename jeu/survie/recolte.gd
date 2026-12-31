@@ -121,6 +121,15 @@ func cherche(tolere := 0.12) -> void:
 		if texte != "":
 			cible = {"quoi": "piece", "piece": r.collider, "texte": texte}
 			return
+	if not r.is_empty() and r.collider is DernierFeu:
+		cible = {"quoi": "dernier_feu", "texte": r.collider.texte(), "ligne": r.collider.ligne()}
+		return
+	if not r.is_empty() and r.collider is Carnet:
+		cible = {"quoi": "carnet", "carnet": r.collider, "texte": "Lire le carnet" if not partie.carnets.lus.has(r.collider.numero) else "Relire le carnet"}
+		return
+	if not r.is_empty() and r.collider is Gisement:
+		cible = {"quoi": "gisement", "texte": "" if Objets.famille(partie.inventaire.outil()) == "pioche" else "Minerai de fer : il faut une pioche"}
+		return
 
 	var portee := minf(PORTEE, loin + 0.45)
 	var vegetation: Vegetation = partie.vegetation
@@ -134,7 +143,7 @@ func cherche(tolere := 0.12) -> void:
 			choix.quoi = essai[0]
 	# L'eau passe avant une plante qui est juste à côté du regard, et avant tout quand on tient le seau.
 	var eau := eau_devant(yeux, sens, minf(PORTEE_EAU, loin + 0.3))
-	if not eau.is_empty() and (choix.is_empty() or choix.ecart > -0.06 or partie.inventaire.outil() == "seau"):
+	if not eau.is_empty() and (choix.is_empty() or choix.ecart > -0.06 or Objets.famille(partie.inventaire.outil()) == "seau"):
 		cible = eau
 		return
 	if not choix.is_empty():
@@ -171,8 +180,9 @@ func eau_devant(yeux: Vector3, sens: Vector3, portee: float) -> Dictionary:
 		var p := yeux + sens * pas
 		var h := Carte.eau_douce(p.x, p.z)
 		if h > p.y:
-			var seau := partie.inventaire.outil() == "seau" and int(partie.inventaire.case_en_main().etat) < int(Objets.fiche("seau").eau)
-			return {"quoi": "eau", "place": Vector3(p.x, h, p.z), "texte": "Remplir le seau" if seau else "Boire"}
+			var outil := partie.inventaire.outil()
+			var seau := Objets.famille(outil) == "seau" and int(partie.inventaire.case_en_main().etat) < int(Objets.fiche(outil).eau)
+			return {"quoi": "eau", "place": Vector3(p.x, h, p.z), "texte": ("Remplir l'arrosoir" if outil == "arrosoir" else "Remplir le seau") if seau else "Boire"}
 		if p.y < 0.2 and Carte.eau(p.x, p.z) > p.y:
 			return {"quoi": "mer", "place": p, "texte": ""}
 		pas += 0.12
@@ -187,6 +197,10 @@ func agit() -> void:
 	match cible.quoi:
 		"piece":
 			cible.piece.agit(partie)
+		"dernier_feu":
+			partie.dernier_feu.agit()
+		"carnet":
+			partie.carnets.lis(cible.carnet.numero)
 		"plante", "buisson", "ble":
 			vue.frappe.geste("cueille")
 			# La main arrive sur la plante un court instant après l'appui.
@@ -199,7 +213,7 @@ func agit() -> void:
 				partie.a_fait("boire")
 				Sons.joue_ici(self, "boire", -9.0, randf_range(0.92, 1.08))
 			else:
-				partie.inventaire.case_en_main().etat = Objets.fiche("seau").eau
+				partie.inventaire.case_en_main().etat = Objets.fiche(partie.inventaire.outil()).eau
 				partie.inventaire.sac.change.emit()
 				vue.frappe.geste("plonge")
 				Sons.joue_ici(self, "eau", -8.0)
@@ -258,6 +272,7 @@ func donne(espece: String, place: Vector3, facteur := 1.0) -> void:
 	var couleur: String = COULEURS[posmod(hash(Vector2i(roundi(place.x * 0.05), roundi(place.z * 0.05))), 4)]
 	if randf() < 0.30:
 		couleur = COULEURS[randi() % 4]
+	partie.a_fait("plante")
 	var n := 0
 	for g: Array in GAINS.get(espece, []):
 		if randf() > g[3] * lerpf(1.0, facteur, 0.5):
@@ -267,7 +282,7 @@ func donne(espece: String, place: Vector3, facteur := 1.0) -> void:
 			quoi = "baie_" + couleur
 		elif quoi == "graine_baie":
 			quoi = "graine_" + couleur
-		partie.inventaire.ajoute(quoi, roundi(randi_range(g[1], g[2]) * facteur))
+		partie.inventaire.ajoute(quoi, maxi(partie.progres.plus(randi_range(g[1], g[2]) * facteur), 1))
 		if quoi == "planche":
 			PlancheVolante.lance(partie.monde, place + Vector3.UP * 0.2, Vector3.UP, 0.05 * n)
 		elif Objets.fiche(quoi).has("modele") and n < 3:

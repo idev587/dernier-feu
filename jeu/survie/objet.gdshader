@@ -6,6 +6,7 @@ uniform sampler2D couleur : source_color, repeat_enable, filter_linear_mipmap_an
 uniform sampler2D relief : repeat_enable, filter_linear_mipmap_anisotropic;       // pente x, pente y, rugosité
 uniform float champ = 0.0;
 uniform vec3 teinte : source_color = vec3(1.0);
+uniform float metal = 0.0;
 instance uniform vec4 voile : source_color, instance_index(0) = vec4(0.0);       // teinte par-dessus (pièce qu'on vise pour la démonter)
 instance uniform float mouille : instance_index(1) = 0.0;                         // la terre arrosée est plus sombre et brille un peu
 
@@ -27,4 +28,5 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.15;
 	ROUGHNESS = mix(clamp(r.b * 0.95, 0.42, 1.0), 0.38, mouille);
 	SPECULAR = 0.32;
+	METALLIC = metal * (1.0 - smoothstep(0.62, 0.85, r.b));      // la rouille ne brille pas
 }

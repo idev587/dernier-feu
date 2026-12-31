@@ -23,6 +23,15 @@ const OBJECTIFS := [
 	["Fais ta première récolte", "recolter", 1],
 	["Cuis un pain au feu de camp  (3 gerbes de blé)", "fabriquer_pain", 1],
 	["Fabrique un lit : tu reviendras là si tu meurs", "dormir", 1],
+	["Suis une colonne de lumière et ouvre un colis", "balise", 1],
+	["Explore l'île : trouve 4 lieux  (M : la carte)", "lieu", 4],
+	["Lis un vieux carnet, posé sur des pierres", "carnet", 1],
+	["Construis un four  (niveau 5)", "four", 1],
+	["Trouve du minerai de fer dans les montagnes  (pioche)", "minerai", 10],
+	["Fonds des lingots de fer dans ton four", "lingot", 5],
+	["Fabrique un outil en fer  (niveau 8)", "outil_en_fer", 1],
+	["Cuisine un vrai plat dans une marmite", "plat_de_marmite", 1],
+	["Rallume le dernier feu, au sommet du volcan", "dernier_feu", 1],
 ]
 
 static var temps := 0.0                 # secondes jouées depuis le début de la partie
@@ -43,6 +52,11 @@ var fenetre: Fenetre
 var ecran_de_mort: EcranDeMort
 var exploration: Exploration
 var plan: Plan
+var progres: Progres
+var gisements: Gisements
+var carnets: Carnets
+var largage: Largage
+var dernier_feu: DernierFeu
 
 var lit: Piece = null
 var fait := {}                          # objectif → combien de fois
@@ -50,6 +64,7 @@ var fait := {}                          # objectif → combien de fois
 var _prochaine := CHAQUE
 var _etape := 0
 var _molette := 0.0
+var _jour := 0
 var _soir := 0                          # on prévient une fois par jour que la nuit arrive
 var _prevenu := {}                      # faim, soif : on prévient une fois, quand ça devient bas
 var _joue_ici := false                  # vrai une fois la partie vraiment commencée
@@ -88,6 +103,29 @@ func installe(monde_: Node3D) -> void:
 	vue.add_child(batir)
 	vue.frappe.partie = self
 
+	progres = Progres.new()
+	progres.partie = self
+	monde.add_child(progres)
+	progres.monte.connect(func(n: int) -> void:
+		var neuf := Progres.nouveautes(n)
+		tableau.annonce("Niveau %d" % n, "1 point à dépenser (Tab)" + ("   ·   Débloqué : " + ", ".join(neuf) if not neuf.is_empty() else ""))
+		Sons.joue_ici(self, "fini", -9.0, 1.25))
+	progres.defi.connect(func(nom: String, n: int) -> void:
+		tableau.dit("Défi réussi : %s %s   ·   +%d d'expérience" % [nom, ["I", "II", "III"][n - 1], int(Progres.PRIX[n - 1])])
+		Sons.joue_ici(self, "fini", -11.0, 1.0))
+	gisements = Gisements.new()
+	monde.add_child(gisements)
+	carnets = Carnets.new()
+	carnets.partie = self
+	monde.add_child(carnets)
+	largage = Largage.new()
+	largage.partie = self
+	monde.add_child(largage)
+	dernier_feu = DernierFeu.new()
+	dernier_feu.partie = self
+	dernier_feu.position = Vector3(-229.2, Carte.hauteur(-229.2, 690.0), 690.0)
+	monde.add_child(dernier_feu)
+
 	exploration = Exploration.new()
 	exploration.partie = self
 	monde.add_child(exploration)
@@ -117,21 +155,33 @@ func installe(monde_: Node3D) -> void:
 	monde.add_child(ecran_de_mort)
 
 	vue.frappe.gagne.connect(func(quoi: String, combien: int) -> void:
+		combien = progres.plus(combien)
 		inventaire.ajoute(quoi, combien)
 		if quoi == "planche":
 			a_fait("bois"))
 	inventaire.change.connect(avis.montre)
 	inventaire.change.connect(func(quoi: String, n: int, _t: int) -> void:
-		if n > 0 and quoi in ["pierre", "fibre", "silex"]:
+		if n > 0 and quoi in ["pierre", "fibre", "silex", "minerai"]:
 			a_fait(quoi, n))
 	inventaire.deborde.connect(func(quoi: String, n: int) -> void: pose_un_sac([{"quoi": quoi, "combien": n}]))
 	inventaire.fabriquee.connect(func(quoi: String) -> void:
+		var recette: Dictionary = Recettes.LISTE[Recettes.LISTE.find_custom(func(l: Dictionary) -> bool: return l.quoi == quoi)]
+		if quoi == "lingot":
+			a_fait("lingot")
+		elif Objets.genre(quoi) == Objets.Genre.NOURRITURE:
+			a_fait("plat")
+			if recette.ou == "marmite":
+				a_fait("plat_de_marmite")
+		else:
+			a_fait("fabriquer", 1, prix(recette.cout))
+		if quoi.ends_with("_fer"):
+			a_fait("outil_en_fer")
 		var ou := inventaire.sac.cases.slice(0, Inventaire.BARRE).find_custom(func(c: Variant) -> bool: return c != null and c.quoi == quoi)
 		if Objets.genre(quoi) == Objets.Genre.OUTIL and ou >= 0:
 			tableau.dit("%s : touche %d" % [Objets.nom(quoi), ou + 1]))
 	inventaire.plein.connect(func() -> void: tableau.dit("Ton sac est plein"))
 	inventaire.casse.connect(func(quoi: String) -> void:
-		tableau.dit("%s s'est cassé%s" % [Objets.nom(quoi), "e" if quoi in ["hache", "pioche", "faucille"] else ""] if quoi != "flambeau" else "Ta torche s'est éteinte")
+		tableau.dit("%s s'est cassé%s" % [Objets.nom(quoi), "e" if Objets.famille(quoi) in ["hache", "pioche", "faucille"] else ""] if quoi != "flambeau" else "Ta torche s'est éteinte")
 		Sons.joue_ici(self, "casse", -10.0))
 	inventaire.en_main.connect(func(quoi: String) -> void:
 		vue.frappe.outil = quoi
@@ -153,6 +203,12 @@ func _process(delta: float) -> void:
 	ble.suis(joueur.global_position)
 	previens()
 	brule_la_torche(delta)
+	if Journee.jours != _jour:
+		if _jour > 0 and Journee.jours > _jour:
+			a_fait("nuit")
+		_jour = Journee.jours
+	if _assise != null:
+		reste_assis(delta)
 	_prochaine -= delta
 	if _prochaine <= 0.0:
 		_prochaine = CHAQUE
@@ -309,7 +365,13 @@ func sert_le_seau() -> void:
 		tableau.dit("L'eau de mer est salée")
 		return
 	if seau.etat <= 0:
-		tableau.dit("Le seau est vide : remplis-le dans l'eau douce")
+		tableau.dit("C'est vide : remplis-le dans l'eau douce, un puits ou un tonneau")
+		return
+	if c.get("quoi", "") == "piece" and c.piece.quoi in ["tonneau", "puits"]:
+		recolte._repete = 0.0
+		recolte.agit()
+		return
+	if seau.quoi == "arrosoir" and arrose_autour(seau):
 		return
 	if c.get("quoi", "") == "piece" and c.piece.culture:
 		if c.piece.culture.eau >= 90.0:
@@ -318,7 +380,7 @@ func sert_le_seau() -> void:
 		c.piece.culture.arrose()
 		seau.etat -= 1
 		inventaire.sac.change.emit()
-		vue.frappe.geste("plonge")
+		vue.frappe.geste("verse")
 		Sons.joue(self, "eau", c.piece.global_position, -10.0, 1.15)
 		Effets.gouttes(monde, c.piece.global_position + Vector3.UP * 0.7, 26)
 		a_fait("arroser")
@@ -332,6 +394,60 @@ func sert_le_seau() -> void:
 		a_fait("boire")
 
 
+## L'arrosoir mouille toutes les parcelles devant nous d'un seul geste.
+func arrose_autour(seau: Dictionary) -> bool:
+	var vue: Vue = joueur.get_node("Vue")
+	var sens := -vue.camera.global_basis.z
+	var milieu := joueur.global_position + Vector3(sens.x, 0, sens.z).normalized() * 2.4
+	var n := 0
+	for p in batiments.pieces_autour(milieu, 3.6):
+		if p.culture and p.culture.eau < 90.0 and seau.etat > 0:
+			p.culture.arrose()
+			p.culture.arrose()
+			seau.etat -= 1
+			n += 1
+			Effets.gouttes(monde, p.global_position + Vector3.UP * 0.7, 22)
+	if n == 0:
+		return false
+	inventaire.sac.change.emit()
+	vue.frappe.geste("verse")
+	Sons.joue(self, "eau", milieu, -12.0, 1.3)
+	a_fait("arroser", n)
+	return true
+
+
+# ---------------------------------------------------------------- s'asseoir
+var _assise: Piece = null
+
+func assois(p: Piece) -> void:
+	_assise = p
+	joueur.vol = false
+	tableau.dit("Tu te reposes  ·  avance pour te lever")
+
+
+## Assis, on récupère vite. Le moindre pas nous relève.
+func reste_assis(delta: float) -> void:
+	if not is_instance_valid(_assise) or not vie.vivant or Input.get_vector("gauche", "droite", "avance", "recule").length() > 0.2 or Input.is_action_just_pressed("sauter"):
+		if is_instance_valid(_assise):
+			joueur.global_position = _assise.global_transform * Vector3(0, 0.05, 0.62)
+			joueur.velocity = Vector3.ZERO
+		joueur.assis = false
+		_assise = null
+		return
+	joueur.assis = true
+	joueur.global_position = _assise.global_transform * Vector3(0, -0.50, 0.06)
+	joueur.velocity = Vector3.ZERO
+	vie.endurance = minf(vie.endurance + 25.0 * delta, vie.endurance_max)
+	vie.sante = minf(vie.sante + 1.2 * delta, vie.sante_max)
+
+
+static func prix(cout: Dictionary) -> float:
+	var total := 0.0
+	for q: String in cout:
+		total += cout[q] * {"fibre": 0.4, "lingot": 5.0, "silex": 1.5}.get(q, 1.0)
+	return total
+
+
 ## Un arbre planté est devenu grand : il devient un arbre comme les autres, qu'on peut couper.
 func arbre_adulte(p: Piece) -> void:
 	var a := vegetation.ajoute_un_arbre(p.espece, p.global_position, p.global_rotation.y, p.taille_de_l_arbre())
@@ -342,11 +458,14 @@ var plantes: Array[Vegetation.Plant] = []       # les arbres plantés par le jou
 
 
 # ---------------------------------------------------------------- objectifs
-func a_fait(quoi: String, combien := 1) -> void:
+func a_fait(quoi: String, combien := 1, valeur := 0.0) -> void:
+	progres.a_fait(quoi, combien, valeur)
 	if quoi in ["fabriquer_hache", "fabriquer_pioche"]:
 		quoi = "outils"
-	elif quoi in ["mur", "mur_porte", "mur_fenetre", "toit"]:
+	elif quoi in ["mur", "mur_porte", "mur_fenetre", "toit", "mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "toit_ardoise"]:
 		quoi = "murs"
+	elif quoi == "fondation_pierre":
+		quoi = "fondation"
 	fait[quoi] = fait.get(quoi, 0) + combien
 	while _etape < OBJECTIFS.size() and fait.get(OBJECTIFS[_etape][1], 0) >= OBJECTIFS[_etape][2]:
 		_etape += 1
@@ -390,6 +509,10 @@ func reperes() -> Array:
 	for p in batiments.libres:
 		if p.quoi == "sac" and is_instance_valid(p) and p.sac != null and not p.sac.est_vide():
 			l.append(["sac", p.global_position, Color(1.0, 0.55, 0.45)])
+	if not largage.repere().is_empty():
+		l.append(largage.repere())
+	if carnets.lus.has(11) and not dernier_feu.allume or dernier_feu.allume:
+		l.append(["feu", dernier_feu.global_position, Color(1.0, 0.55, 0.22)])
 	if exploration.repere != Vector3.INF:
 		l.append(["repere", exploration.repere, Color(0.55, 0.85, 1.0)])
 	return l
@@ -423,7 +546,6 @@ func dort(p: Piece) -> void:
 	t.tween_property(fond, "color:a", 0.0, 1.6)
 	t.tween_callback(noir.queue_free)
 	tableau.annonce("Jour %d" % Journee.jours, "Tu as bien dormi")
-	a_fait("nuit")
 
 
 ## Fait avancer le monde d'un coup : l'heure, la pluie, ce qui pousse, le feu, la faim.
@@ -443,8 +565,8 @@ func passe_le_temps(secondes: float, en_dormant := false) -> void:
 			p.age = minf(p.age + secondes / Piece.DUREE_ARBRE, 0.999)
 			p.montre_l_arbre()
 	if en_dormant:
-		vie.sante = minf(vie.sante + 60.0, 100.0)
-		vie.endurance = 100.0
+		vie.sante = minf(vie.sante + 60.0, vie.sante_max)
+		vie.endurance = vie.endurance_max
 		vie.faim = maxf(vie.faim - 100.0 * secondes / Vie.DUREE_FAIM * 0.5, minf(vie.faim, 15.0))
 		vie.soif = maxf(vie.soif - 100.0 * secondes / Vie.DUREE_SOIF * 0.5, minf(vie.soif, 15.0))
 
@@ -525,7 +647,7 @@ func enregistre() -> void:
 		"place": joueur.global_position if vie.vivant else Carte.arrivee, "lacet": (joueur.get_node("Vue") as Vue).lacet, "vol": joueur.vol, "vivant": vie.vivant,
 		"vie": vie.donnees(), "sac": inventaire.sac.donnees(), "choisi": inventaire.choisi,
 		"batiments": batiments.donnees(), "coupes": coupes, "rocs": rocs, "fait": fait,
-		"ciel": Meteo.donnees(), "exploration": exploration.donnees(),
+		"ciel": Meteo.donnees(), "exploration": exploration.donnees(), "progres": progres.donnees(), "gisements": gisements.donnees(), "carnets": carnets.lus.keys(), "dernier_feu": dernier_feu.donnees(), "colis": largage.reste,
 		"plantes": plantes.filter(func(p: Vegetation.Plant) -> bool: return not coupes.has(Vector2(p.place.x, p.place.z))).map(func(p: Vegetation.Plant) -> Dictionary: return {"espece": p.espece, "place": p.place, "angle": p.angle, "taille": p.taille}),
 	}
 	# D'abord dans un fichier à côté : si le PC s'éteint au milieu, l'ancienne sauvegarde reste bonne.
@@ -563,6 +685,15 @@ func reprend() -> void:
 	exploration.reprend(d.get("exploration", {}))
 	inventaire.sac.reprend(d.sac)
 	batiments.reprend(d.batiments)
+	if d.has("progres"):
+		progres.reprend(d.progres)
+	else:                                              # une partie d'avant les niveaux : ce qui est déjà fait compte
+		progres.gagne(batiments.toutes().size() * 7.0 + d.coupes.size() * 25.0 + d.rocs.size() * 8.0 + d.temps * 0.05)
+	gisements.reprend(d.get("gisements", []))
+	for i: int in d.get("carnets", []):
+		carnets.lus[i] = true
+	dernier_feu.reprend(d.get("dernier_feu", {}))
+	largage.reste = d.get("colis", largage.reste)
 
 	# Les arbres coupés ne sont plus là, ceux qu'on a plantés y sont.
 	var coupes := {}

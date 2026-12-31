@@ -2,13 +2,15 @@ class_name Bras
 extends Node3D
 ## Les deux bras qu'on voit à l'écran.
 ##
-## Les poses viennent de tenues.gd. Ici, on mélange les poses (repos, marche, course, saut),
-## puis on calcule l'épaule, le coude et chaque doigt pour que le bras suive.
+## Les poses des mains libres viennent de tenues.gd : ici, on les mélange (repos, marche, course, saut).
+## Avec un outil, c'est maniement.gd qui décide où il est, et les mains se posent exactement sur le manche.
+## Ensuite on calcule l'épaule, le coude et chaque doigt pour que le bras suive.
 
 
 class Cote:
 	var signe: float            # -1 à gauche, 1 à droite
-	var prise: BoneAttachment3D # le creux de la main : on y accrochera les outils
+	var tient := 0.0            # 1 : la main est refermée sur l'outil
+	var droit := Vector3.ZERO   # vers où vont les doigts autour du manche
 	var avant: Tenues.Attitude  # pose d'où on vient quand on change de tenue
 	var change := 1.0           # 0 = on vient de changer de tenue, 1 = c'est fini
 	var actuelle: Tenues.Attitude
@@ -29,9 +31,13 @@ const POUCE := 0.42
 const EPAULE := Vector3(0.185, -0.235, 0.055)
 
 const CHAMP_DES_BRAS := 55.0         # les bras ont leur propre angle de vue : pas de mains étirées
+const CREUX := Vector2(0.082, 0.030) # du poignet au creux de la main : le long des doigts, puis côté paume
+const SERRE := [1.15, 1.17, 1.20, 1.24, 0.60]      # les doigts refermés sur un manche
 
 var tenue := Tenues.mains_vides()
-var _outils := {}                    # nom → modèle dans la main
+var maniement := Maniement.new()
+var modeles := {}                    # nom → modèle dans la main
+var _suivant := ""                   # l'outil à sortir quand l'autre sera rangé
 
 var temps := 0.0
 var en_l_air := 0.0
@@ -87,7 +93,6 @@ func prepare(lettre: String, signe: float) -> Cote:
 	c.place = depart.poignet * Vector3(signe, 1, 1)
 	c.pointe = depart.pointe * Vector3(signe, 1, 1)
 	c.dos = depart.dos * Vector3(signe, 1, 1)
-	c.prise = cree_la_prise("main_" + lettre, signe)
 	return c
 
 
@@ -95,45 +100,39 @@ func main_de(c: Cote) -> Tenues.Main:
 	return tenue.droite if c.signe > 0.0 else tenue.gauche
 
 
-## Un point dans le creux de la main, orienté comme un outil posé devant soi :
-## Y vers le haut du manche (côté pouce), -Z vers l'avant (là où pointent les doigts).
-func cree_la_prise(os: String, signe: float) -> BoneAttachment3D:
-	var creux := BoneAttachment3D.new()
-	creux.bone_name = os
-	squelette.add_child(creux)
-	var haut := Vector3(-signe, 0.10, 0.0).normalized()
-	var arriere := Vector3(-0.10 * signe, -1.0, 0.0).normalized()
-	var point := Node3D.new()
-	point.name = "Point"
-	point.transform = Transform3D(Basis(haut.cross(arriere), haut, arriere), Vector3(0, 0.082, -0.030))
-	creux.add_child(point)
-	return creux
-
-
-## Passe en douceur à une autre tenue (prendre une hache, ranger un fusil…).
-func change_tenue(nouvelle: Tenues.Tenue) -> void:
-	for c in cotes:
-		c.avant = c.actuelle
-		c.change = 0.0
-	tenue = nouvelle
-
-
-## Prend un outil dans la main droite ("" : range tout). Chaque modèle est fabriqué une seule fois, puis montré ou caché.
+## Prend un outil ("" : range tout). Celui qu'on tenait redescend d'abord sous l'écran.
 func prend(outil: String) -> void:
-	change_tenue(Tenues.avec(outil))
-	for nom: String in _outils:
-		_outils[nom].visible = nom == outil
-	if outil == "":
+	_suivant = outil
+	if maniement.outil == "":
+		sors_le_suivant()
+	elif maniement.outil != outil or maniement.range_:
+		maniement.range_le()
+
+
+## Chaque modèle est fabriqué une seule fois, puis montré ou caché.
+func sors_le_suivant() -> void:
+	if modeles.has(maniement.outil):
+		modeles[maniement.outil].visible = false
+	maniement.outil = ""
+	if _suivant == "":
+		for c in cotes:                     # les mains reviennent doucement à leur place
+			c.avant = c.actuelle
+			c.change = 0.0
 		return
-	if not _outils.has(outil):
-		var modele := Modeles.en_main(outil)
-		if outil == "seau":             # on le tient par l'anse : elle est couchée dans la paume
+	if not modeles.has(_suivant):
+		var porte := Node3D.new()
+		var modele := Modeles.en_main(_suivant)
+		if _suivant == "seau":              # on le tient par l'anse : elle est couchée dans la paume
 			modele.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)) * 0.62, Vector3(-0.004, 0, 0))
-		elif outil == "flambeau":
+		elif _suivant == "arrosoir":        # par la poignée de derrière, le bec devant
+			modele.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -0.082, -0.195))
+		elif _suivant == "flambeau":
 			modele.add_child(Flambeau.new())
-		cotes[1].prise.get_node("Point").add_child(modele)
-		_outils[outil] = modele
-	cotes[1].place += Vector3(0.05, -0.30, 0.10)      # il arrive par le bas
+		porte.add_child(modele)
+		squelette.add_child(porte)
+		modeles[_suivant] = porte
+	modeles[_suivant].visible = true
+	maniement.prends(_suivant)
 
 
 func _process(delta: float) -> void:
@@ -145,8 +144,63 @@ func _process(delta: float) -> void:
 	monte = lerpf(monte, 0.5 if j.vol else smoothstep(-2.5, 2.5, j.velocity.y), 1.0 - exp(-10.0 * delta))
 	regard = regard.lerp((vue.souris * 0.00042).limit_length(0.05), 1.0 - exp(-11.0 * delta))
 
+	if maniement.est_range():
+		sors_le_suivant()
+	if maniement.outil != "":
+		maniement.avance(delta, vue, en_l_air, monte, regard)
+		modeles[maniement.outil].transform = maniement.place
+
 	for c in cotes:
-		place_le_bras(c, attitude(c, delta), delta)
+		var libre := attitude(c, delta)
+		tiens_l_outil(c, delta)
+		if c.tient <= 0.0:
+			place_le_bras(c, libre, delta)
+			continue
+		var k := smoothstep(0.0, 1.0, c.tient)
+		var prise := main_sur_le_manche(c, maniement.droite if c.signe > 0.0 else Maniement.GAUCHE)
+		c.actuelle = prise
+		place_le_bras(c, libre.melange(prise, k), delta, k)
+
+
+## La main droite tient toujours l'outil. La gauche tient la hache et la pioche, sauf quand elle ramasse, mange ou boit.
+func tiens_l_outil(c: Cote, delta: float) -> void:
+	if maniement.outil == "":
+		c.tient = 0.0
+	elif c.signe > 0.0:
+		c.tient = 1.0
+	else:
+		var veut := maniement.gauche if c.coup == null else 0.0
+		c.tient = move_toward(c.tient, veut, delta / 0.16)
+
+
+## Referme la main sur le manche, à cette hauteur. L'avant-bras décide de l'angle du poignet : il reste le plus droit possible.
+## Comme partout, on raisonne sur la main droite ; la gauche est son miroir.
+func main_sur_le_manche(c: Cote, ici: float) -> Tenues.Attitude:
+	var miroir := Vector3(c.signe, 1, 1)
+	var point := (maniement.place * Vector3(0, ici, 0)) * miroir
+	var manche := maniement.place.basis.y.normalized() * miroir
+	var bras_ := (point - coude(EPAULE, point, c, maniement.coudes, 1.0)).normalized()
+	# Quand l'avant-bras est presque dans l'axe du manche, la main garde l'angle qu'elle avait : sinon elle se retournerait d'un coup.
+	var droit := bras_ - manche * bras_.dot(manche)
+	droit = (droit + (c.droit - manche * c.droit.dot(manche)) * 0.6 * (1.0 - smoothstep(0.25, 0.65, droit.length()))).normalized()
+	c.droit = droit
+	var penche := clampf(asin(clampf(bras_.dot(manche), -1.0, 1.0)) * 0.55, -0.16, 0.42)      # le poignet se plie un peu, pas plus
+	var doigts := droit * cos(penche) + manche * sin(penche)
+	var dos := (droit * sin(penche) - manche * cos(penche)).cross(doigts)
+	var a := Tenues.Attitude.new(point - doigts * CREUX.x + dos * CREUX.y, doigts, dos, SERRE, -0.15)
+	return a
+
+
+## Où tombe le coude quand le poignet est là. ecarte : 0 le long du corps, 1 levé sur le côté.
+func coude(epaule: Vector3, poignet: Vector3, c: Cote, ecarte: float, signe: float) -> Vector3:
+	var vers := poignet - epaule
+	var d := clampf(vers.length(), 0.12, (c.l1 + c.l2) * 0.995)
+	var axe := vers.normalized()
+	var long := (c.l1 * c.l1 - c.l2 * c.l2 + d * d) / (2.0 * d)
+	var haut := sqrt(maxf(c.l1 * c.l1 - long * long, 0.0001))
+	var bas := Vector3((0.62 + 0.85 * ecarte) * signe, -1.0, 0.18)
+	bas = (bas - axe * bas.dot(axe)).normalized()
+	return epaule + axe * long + bas * haut
 
 
 func attitude(c: Cote, delta: float) -> Tenues.Attitude:
@@ -194,8 +248,6 @@ func frappe_avec(c: Cote, a: Tenues.Attitude) -> Tenues.Attitude:
 	a = a.melange(Tenues.garde(), vue.frappe.garde() * 0.75 * (1.0 - part))
 	if c.autre:
 		a.poignet += Vector3(0.012, 0.010, 0.050) * c.autre.torse * c.autre.poids * (1.0 - part)
-		if vue.frappe.outil != "" and c.signe < 0.0:        # la main gauche s'écarte de l'outil qui passe
-			a.poignet += Vector3(0.050, -0.110, 0.070) * c.autre.poids * maxf(c.autre.torse, 0.0) * (1.0 - part)
 	if c.coup:
 		a = a.melange(c.coup.main, part)
 
@@ -206,11 +258,12 @@ func frappe_avec(c: Cote, a: Tenues.Attitude) -> Tenues.Attitude:
 	return a
 
 
-func place_le_bras(c: Cote, a: Tenues.Attitude, delta: float) -> void:
+## tient : à 1, la main est sur l'outil. Il est déjà placé au millimètre : pas de ressort, pas de retard.
+func place_le_bras(c: Cote, a: Tenues.Attitude, delta: float, tient := 0.0) -> void:
 	var miroir := Vector3(c.signe, 1, 1)
 	var vise := a.poignet * miroir
-	vise += Vector3(-regard.x, regard.y, 0.0) * 0.55
-	vise.y += vue.choc * 0.55
+	vise += Vector3(-regard.x, regard.y, 0.0) * 0.55 * (1.0 - tient)
+	vise.y += vue.choc * 0.55 * (1.0 - tient)
 
 	# Ressort : le poignet rattrape sa place avec un léger retard, comme un vrai bras.
 	var pas_ := minf(delta, 0.033)
@@ -219,35 +272,33 @@ func place_le_bras(c: Cote, a: Tenues.Attitude, delta: float) -> void:
 	var suit := 1.0 - exp(-15.0 * delta)
 
 	# Un coup de poing part d'un trait : le ressort s'efface.
-	var vif := c.coup.poids if c.coup else 0.0
+	var vif := maxf(c.coup.poids if c.coup else 0.0, tient)
 	c.place = c.place.lerp(vise, vif)
 	c.elan *= 1.0 - vif
 	suit = maxf(suit, vif)
-	c.pointe = c.pointe.lerp(a.pointe.normalized() * miroir + Vector3(-regard.x, regard.y, 0) * 2.2, suit)
-	c.dos = c.dos.lerp(a.dos.normalized() * miroir + Vector3(regard.x * 2.0, 0, 0), suit)
+	var mou := 1.0 - tient
+	c.pointe = c.pointe.lerp(a.pointe.normalized() * miroir + Vector3(-regard.x, regard.y, 0) * 2.2 * mou, suit)
+	c.dos = c.dos.lerp(a.dos.normalized() * miroir + Vector3(regard.x * 2.0, 0, 0) * mou, suit)
 
 	# Épaule, coude, poignet : un triangle dont on connaît les trois côtés.
 	var epaule := EPAULE
-	var ecarte := 0.0
+	var ecarte := maniement.coudes * tient
 	if c.coup:
 		var loin := maxf(vue.frappe.distance - Frappe.BONNE_DISTANCE, 0.0) * c.coup.tendu
 		epaule += (c.coup.epaule + Vector3(0, 0, -loin)) * c.coup.poids
-		ecarte = c.coup.coude * c.coup.poids
+		ecarte = maxf(ecarte, c.coup.coude * c.coup.poids)
 	if c.autre:
 		epaule.z += 0.045 * c.autre.torse * c.autre.poids
 	epaule *= miroir
+	var trop_loin := (c.place - epaule).length() - (c.l1 + c.l2) * 0.985
+	if tient > 0.0 and trop_loin > 0.0:                 # le corps se penche : la main ne lâche jamais le manche
+		epaule += (c.place - epaule).normalized() * trop_loin * tient
 	var vers := c.place - epaule
-	var d := clampf(vers.length(), 0.12, (c.l1 + c.l2) * 0.995)
-	var axe := vers.normalized()
-	var poignet := epaule + axe * d
-	var long := (c.l1 * c.l1 - c.l2 * c.l2 + d * d) / (2.0 * d)
-	var haut := sqrt(maxf(c.l1 * c.l1 - long * long, 0.0001))
-	var bas := Vector3((0.62 + 0.85 * ecarte) * c.signe, -1.0, 0.18)
-	bas = (bas - axe * bas.dot(axe)).normalized()
-	var coude := epaule + axe * long + bas * haut
+	var poignet := epaule + vers.normalized() * clampf(vers.length(), 0.12, (c.l1 + c.l2) * 0.995)
+	var pli := coude(epaule, c.place, c, ecarte, c.signe)
 
-	var y1 := (coude - epaule).normalized()
-	var y2 := (poignet - coude).normalized()
+	var y1 := (pli - epaule).normalized()
+	var y2 := (poignet - pli).normalized()
 	var charniere := y1.cross(y2).normalized()
 
 	var b1 := repere(y1, y1.cross(charniere))
@@ -258,8 +309,8 @@ func place_le_bras(c: Cote, a: Tenues.Attitude, delta: float) -> void:
 	var neutre := y2.cross(charniere).rotated(y2, c.torsion)
 	var dos := (c.dos - y2 * c.dos.dot(y2)).normalized()
 	var angle := neutre.signed_angle_to(dos, y2)
-	squelette.set_bone_global_pose(c.os["avant"], Transform3D(repere(y2, neutre.rotated(y2, angle * 0.28)), coude))
-	squelette.set_bone_global_pose(c.os["avant2"], Transform3D(repere(y2, neutre.rotated(y2, angle * 0.78)), coude.lerp(poignet, 0.5)))
+	squelette.set_bone_global_pose(c.os["avant"], Transform3D(repere(y2, neutre.rotated(y2, angle * 0.28)), pli))
+	squelette.set_bone_global_pose(c.os["avant2"], Transform3D(repere(y2, neutre.rotated(y2, angle * 0.78)), pli.lerp(poignet, 0.5)))
 	squelette.set_bone_global_pose(c.os["main"], Transform3D(repere(c.pointe.normalized(), c.dos), poignet))
 
 	plie_les_doigts(c, a)

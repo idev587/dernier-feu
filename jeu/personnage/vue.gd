@@ -127,6 +127,8 @@ func secoue(delta: float) -> void:
 	var f := _secousse * _secousse * (1.0 if Options.secousses else 0.0)
 	var b := Vector3(sin(_temps * 53.0) + sin(_temps * 31.0 + 1.0), sin(_temps * 47.0 + 2.0) + sin(_temps * 29.0), sin(_temps * 41.0 + 4.0)) * f
 	camera.position += Vector3(-corps.x * 0.020 + b.x * 0.010, -corps.y * 0.014 + b.y * 0.012, -corps.y * 0.055)
+	if frappe.bras.maniement.outil != "":              # avec un outil, la tête accompagne le geste
+		camera.rotation += frappe.bras.maniement.corps * (PI / 180.0)
 	camera.rotation += Vector3(_coup.y * 0.55 - corps.y * 0.012 + b.y * 0.010, _coup.x * 0.40 + corps.x * 0.021 + b.x * 0.008, -corps.x * 0.019 + b.z * 0.012)
 
 

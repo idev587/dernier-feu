@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 	if graine == "":
 		return
 	if age < 1.0 and eau > 0.0:
-		age = minf(age + delta / (PLANTES[graine].duree * 60.0) * (2.0 if compost > 0.0 else 1.0), 1.0)
+		age = minf(age + delta / (PLANTES[graine].duree * 60.0) * (2.0 if compost > 0.0 else 1.0) * (1.25 if garde() else 1.0), 1.0)
 		compost = maxf(compost - delta / 60.0, 0.0)
 	if absf(age - _montre) > 0.008 or age >= 1.0 and _montre < 1.0:
 		montre()
@@ -69,6 +69,16 @@ func avance(secondes: float) -> void:
 	montre()
 
 
+## Un épouvantail à moins de 10 m : ça pousse un quart plus vite.
+func garde() -> bool:
+	if Time.get_ticks_msec() * 0.001 > _cherche_garde:
+		_cherche_garde = Time.get_ticks_msec() * 0.001 + 6.0
+		_garde = piece.partie != null and piece.partie.batiments.pieces_autour(piece.global_position, 10.0).any(func(p: Piece) -> bool: return p.quoi == "epouvantail")
+	return _garde
+
+
+var _garde := false
+var _cherche_garde := 0.0
 var _toit := false
 var _regarde_le_toit := 0.0
 
@@ -98,7 +108,7 @@ func recolte(partie: Partie, facteur := 1.0) -> void:
 	if not mure():
 		return
 	for g: Array in PLANTES[graine].donne:
-		partie.inventaire.ajoute(g[0], roundi(randi_range(g[1], g[2]) * facteur), true)
+		partie.inventaire.ajoute(g[0], roundi(randi_range(g[1], g[2]) * facteur * partie.progres.recolte()), true)
 		for i in 3:
 			PlancheVolante.lance(partie.monde, global_position + Vector3(randf_range(-0.6, 0.6), 0.6, randf_range(-0.6, 0.6)), Vector3.UP, 0.05 * i, g[0])
 	partie.a_fait("recolter")
@@ -162,7 +172,7 @@ func texte(partie: Partie) -> String:
 	if mure():
 		return "Récolter : %s" % PLANTES[graine].nom.to_lower()
 	var outil := partie.inventaire.outil()
-	if outil == "seau" and partie.inventaire.case_en_main().etat > 0 and eau < 90.0:
+	if Objets.famille(outil) == "seau" and partie.inventaire.case_en_main().etat > 0 and eau < 90.0:
 		return "Arroser"
 	return "Semer" if graine == "" else PLANTES[graine].nom
 
@@ -175,7 +185,7 @@ func etat() -> String:
 	if graine == "":
 		return terre
 	var minutes: float = PLANTES[graine].duree * (1.0 - age) / (2.0 if compost > 0.0 else 1.0)
-	return "%d %%  ·  %s  ·  %s" % [int(age * 100.0), "encore %d min" % ceili(minutes) if eau > 0.0 else "ne pousse plus", terre] + ("  ·  compost" if compost > 0.0 else "")
+	return "%d %%  ·  %s  ·  %s" % [int(age * 100.0), "encore %d min" % ceili(minutes) if eau > 0.0 else "ne pousse plus", terre] + ("  ·  compost" if compost > 0.0 else "") + ("  ·  épouvantail" if garde() else "")
 
 
 func donnees() -> Dictionary:

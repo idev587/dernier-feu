@@ -133,7 +133,7 @@ func tient(g: Groupe, cle: Array, genre: Pieces.Genre) -> bool:
 			return false
 		Pieces.Genre.PORTE:
 			var mur: Array = ["mur", i, j, k, cle[4]]
-			return g.a(mur) and g.cases[mur].quoi == "mur_porte"
+			return g.a(mur) and g.cases[mur].quoi.begins_with("mur_porte")
 		Pieces.Genre.ESCALIER:
 			return g.a(["sol", i, j, k, 0])
 		Pieces.Genre.PERRON:
@@ -384,8 +384,10 @@ func place_libre(quoi: String, yeux: Vector3, sens: Vector3, tours: int, lacet: 
 					c.place.origin.y = hauteur(c.place.origin)
 	if vu.normal.y < (0.62 if quoi in ["barriere", "jeune", "torche"] else 0.84):
 		c.refus = "C'est trop en pente"
-	elif not terrain and quoi in ["parcelle", "jeune", "compost", "barriere"]:
+	elif not terrain and quoi in ["parcelle", "jeune", "compost", "barriere", "puits", "epouvantail"]:
 		c.refus = "Il faut le poser sur la terre"
+	elif quoi == "puits" and vu.position.y > 120.0:
+		c.refus = "Trop haut dans la montagne : pas d'eau ici"
 	elif not Carte.hauteurs.is_empty() and Carte.eau(vu.position.x, vu.position.z) > vu.position.y + 0.05:
 		c.refus = "Pas dans l'eau"
 	elif quoi == "parcelle":
@@ -412,7 +414,7 @@ func gene(quoi: String, c: Choix) -> String:
 		q.transform = c.place * Transform3D(Basis.IDENTITY, Vector3.UP * 1.12)
 	elif Pieces.est_libre(quoi) or genre == Pieces.Genre.BARRIERE and c.groupe == null:
 		var taille: Vector3 = {"feu": Vector3(0.9, 0.5, 0.9), "coffre": Vector3(1.0, 0.4, 0.48), "lit": Vector3(1.0, 0.6, 2.0), "torche": Vector3(0.1, 1.2, 0.1),
-			"parcelle": Vector3(1.9, 0.5, 1.9), "compost": Vector3(1.15, 0.7, 1.15), "barriere": Vector3(2.5, 0.5, 0.05), "jeune": Vector3(0.4, 1.0, 0.4)}.get(quoi, Vector3.ONE * 0.3)
+			"parcelle": Vector3(1.9, 0.5, 1.9), "compost": Vector3(1.15, 0.7, 1.15), "barriere": Vector3(2.5, 0.5, 0.05), "jeune": Vector3(0.4, 1.0, 0.4)}.get(quoi, Pieces.FICHES[quoi].get("large", Vector3.ONE * 0.3))
 		var b := BoxShape3D.new()
 		b.size = taille
 		q.shape = b
@@ -459,12 +461,12 @@ func pose(quoi: String, c: Choix, donnees := {}) -> Piece:
 
 ## Rien ne pousse sous une construction.
 func rayon_nu(quoi: String) -> float:
-	return {"fondation": 2.0, "parcelle": 1.35, "compost": 0.9, "feu": 0.85, "lit": 1.1, "coffre": 0.6, "perron": 0.0, "jeune": 0.35}.get(quoi, 0.0)
+	return {"fondation": 2.0, "fondation_pierre": 2.0, "parcelle": 1.35, "compost": 0.9, "feu": 0.85, "lit": 1.1, "coffre": 0.6, "perron": 0.0, "jeune": 0.35}.get(quoi, Pieces.FICHES[quoi].get("nu", 0.0))
 
 
 func fait_la_place(p: Piece) -> void:
 	var r := rayon_nu(p.quoi)
-	if p.groupe != null and p.cle[3] > 0 or p.quoi in ["coffre", "lit"] and p.global_position.y > hauteur(p.global_position) + 0.3:
+	if p.groupe != null and p.cle[3] > 0 or Pieces.est_libre(p.quoi) and p.global_position.y > hauteur(p.global_position) + 0.3:
 		r = 0.0
 	if r <= 0.0 or partie.vegetation == null:
 		return
@@ -533,7 +535,7 @@ func donnees() -> Dictionary:
 			d.cle = cle
 			l.append(d)
 		maisons.append({"base": g.base, "pieces": l})
-	return {"maisons": maisons, "libres": libres.map(func(p: Piece) -> Dictionary: return p.donnees())}
+	return {"maisons": maisons, "libres": libres.filter(func(p: Piece) -> bool: return p.quoi != "caisse").map(func(p: Piece) -> Dictionary: return p.donnees())}
 
 
 func reprend(d: Dictionary) -> void:

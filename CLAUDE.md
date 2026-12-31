@@ -56,7 +56,15 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
   - *Pluie* (`meteo.gd`, `averse.gdshader`) : arrose les cultures, éteint les feux sans toit (ils gardent leur bois), flaques, orages. Dormir dans un lit dès 18 h 50 (`Partie.dort`, `passe_le_temps`).
   - *Carte* (M, `interface/plan.gd`, `survie/exploration.gd`, image `atelier/outils/carte_jeu.py`) : se dévoile en marchant, 18 lieux nommés, un repère posé au clic, montré par la boussole.
   - *Torche en main* (`flambeau`, `personnage/flambeau.gd`), *Réglages* (`interface/options.gd`, page dans la pause).
-- **À proposer ensuite, sans l'ajouter d'office** : animaux, froid.
+- **V13.1** (31 déc.) : la suite de cette grosse mise à jour, plus ce qu'il a demandé en jouant : « de meilleures animations pour la pioche et tout […] quand on voit bien qu'il le tient bien, puis une belle animation ».
+  - *Outils à deux mains* (`personnage/maniement.gd`) : **c'est l'outil qui mène**, les mains se posent exactement sur le manche. La gauche reste au bout, la droite glisse en frappant ; élan, tête en retard sur les mains, choc net, levier, dégagement. Bouton maintenu : l'outil repart dès qu'il est dégagé, sans revenir au repos (même cadence). Dans le vide, il passe tout droit. Il se sort et se range. Les poings nus n'ont pas changé.
+  - *Deux jeux ouverts en même temps* : trouvé dans son journal. Il avait double-cliqué deux fois ; un des deux lanceurs avait raté son téléchargement et lancé l'ancienne version, dont l'autre avait effacé les fichiers : pas de touche P, et la construction plantait à chaque image. D'où `Unique` (un seul lanceur, un seul jeu, par une porte locale 47613/47614), des fichiers `.tmp` séparés, trois essais avant de renoncer, et un message clair. **Quand il signale un bug « déjà réglé », regarder d'abord la version dans `logs/godot.log` et `fluidite.txt`.**
+  - *Le lanceur se met à jour* : `lanceur.pck` voyage dans le jeu (`interface/lanceur.bin`, fait par `publie.py`), et le jeu le remplace 12 s après son démarrage (`chargement.gd`, `refais_le_lanceur`).
+  - *Niveaux* (`survie/progres.gd`) : jusqu'à 50, 5 talents, 15 défis à 3 paliers ; des recettes s'ouvrent avec le niveau. Page « Toi » et « Défis » du sac.
+  - *Fer* (`gisements.gd`) : 257 filons sur l'île (le plus proche à 300 m du départ), four, lingots, hache et pioche en fer deux fois plus fortes.
+  - *Construire* (`pieces.gd`) : familles Bois, Pierre, Meubles, Feu, eau et champ (touches 1 à 4) ; four, marmite, tonneau, puits, étagère, table, chaise, lanterne, épouvantail. Cuisine : plats avec effets.
+  - *À trouver* : colis du ciel (`largage.gd`), 12 carnets qui racontent l'histoire (`carnets.gd`), le grand brasier du volcan à rallumer (`dernier_feu.gd`, 200 planches et 20 lingots) : le but du jeu.
+- **À proposer ensuite, sans l'ajouter d'office** : animaux, froid, radeau.
 - **Décidé par Ilyass pour plus tard, ne pas l'ajouter avant qu'il le demande** :
   - des **zones plus difficiles** sur la map. (Règle qui reste : les arbres **ne repoussent pas** tout seuls, on replante leurs graines.)
 - On ne frappe pas le tronc couché : il y a pensé, puis il a dit que c'était très bien comme ça.
@@ -83,7 +91,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 | `jeu/monde/` (abattre) | `arbre.gd` coups, creux, forme exacte du tronc · `chute.gd` craque → bascule → vraie physique → couché → perd ses branches → tronc nu → s'effrite · `tronc.gdshaderinc` et `interieur.gdshader` ce qui reste du tronc, moignons et bouts cassés · `entaille.gdshaderinc` creux et dents de la cassure (partagé par l'écorce et `cassure.gdshader`) · `effets.gd` + `effets/` éclats, feuilles, poussière · `planche_volante.gd` · `sons.gd` |
 | `jeu/sons/` | fabriqués par `atelier/outils/sons.py` à partir de sons libres (CC0) |
 | `jeu/decor/` | les modèles et images finis (gros fichiers) : ne pas les modifier à la main |
-| `jeu/personnage/` | `personnage.gd` déplacements · `vue.gd` caméra · `tenues.gd` toutes les poses des mains · `frappe.gd` quand et où on frappe (visée tolérante, petit pas vers le tronc) · `coup.gd` le geste, image clé par image clé · `inventaire.gd` · `bras.gd` mélange les poses, calcule coudes et doigts · `touches.gd` |
+| `jeu/personnage/` | `personnage.gd` déplacements · `vue.gd` caméra · `tenues.gd` les poses des mains libres · `maniement.gd` comment on tient et comment bouge chaque outil · `frappe.gd` quand et où on frappe (visée tolérante, petit pas vers le tronc) · `coup.gd` les poings et les petits gestes de la main gauche · `inventaire.gd` · `bras.gd` mélange les poses, calcule coudes et doigts · `touches.gd` |
 | `jeu/survie/` | la V12 : `partie.gd` relie tout (joueur, sac, monde, fenêtres, objectifs, mort, sauvegarde) · `objets.gd` catalogue des objets · `recettes.gd` · `sac.gd` · `recolte.gd` touche E · `pieces.gd` catalogue des constructions · `batiments.gd` grille et règles · `batir.gd` mode construction · `piece.gd` une chose construite · `culture.gd` · `foyer.gd` feu · `ble_sauvage.gd` · `modeles.gd` + shaders des objets |
 | `jeu/decor/objets/` | outils, pièces de maison, cultures, aliments : fabriqués par `atelier/outils/objets.py` (tout en Python, bois et pierres en photos CC0), puis `gdl /jeu --import`, `python3 jeu/outils/reglages_images.py`, `gdl /jeu --import` ; images de l'inventaire : `gd /jeu -s res://essai/icone.gd -- [noms]`. Paquet `objets.pck` |
 | `jeu/interface/` | `style.gd` couleurs et boîtes communes · `tableau.gd` jauges, barre, invites, chantier · `fenetre.gd` + `case.gd` le sac · `avis.gd` gains · `ecran_de_mort.gd` · pause · `chargement.gd` premier écran : ouvre `arbres.pck` et `rochers.pck`, puis lance le monde |
@@ -115,10 +123,9 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 - Installé dans `%LOCALAPPDATA%\DernierFeu`. Garder Godot 4.6.3 tant que l'installateur n'est pas changé : le moteur du PC et celui des tests doivent être pareils.
 
 ## Ajouter un outil ou une arme
-1. Dans `tenues.gd`, écrire une nouvelle tenue (`Tenues.tient(poignet, manche, pointe)` place une main sur un manche).
-2. Accrocher le modèle à `cotes[1].prise/Point` (main droite) : Y = haut du manche, -Z = vers l'avant, X = droite.
-3. `bras.change_tenue(tenue)` fait la transition. Mettre le modèle sur le calque 2 avec `use_fov_override` à 55 comme les bras.
-Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.8 pb"`. Placement qui marche : outil en bas à droite, tête vers le centre, milieu de l'écran libre.
+1. Modèle : manche le long de Y (haut = tête de l'outil), lame vers -Z, main à y = 0 ; à deux mains, la gauche est à y = -0.145.
+2. Dans `maniement.gd` : sa pose dans `repos()`, son coup dans `frappe()` (images clés : où est la main du bout, vers où va le manche, vers où regarde la lame), son moment de contact dans `TEMPS`, et sa famille dans `A_DEUX_MAINS` s'il se tient à deux mains. Les bras se débrouillent tout seuls.
+3. Vérifier : `gdl /jeu --fixed-fps 120 -s res://essai/gestes.gd` (5 s : aucun à-coup, mains sur le manche), puis `gd … essai/mains.gd -- pioche "0,0.2,0.39"` en images (temps négatif : en courant ; 3e mot : `sors`, `plonge`, `verse`, `boit`, `cueille` ; `ZOOM=980,480` : de près ; `SANS=vide` : sans tronc devant).
 
 ## Ajouter un objet, une recette, une pièce
 - Objet : une ligne dans `Objets.FICHES`, son modèle dans `objets.py`, son image avec `icone.gd`. Recette : une ligne dans `Recettes.LISTE`. Ce que donne une plante : `Recolte.GAINS`.

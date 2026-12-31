@@ -23,14 +23,14 @@ func _initialize() -> void:
 	var m := MeshInstance3D.new(); m.mesh = PlaneMesh.new(); m.mesh.size = Vector2(80, 80); var g := StandardMaterial3D.new(); g.albedo_color = Color(0.30, 0.32, 0.22); m.material_override = g; root.add_child(m)
 	var tronc := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = CylinderShape3D.new(); c.shape.radius = 0.25; c.shape.height = 5; tronc.add_child(c)
 	var mt := MeshInstance3D.new(); mt.mesh = CylinderMesh.new(); mt.mesh.top_radius = 0.25; mt.mesh.bottom_radius = 0.25; mt.mesh.height = 5; var gt := StandardMaterial3D.new(); gt.albedo_color = Color(0.36, 0.27, 0.19); mt.material_override = gt
-	tronc.add_child(mt); tronc.position = Vector3(0, 2.5, -1.28); root.add_child(tronc)
+	tronc.add_child(mt); tronc.position = Vector3(0, 2.5, -1.28 if OS.get_environment("SANS") != "vide" else -50.0); root.add_child(tronc)
 	printerr("a")
 	var p: Personnage = load("res://personnage/personnage.tscn").instantiate(); root.add_child(p)
 	var vue: Vue = p.get_node("Vue"); var bras: Bras = vue.get_node("Camera/Bras")
 	await process_frame
 	printerr("b")
 	vue.frappe.outil = a[0].trim_prefix("rien"); bras.prend(vue.frappe.outil)
-	for n in bras.cotes[1].prise.get_node("Point").get_children():
+	for n in bras.modeles.values().map(func(q): return q.get_child(0)):
 		for i in n.get_surface_override_material_count():
 			var ma: ShaderMaterial = n.get_surface_override_material(i)
 			for u in ["couleur", "relief"]:
@@ -44,14 +44,19 @@ func _initialize() -> void:
 		else:
 			if debut < 0.0:
 				debut = 0.0
-				if a.size() > 2: vue.frappe.geste(a[2])
+				if a.size() > 2 and a[2] == "sors": bras.maniement.outil = ""; bras.prend(a[0])
+				elif a.size() > 2: vue.frappe.geste(a[2])
 				else: vue.frappe.commence()
-			while vue.frappe._depuis[1.0 if a.size() < 3 or a[2] == "plonge" else -1.0] < t: await process_frame
+			while (vue.frappe._depuis[-1.0] if a.size() > 2 and a[2] in ["cueille", "mange"] else bras.maniement._t / bras.maniement._vite) < t: await process_frame
 		printerr("t ", t)
 		RenderingServer.render_loop_enabled = true
 		await process_frame
 		await RenderingServer.frame_post_draw
-		var im := root.get_texture().get_image(); im.resize(640, 360, Image.INTERPOLATE_BILINEAR); l.append(im)
+		var im := root.get_texture().get_image()
+		var zoom := OS.get_environment("ZOOM").split_floats(",")          # ZOOM=x,y : un morceau de 640 × 360 en grand
+		if zoom.size() == 2: im = im.get_region(Rect2i(int(zoom[0]), int(zoom[1]), 640, 360))
+		else: im.resize(640, 360, Image.INTERPOLATE_BILINEAR)
+		l.append(im)
 		RenderingServer.render_loop_enabled = false
 	var planche := Image.create_empty(640 * 3, 360 * ceili(l.size() / 3.0), false, l[0].get_format())
 	for i in l.size(): planche.blit_rect(l[i], Rect2i(0, 0, 640, 360), Vector2i(i % 3 * 640, i / 3 * 360))

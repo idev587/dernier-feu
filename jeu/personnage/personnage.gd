@@ -34,8 +34,10 @@ var nage := false
 var orientation := 0.0        # vers où le joueur regarde (donné par la vue)
 var fige := false             # une fenêtre est ouverte, ou il est mort : il ne bouge plus tout seul
 var vie: Vie
+var rapide := 1.0              # les points de compétence
 var vol := false              # touche P : il vole
 var tangage := 0.0            # regarde-t-il en haut ou en bas (donné par la vue)
+var assis := false            # sur une chaise : il ne bouge plus
 var en_douceur := false       # la prochaine chute ne fait pas mal (il volait juste avant)
 
 var glisse := Vector3.ZERO    # petit déplacement à faire tout seul (se rapprocher d'un arbre pour frapper)
@@ -59,6 +61,10 @@ func _physics_process(delta: float) -> void:
 	var touches := Vector2.ZERO if fige else Input.get_vector("gauche", "droite", "avance", "recule")
 	if Input.is_action_just_pressed("voler") and not fige and vie.vivant:
 		vole(not vol)
+	if assis:
+		au_sol = true
+		en_course = false
+		return
 	if vol:
 		avance_en_volant(touches, delta)
 		return
@@ -71,7 +77,7 @@ func _physics_process(delta: float) -> void:
 	# On court seulement si on avance, et si on a encore du souffle.
 	en_course = Input.is_action_pressed("courir") and touches.y < -0.3 and not vie.essouffle
 
-	var vitesse := COURSE if en_course else MARCHE
+	var vitesse := (COURSE if en_course else MARCHE) * rapide * (1.12 if vie.effets.has("vitesse") else 1.0)
 	if touches.y > 0.1:
 		vitesse *= RECUL
 	# L'eau freine de plus en plus, jusqu'à ce qu'on nage.

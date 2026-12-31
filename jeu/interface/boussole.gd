@@ -68,6 +68,7 @@ func _draw() -> void:
 
 	ecrit(police, Journee.l_heure(), Vector2(LONG + 62, 33), 19, Color(1, 1, 1, 0.80))
 
+	var places: Array[Vector2] = []
 	for r: Array in partie.reperes():
 		var vers: Vector3 = r[1] - partie.joueur.global_position
 		var loin := Vector2(vers.x, vers.z).length()
@@ -75,12 +76,16 @@ func _draw() -> void:
 			continue
 		var ecart := wrapf(atan2(vers.x, -vers.z) - cap(), -PI, PI)
 		var x := clampf(ecart / VUE * LONG, -milieu + 14.0, milieu - 14.0)          # derrière nous : il reste au bord, du bon côté
+		var y := 0.0
+		while places.any(func(q: Vector2) -> bool: return absf(q.x - x) < 52.0 and q.y == y):      # deux signes au même endroit : l'un sous l'autre
+			y += 52.0
+		places.append(Vector2(x, y))
 		var couleur: Color = r[2]
 		if not _signes.has(r[0]):
 			_signes[r[0]] = load("res://interface/signes/%s.svg" % r[0])
-		draw_texture_rect(_signes[r[0]], Rect2(milieu + x - 15, 43, 30, 30), false, Color(0, 0, 0, 0.55))
-		draw_texture_rect(_signes[r[0]], Rect2(milieu + x - 13, 45, 26, 26), false, couleur)
-		ecrit(police, "%d m" % roundi(loin), Vector2(milieu + x, 91), 19, Color(1, 1, 1, 0.95))
+		draw_texture_rect(_signes[r[0]], Rect2(milieu + x - 15, 43 + y, 30, 30), false, Color(0, 0, 0, 0.55))
+		draw_texture_rect(_signes[r[0]], Rect2(milieu + x - 13, 45 + y, 26, 26), false, couleur)
+		ecrit(police, "%d m" % roundi(loin), Vector2(milieu + x, 91 + y), 19, Color(1, 1, 1, 0.95))
 
 
 ## La bande s'efface vers ses bouts.

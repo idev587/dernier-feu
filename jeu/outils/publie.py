@@ -44,6 +44,11 @@ git('fetch', '-q', 'origin', 'jeu')
 en_ligne = json.loads(git('show', 'FETCH_HEAD:version.json'))['fichiers']
 objets = {l.split('\t')[1]: l.split()[2] for l in git('ls-tree', 'FETCH_HEAD').split('\n')}
 
+# le lanceur voyage dans le jeu : c'est le jeu qui le remplace sur le PC (voir chargement.gd)
+if os.environ.get('LANCEUR', '1') == '1':
+    subprocess.run(['gdl', '/lanceur', '--import'], capture_output=True); subprocess.run(['gdl', '/lanceur', '--export-pack', 'PC', '/sortie/lanceur.pck'], capture_output=True)
+    d = open(S + 'lanceur.pck', 'rb').read(); assert len(d) > 100000, 'lanceur vide'; open(JEU + 'interface/lanceur.bin', 'wb').write(d)
+
 godot('--import')
 fichiers, a_envoyer = {}, {}
 godot('--export-pack', 'PC', '/sortie/jeu.pck')
