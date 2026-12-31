@@ -7,6 +7,8 @@ var vue: Vue
 
 func _initialize() -> void:
 	Fluidite.actif = false
+	Vie.invincible = true
+	Partie.sauve = false
 	monde = load("res://monde/monde.tscn").instantiate()
 	var t := Time.get_ticks_msec()
 	root.add_child(monde)

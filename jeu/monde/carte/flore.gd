@@ -62,6 +62,12 @@ static var _especes := {}               # espèce → [première variante, nombr
 var _refaire := false
 static var _bruit: FastNoiseLite
 
+# Ce que le joueur change : les plantes cueillies (elles repoussent) et les endroits où il a construit.
+const REPOUSSE := 14.0 * 60.0
+var _cueillis := {}                     # carreau → {place de la plante : heure où elle repousse}
+var _batis := {}                        # carreau → liste de Vector3(x, z, rayon)
+var _prochain_tour := 0.0
+
 
 static func variantes() -> Array[String]:
 	if _noms.is_empty():
@@ -202,6 +208,7 @@ func suis(yeux: Vector3) -> void:
 	var ici := Vector2i(floori(yeux.x / CARREAU), floori(yeux.z / CARREAU))
 	var n := ceili(PORTEE / CARREAU) + 1
 	recois()
+	fait_repousser(yeux)
 	for c: Vector2i in _carreaux.keys():
 		if absi(c.x - ici.x) > n + 1 or absi(c.y - ici.y) > n + 1:
 			if _carreaux[c].noeud:
@@ -267,30 +274,214 @@ func recois() -> void:
 		if _demandes[c] >= 0:
 			WorkerThreadPool.wait_for_task_completion(_demandes[c])      # déjà finie : ça rend juste sa place
 		_demandes.erase(c)
-		var tampon: PackedFloat32Array = r[1]
-		var noeud: MultiMeshInstance3D = null
-		if not tampon.is_empty():
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_custom_data = true
-			mm.mesh = _croix
-			mm.instance_count = tampon.size() / 16
-			mm.buffer = tampon
-			noeud = MultiMeshInstance3D.new()
-			noeud.multimesh = mm
-			noeud.material_override = _photos if c is Vector2i else _photos_loin
-			noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var bas: float = r[3]
-			var cote := CARREAU if c is Vector2i else LOIN
-			var rang: int = c.y if c is Vector2i else c.z
-			noeud.custom_aabb = AABB(Vector3(c.x * cote - 1.0, bas - 1.0, rang * cote - 1.0), Vector3(cote + 2.0, r[4] - bas + 4.0, cote + 2.0))
-			add_child(noeud)
 		if c is Vector3i:
-			_couronne[Vector2i(c.x, c.z)] = noeud
+			var loin := tamise(r[1])
+			_couronne[Vector2i(c.x, c.z)] = photos_posees(c, loin, r[3], r[4])
 			continue
-		_carreaux[c] = {"par": r[2], "noeud": noeud}
+		_carreaux[c] = {"tout": r[1], "par": r[2], "noeud": null, "bas": r[3], "haut": r[4]}
+		if _cueillis.has(c) or _batis.has(c):
+			filtre(c)
+		_carreaux[c].noeud = photos_posees(c, _carreaux[c].tout, r[3], r[4])
 		if _place_moyen != Vector3.INF and (Vector2(c) + Vector2(0.5, 0.5)).distance_to(Vector2(_place_moyen.x, _place_moyen.z) / CARREAU) * CARREAU < POSES + 10.0:
 			_refaire = true                 # il est tout près : il faut le montrer tout de suite
+
+
+## Les photos croisées d'un carreau. c : Vector2i pour un carreau proche, Vector3i pour un carreau lointain.
+func photos_posees(c: Variant, tampon: PackedFloat32Array, bas: float, haut: float) -> MultiMeshInstance3D:
+	if tampon.is_empty():
+		return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _croix
+	mm.instance_count = tampon.size() / 16
+	mm.buffer = tampon
+	var noeud := MultiMeshInstance3D.new()
+	noeud.multimesh = mm
+	noeud.material_override = _photos if c is Vector2i else _photos_loin
+	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cote := CARREAU if c is Vector2i else LOIN
+	var rang: int = c.y if c is Vector2i else c.z
+	noeud.custom_aabb = AABB(Vector3(c.x * cote - 1.0, bas - 1.0, rang * cote - 1.0), Vector3(cote + 2.0, haut - bas + 4.0, cote + 2.0))
+	add_child(noeud)
+	return noeud
+
+
+# ---------------------------------------------------------------- cueillir et construire
+static func carreau(x: float, z: float) -> Vector2i:
+	return Vector2i(floori(x / CARREAU), floori(z / CARREAU))
+
+
+## Le nom d'une plante : sa place exacte, au centimètre.
+static func place_de(x: float, z: float) -> Vector2i:
+	return Vector2i(roundi(x * 100.0), roundi(z * 100.0))
+
+
+func pousse_encore(x: float, z: float) -> bool:
+	var c := carreau(x, z)
+	if _cueillis.has(c) and _cueillis[c].has(place_de(x, z)):
+		return false
+	for b: Vector3 in _batis.get(c, []):
+		if Vector2(x - b.x, z - b.y).length() < b.z:
+			return false
+	return true
+
+
+## Garde seulement les plantes qui sont encore là.
+func tamise(tampon: PackedFloat32Array) -> PackedFloat32Array:
+	if _cueillis.is_empty() and _batis.is_empty():
+		return tampon
+	var l := PackedFloat32Array()
+	for i in range(0, tampon.size(), 16):
+		if pousse_encore(tampon[i + 3], tampon[i + 11]):
+			l.append_array(tampon.slice(i, i + 16))
+	return l
+
+
+func filtre(c: Vector2i) -> void:
+	_carreaux[c].tout = tamise(_carreaux[c].tout)
+	for v: int in _carreaux[c].par.keys():
+		_carreaux[c].par[v] = tamise(_carreaux[c].par[v])
+
+
+## Refait un carreau après un changement.
+func refais(c: Vector2i) -> void:
+	if not _carreaux.has(c):
+		return
+	filtre(c)
+	if _carreaux[c].noeud:
+		_carreaux[c].noeud.queue_free()
+	_carreaux[c].noeud = photos_posees(c, _carreaux[c].tout, _carreaux[c].bas, _carreaux[c].haut)
+	_refaire = true
+
+
+## Ce qui pousse le plus près du regard, à portée de main. Rend {} ou {"espece", "place", "taille", "ecart"}.
+func devant(yeux: Vector3, sens: Vector3, portee: float, tolere := 0.12) -> Dictionary:
+	var meilleur := {}
+	var moins := 0.0
+	var ici := carreau(yeux.x + sens.x * portee * 0.5, yeux.z + sens.z * portee * 0.5)
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var c := ici + Vector2i(i, j)
+			if not _carreaux.has(c):
+				continue
+			var par: Dictionary = _carreaux[c].par
+			for v: int in par:
+				var t: PackedFloat32Array = par[v]
+				var haut: float = 0.05 if v >= _plantes else hauteur_de(v)
+				for k in range(0, t.size(), 16):
+					if absf(t[k + 3] - yeux.x) > portee or absf(t[k + 11] - yeux.z) > portee:
+						continue
+					var taille := t[k + 5]
+					var vers := Vector3(t[k + 3], t[k + 7] + haut * taille * 0.5, t[k + 11]) - yeux
+					var loin := vers.dot(sens)
+					if loin < 0.3 or Vector2(vers.x, vers.z).length() > portee:
+						continue
+					var ecart := (vers - sens * loin).length() - (0.10 + 0.22 * minf(haut * taille, 0.9))
+					var note := ecart + loin * 0.05
+					if ecart < tolere and (meilleur.is_empty() or note < moins):
+						moins = note
+						meilleur = {"espece": espece_de(v), "place": Vector3(t[k + 3], t[k + 7], t[k + 11]), "taille": taille, "ecart": ecart}
+	return meilleur
+
+
+## Toutes les plantes dans un cercle (pour la faucille).
+func autour(place: Vector3, rayon: float) -> Array:
+	var l := []
+	var ici := carreau(place.x, place.z)
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var par: Dictionary = _carreaux.get(ici + Vector2i(i, j), {"par": {}}).par
+			for v: int in par:
+				if v >= _plantes:
+					continue
+				var t: PackedFloat32Array = par[v]
+				for k in range(0, t.size(), 16):
+					if Vector2(t[k + 3] - place.x, t[k + 11] - place.z).length() < rayon:
+						l.append({"espece": espece_de(v), "place": Vector3(t[k + 3], t[k + 7], t[k + 11]), "taille": t[k + 5]})
+	return l
+
+
+static func espece_de(v: int) -> String:
+	return _noms[v].left(_noms[v].rfind("_"))
+
+
+static func hauteur_de(v: int) -> float:
+	var e := espece_de(v)
+	for p: Array in PLANTES:
+		if p[0] == e:
+			return p[2]
+	return 0.3
+
+
+## Une ou plusieurs plantes cueillies : elles disparaissent, et repoussent plus tard.
+func cueille(places: Array) -> void:
+	var touches := {}
+	for p: Vector3 in places:
+		var c := carreau(p.x, p.z)
+		if not _cueillis.has(c):
+			_cueillis[c] = {}
+		_cueillis[c][place_de(p.x, p.z)] = Partie.temps + REPOUSSE * randf_range(0.8, 1.2)
+		touches[c] = true
+	for c: Vector2i in touches:
+		refais(c)
+
+
+## Plus rien ne pousse dans ce cercle (une construction, une parcelle).
+func batit(place: Vector3, rayon: float) -> void:
+	for c in carreaux_du_cercle(place, rayon):
+		if not _batis.has(c):
+			_batis[c] = []
+		_batis[c].append(Vector3(place.x, place.z, rayon))
+		refais(c)
+
+
+func debatit(place: Vector3) -> void:
+	for c: Vector2i in _batis.keys():
+		var avant: int = _batis[c].size()
+		_batis[c] = _batis[c].filter(func(b: Vector3) -> bool: return Vector2(b.x - place.x, b.y - place.z).length() > 0.05)
+		if _batis[c].size() != avant:
+			recalcule(c)
+		if _batis[c].is_empty():
+			_batis.erase(c)
+
+
+func carreaux_du_cercle(place: Vector3, rayon: float) -> Array:
+	var l := []
+	var a := carreau(place.x - rayon, place.z - rayon)
+	var b := carreau(place.x + rayon, place.z + rayon)
+	for j in range(a.y, b.y + 1):
+		for i in range(a.x, b.x + 1):
+			l.append(Vector2i(i, j))
+	return l
+
+
+## Oublie un carreau : il sera recalculé en arrière-plan, avec ses plantes d'origine.
+func recalcule(c: Vector2i) -> void:
+	if _carreaux.has(c):
+		if _carreaux[c].noeud:
+			_carreaux[c].noeud.queue_free()
+		_carreaux.erase(c)
+		_refaire = true
+
+
+## Ce qu'on a cueilli repousse, mais jamais sous les yeux du joueur.
+func fait_repousser(yeux: Vector3) -> void:
+	if Partie.temps < _prochain_tour:
+		return
+	_prochain_tour = Partie.temps + 5.0
+	for c: Vector2i in _cueillis.keys():
+		if ((Vector2(c) + Vector2(0.5, 0.5)) * CARREAU).distance_to(Vector2(yeux.x, yeux.z)) < 30.0:
+			continue
+		var pret := false
+		for p: Vector2i in _cueillis[c].keys():
+			if _cueillis[c][p] < Partie.temps:
+				_cueillis[c].erase(p)
+				pret = true
+		if pret:
+			recalcule(c)
+		if _cueillis[c].is_empty():
+			_cueillis.erase(c)
 
 
 ## Rassemble les vraies plantes des carreaux les plus proches : une seule liste par variante.

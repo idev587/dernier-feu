@@ -8,6 +8,8 @@ var vue: Vue
 
 func _initialize() -> void:
 	Fluidite.actif = false
+	Vie.invincible = true
+	Partie.sauve = false
 	monde = load("res://monde/monde.tscn").instantiate()
 	root.add_child(monde)
 	await process_frame

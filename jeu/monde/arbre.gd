@@ -8,6 +8,9 @@ extends StaticBody3D
 const COUPS := 13                       # coups de poing pour l'abattre
 const PLANCHES_PAR_COUP := 2
 const PLANCHES_DE_LA_CHUTE := 6
+const FORCE_HACHE := 3                  # un coup de hache compte pour trois coups de poing
+const PLANCHES_HACHE := 8
+const GRAINES := 2                      # chaque arbre coupé donne deux graines à replanter
 
 const DIRECTIONS := 32                  # précision du contour du tronc (voir assemble.gd)
 const PREMIER_ETAGE := 0.2
@@ -30,20 +33,20 @@ func espece() -> String:
 	return get_meta("espece", "chene")
 
 
-## Un coup au point donné (dans le monde), dans la direction où va le poing. Renvoie les planches gagnées.
-func recoit_un_coup(point: Vector3, direction: Vector3) -> int:
+## Un coup au point donné (dans le monde), dans la direction où va le poing ou la lame. Renvoie les planches gagnées.
+func recoit_un_coup(point: Vector3, direction: Vector3, force := 1, planches := PLANCHES_PAR_COUP) -> int:
 	if coups_restants <= 0:
 		return 0
 
-	# Un séquoia géant est bien trop gros pour des poings : quelques éclats d'écorce, et c'est tout (comme dans ARK).
+	# Un séquoia géant ne tombe jamais. À mains nues : quelques éclats d'écorce, et c'est tout (comme dans ARK) ; à la hache, un peu de bois.
 	if has_meta("incassable"):
 		Effets.eclats(get_parent(), point, -Vector3(direction.x, 0, direction.z).normalized(), espece())
 		Sons.joue(self, "coup_%d" % randi_range(1, 5), point, -4.0, randf_range(0.74, 0.82))
-		return 0
-	coups_restants -= 1
+		return 3 if force > 1 else 0
+	coups_restants = maxi(coups_restants - force, 0)
 
 	var place := surface(to_local(point))
-	creuse(place)
+	creuse(place, force)
 
 	var dehors := global_basis * normale(place)
 	var ici := to_global(place)
@@ -58,15 +61,15 @@ func recoit_un_coup(point: Vector3, direction: Vector3) -> int:
 
 	if coups_restants == 0:
 		abat(plat)
-	return PLANCHES_PAR_COUP
+	return planches
 
 
 # ---------------------------------------------------------------- le creux
 ## Ajoute de la profondeur au creux le plus proche, ou en commence un nouveau.
-func creuse(place: Vector3) -> void:
+func creuse(place: Vector3, force := 1) -> void:
 	var rayon := centre(place.y).w
 	var maximum := clampf(rayon * 0.62, 0.040, 0.20)
-	var de_plus := maximum / (COUPS * 0.62)
+	var de_plus := maximum / (COUPS * 0.62) * force
 
 	for i in creux.size():
 		var c := creux[i]

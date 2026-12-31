@@ -6,6 +6,8 @@ global uniform sampler2D carte_teintes : filter_linear_mipmap, repeat_disable;  
 global uniform sampler2D carte_lumiere : filter_linear_mipmap, repeat_disable;    // soleil, creux, ombre des arbres, neige
 global uniform sampler2D carte_lieux : filter_linear_mipmap, repeat_disable;      // marais, volcan, pic rouge, sentiers
 
+global uniform sampler2D carte_maisons : filter_linear, repeat_disable;             // 1 : une construction, rien ne pousse dessous
+
 vec2 sur_la_carte(vec2 p) { return (p + 1408.5) / 2816.0; }
 
 float hauteur(vec2 p) { return textureLod(carte_hauteurs, sur_la_carte(p), 0.0).r; }

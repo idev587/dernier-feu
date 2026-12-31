@@ -27,6 +27,8 @@ var au_sol := true
 var profondeur := 0.0         # hauteur d'eau au-dessus des pieds, en mètres
 var nage := false
 var orientation := 0.0        # vers où le joueur regarde (donné par la vue)
+var fige := false             # une fenêtre est ouverte, ou il est mort : il ne bouge plus tout seul
+var vie: Vie
 
 var glisse := Vector3.ZERO    # petit déplacement à faire tout seul (se rapprocher d'un arbre pour frapper)
 
@@ -40,17 +42,20 @@ func _ready() -> void:
 	Touches.prepare()
 	floor_snap_length = 0.35      # en descendant une pente, on reste collé au sol
 	floor_max_angle = deg_to_rad(50.0)
+	vie = Vie.new()
+	vie.name = "Vie"
+	add_child(vie)
 
 
 func _physics_process(delta: float) -> void:
-	var touches := Input.get_vector("gauche", "droite", "avance", "recule")
+	var touches := Vector2.ZERO if fige else Input.get_vector("gauche", "droite", "avance", "recule")
 	var avant := Basis(Vector3.UP, orientation)
 	var direction := avant * Vector3(touches.x, 0, touches.y)
 
 	regarde_l_eau()
 
-	# On court seulement si on avance.
-	en_course = Input.is_action_pressed("courir") and touches.y < -0.3
+	# On court seulement si on avance, et si on a encore du souffle.
+	en_course = Input.is_action_pressed("courir") and touches.y < -0.3 and not vie.essouffle
 
 	var vitesse := COURSE if en_course else MARCHE
 	if touches.y > 0.1:
@@ -130,14 +135,14 @@ func flotte(delta: float) -> void:
 	var manque := profondeur - FLOTTE + vague
 	velocity.y = lerpf(velocity.y, clampf(manque * 3.2, -1.5, 2.4), 1.0 - exp(-6.0 * delta))
 	_repit = 0.0
-	if Input.is_action_just_pressed("sauter") and manque < 0.25:      # un petit élan pour grimper sur la rive
+	if Input.is_action_just_pressed("sauter") and manque < 0.25 and not fige:      # un petit élan pour grimper sur la rive
 		velocity.y = 2.6
 
 
 func gere_le_saut(delta: float) -> void:
 	_repit = REPIT if is_on_floor() else _repit - delta
 	_saut_demande -= delta
-	if Input.is_action_just_pressed("sauter"):
+	if Input.is_action_just_pressed("sauter") and not fige:
 		_saut_demande = 0.12
 
 	if not is_on_floor():

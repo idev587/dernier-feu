@@ -87,3 +87,28 @@ static func tient(poignet: Vector3, manche: Vector3, pointe: Vector3, serre := 1
 	manche = manche.normalized()
 	var y := (pointe - manche * pointe.dot(manche)).normalized()
 	return Attitude.new(poignet, y, (-manche).cross(y), [1.22 * serre, 1.26 * serre, 1.30 * serre, 1.34 * serre, 0.62], -0.15)
+
+
+# ---------------------------------------------------------------- les outils
+## Un outil dans la main droite ; la gauche reste libre.
+static func avec(outil: String) -> Tenue:
+	var t := mains_vides()
+	match outil:
+		"hache", "pioche":
+			t.droite = porte(Vector3(0.205, -0.205, -0.410), Vector3(-0.30, 0.84, -0.46), Vector3(-0.40, -0.30, -0.86))
+		"faucille":
+			t.droite = porte(Vector3(0.215, -0.200, -0.420), Vector3(-0.28, 0.80, -0.52), Vector3(-0.55, -0.35, -0.76))
+		"seau":
+			t.droite = porte(Vector3(0.270, -0.060, -0.520), Vector3(-1.0, 0.05, -0.12), Vector3(-0.10, -0.12, -0.99), 0.25)
+	return t
+
+
+## Une main qui porte quelque chose : elle garde le manche dans la même direction en courant et en sautant.
+static func porte(poignet: Vector3, manche: Vector3, pointe: Vector3, balance := 1.0) -> Main:
+	var m := Main.new()
+	m.repos = tient(poignet, manche, pointe)
+	m.devant = tient(poignet + Vector3(-0.035, 0.020, -0.030), manche + Vector3(0.05, 0.05, 0.12) * balance, pointe)
+	m.derriere = tient(poignet + Vector3(0.030, -0.075, 0.110), manche + Vector3(0.10, 0.10, 0.35) * balance, pointe)
+	m.montee = tient(poignet + Vector3(0.0, 0.030, 0.010), manche, pointe)
+	m.chute = tient(poignet + Vector3(0.015, 0.045, 0.010), manche + Vector3(0.10, 0.0, 0.10) * balance, pointe)
+	return m

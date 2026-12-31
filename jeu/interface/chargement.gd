@@ -25,6 +25,8 @@ func _ready() -> void:
 		fichiers[c] = ""
 	for c: String in IMAGES:
 		fichiers[c] = ""
+	for c: String in Modeles.fichiers():
+		fichiers[c] = ""
 	for c: String in fichiers:
 		ResourceLoader.load_threaded_request(c)
 	var prets := 0

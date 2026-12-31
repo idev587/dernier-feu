@@ -2,6 +2,14 @@ class_name Touches
 ## Les touches du jeu. On utilise leur place sur le clavier : ça marche en QWERTY comme en AZERTY.
 
 
+static var essai := false               # les essais sans fenêtre n'ont pas de vraie souris
+
+
+## La souris est-elle prise par le jeu ? (Sinon : pause, ou une fenêtre est ouverte.)
+static func en_jeu() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or essai
+
+
 static func prepare() -> void:
 	ajoute("avance", [KEY_W, KEY_UP])
 	ajoute("recule", [KEY_S, KEY_DOWN])
@@ -11,7 +19,15 @@ static func prepare() -> void:
 	ajoute("sauter", [KEY_SPACE])
 	ajoute("pause", [KEY_ESCAPE])
 	ajoute("plein_ecran", [KEY_F11])
+	ajoute("interagir", [KEY_E])
+	ajoute("inventaire", [KEY_TAB, KEY_I])
+	ajoute("construire", [KEY_B])
+	ajoute("tourner", [KEY_R])
+	ajoute("demonter", [KEY_X])
+	for i in 9:
+		ajoute("barre_%d" % (i + 1), [KEY_1 + i])
 	ajoute_souris("frapper", MOUSE_BUTTON_LEFT)
+	ajoute_souris("annuler", MOUSE_BUTTON_RIGHT)
 
 
 static func ajoute(nom: String, liste: Array) -> void:

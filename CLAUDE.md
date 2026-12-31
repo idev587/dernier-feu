@@ -36,10 +36,18 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
   - *Distances* (`flore.gd`, tableau en tête du fichier) : une plante garde la même place de 0 à 330 m. Cailloux et branches jusqu'à 46 m, buissons et roseaux jusqu'à 800 m, herbe jusqu'à 124 m, rochers deux fois plus loin. Photos des arbres lointains deux fois plus fines, en deux planches (`decor/loin_a`, `loin_b`, chacune son paquet).
   - *Détails* : lianes qui pendent des falaises et des arches (`outils/rideaux.gd`), buissons à fleurs, pollen dans les rayons de soleil et feuilles qui tombent (`ambiance.gd`), ombre sous les cailloux.
   - *Fluidité* : SSIL retiré, SSAO et ombres douces un cran plus bas pour payer les distances. `fluidite.txt` note maintenant les millisecondes (carte graphique et processeur), les dessins, les triangles et l'endroit : à lire avant la prochaine optimisation.
+- **V12** : **la survie** (« on va rajouter des éléments pour que le jeu soit jouable » : manger, boire, ramasser, construire, cueillir des baies comme dans ARK, planter, agriculture, blé). **Pas d'animaux** : il l'a dit clairement, ce sera une autre étape.
+  - *Corps* (`personnage/vie.gd`) : santé, endurance, faim (28 min), soif (20 min). On guérit quand on a mangé et bu. Chutes, lave. Mort : le sac reste sur place, retour au lit ou à l'arrivée.
+  - *E* (`survie/recolte.gd`, tableau `GAINS`) : toutes les plantes, buissons, cailloux et branches se ramassent (E gardé enfoncé continue), repoussent en 12 à 15 min loin des yeux ; eau douce (la mer est salée) ; 46 carrés de blé sauvage (`ble_sauvage.gd`).
+  - *Outils* : hache (chêne en 5 coups, 8 planches par coup), pioche (les rochers cassent et reviennent après 20 min), faucille, seau. Gestes dans `coup.gd` (`Coup.geste`), poses dans `tenues.gd` (`Tenues.avec`). Chaque arbre coupé donne 2 graines à planter (25 min pour grandir). Les séquoias ne tombent jamais, mais donnent un peu de bois à la hache.
+  - *Sac* (`survie/sac.gd`, `interface/fenetre.gd`, Tab) : 45 cases dont 9 dans la barre, glisser-déposer, fabrication avec recettes (`recettes.gd`), coffre, feu, compost, parcelle : même fenêtre, panneau de droite différent.
+  - *Construction* (B, `survie/batir.gd`, `batiments.gd`, `pieces.gd`) : grille de 3 m, 11 pièces de maison et 6 meubles. Une pièce s'accroche si quelque chose la tient ; en démontant (X), ce qui ne tient plus tombe, moitié remboursée.
+  - *Agriculture* (`survie/culture.gd`) : blé, maïs, carottes, patates douces, 4 baies ; arroser au seau (ou automatique près de l'eau douce), compost deux fois plus vite.
+  - *Objectifs* en haut à gauche (`Partie.OBJECTIFS`), sauvegarde automatique toutes les 45 s (`user://partie.save`), « Nouvelle partie » dans la pause.
+  Avis d'Ilyass sur la V12 : à venir. À confirmer par lui : la fluidité, les sons (doux exprès), la difficulté.
+- **À proposer ensuite, sans l'ajouter d'office** : animaux, jour et nuit, froid, niveaux et recettes à débloquer.
 - **Décidé par Ilyass pour plus tard, ne pas l'ajouter avant qu'il le demande** :
-  - les arbres **ne repoussent pas** tout seuls (un joueur ou une construction pourrait être à cet endroit) : chaque arbre coupé donnera **2 graines** à planter ;
-  - des **haches** qui abattent plus vite et donnent plus de matériaux ; construire avec les planches ;
-  - des **zones plus difficiles** sur la map ; **boire** aux étangs.
+  - des **zones plus difficiles** sur la map. (Règle qui reste : les arbres **ne repoussent pas** tout seuls, on replante leurs graines.)
 - On ne frappe pas le tronc couché : il y a pensé, puis il a dit que c'était très bien comme ça.
 - Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps, bruits de pas.
 
@@ -65,7 +73,9 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 | `jeu/sons/` | fabriqués par `atelier/outils/sons.py` à partir de sons libres (CC0) |
 | `jeu/decor/` | les modèles et images finis (gros fichiers) : ne pas les modifier à la main |
 | `jeu/personnage/` | `personnage.gd` déplacements · `vue.gd` caméra · `tenues.gd` toutes les poses des mains · `frappe.gd` quand et où on frappe (visée tolérante, petit pas vers le tronc) · `coup.gd` le geste, image clé par image clé · `inventaire.gd` · `bras.gd` mélange les poses, calcule coudes et doigts · `touches.gd` |
-| `jeu/interface/` | pause · `chargement.gd` premier écran : ouvre `arbres.pck` et `rochers.pck`, puis lance le monde |
+| `jeu/survie/` | la V12 : `partie.gd` relie tout (joueur, sac, monde, fenêtres, objectifs, mort, sauvegarde) · `objets.gd` catalogue des objets · `recettes.gd` · `sac.gd` · `recolte.gd` touche E · `pieces.gd` catalogue des constructions · `batiments.gd` grille et règles · `batir.gd` mode construction · `piece.gd` une chose construite · `culture.gd` · `foyer.gd` feu · `ble_sauvage.gd` · `modeles.gd` + shaders des objets |
+| `jeu/decor/objets/` | outils, pièces de maison, cultures, aliments : fabriqués par `atelier/outils/objets.py` (tout en Python, bois et pierres en photos CC0), puis `gdl /jeu --import`, `python3 jeu/outils/reglages_images.py`, `gdl /jeu --import` ; images de l'inventaire : `gd /jeu -s res://essai/icone.gd -- [noms]`. Paquet `objets.pck` |
+| `jeu/interface/` | `style.gd` couleurs et boîtes communes · `tableau.gd` jauges, barre, invites, chantier · `fenetre.gd` + `case.gd` le sac · `avis.gd` gains · `ecran_de_mort.gd` · pause · `chargement.gd` premier écran : ouvre `arbres.pck` et `rochers.pck`, puis lance le monde |
 | `jeu/essai/` | `photo.gd` : partie d'essai automatique avec photos · `chutes.tscn` : fait tomber toutes les espèces sans images et mesure comment elles se couchent (`gdl /jeu --fixed-fps 60 res://essai/chutes.tscn`) · `ciel.gd` photographie le ciel seul, `ciel_bouge.gd` vérifie qu'il avance sans saut · `icone.gd` : image d'inventaire à partir du vrai modèle |
 | `jeu/outils/` | fabrication des bras et de la peau (`bras.py`, `peau.py`, `tissu.py`), `prepare.sh`, `publie.py` (à lancer depuis le dépôt) |
 | `atelier/` | fabrication des arbres (hors du jeu) : `outils/rameaux.py` feuilles et fleurs → `ecorces.py` écorces → `foret.py` arbres (`arbre.py` = boîte à outils) ; tout se régénère dans `atelier/arbres/` (non versionné) ; `scene/` = matières et photos (`arb`) |
@@ -88,7 +98,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 3. Publier : augmenter `config/version` dans `jeu/project.godot`, puis `python3 jeu/outils/publie.py "Ce qu'il y a de nouveau" --envoie`.
 
 ## Mise à jour chez Ilyass
-- Le lanceur lit la branche **`jeu`** de ce dépôt (public) : `version.json`, `jeu.pck` (change à chaque fois) et dix gros fichiers retéléchargés seulement si leur contenu change (`arbres`, `rochers`, `nature`, `flore`, `falaises`, `prehisto`, `rocs`, `geants`, `sols`, `carte`). Il télécharge si l'empreinte a changé, sinon il lance le jeu. Rien à faire de son côté.
+- Le lanceur lit la branche **`jeu`** de ce dépôt (public) : `version.json`, `jeu.pck` (change à chaque fois) et treize gros fichiers retéléchargés seulement si leur contenu change (`arbres`, `rochers`, `nature`, `flore`, `falaises`, `prehisto`, `rocs`, `geants`, `objets`, `loin_a`, `loin_b`, `sols`, `carte`). Il télécharge si l'empreinte a changé, sinon il lance le jeu. Rien à faire de son côté.
 - `publie.py --envoie` remplace la branche `jeu` par un seul commit (pas d'historique, pour que le dépôt reste léger). Limite de GitHub : 100 Mo par fichier ; `arbres.pck` est déjà à 87 Mo, donc un nouveau groupe de modèles = un nouveau `.pck` (ajouter un preset dans `export_presets.cfg` et une ligne dans `GROS` de `publie.py`).
 - Son vrai bureau est `OneDrive\Bureau` (et non `Desktop`, qu'il ne voit pas).
 - Installé dans `%LOCALAPPDATA%\DernierFeu`. Garder Godot 4.6.3 tant que l'installateur n'est pas changé : le moteur du PC et celui des tests doivent être pareils.
@@ -99,7 +109,18 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 3. `bras.change_tenue(tenue)` fait la transition. Mettre le modèle sur le calque 2 avec `use_fov_override` à 55 comme les bras.
 Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.8 pb"`. Placement qui marche : outil en bas à droite, tête vers le centre, milieu de l'écran libre.
 
+## Ajouter un objet, une recette, une pièce
+- Objet : une ligne dans `Objets.FICHES`, son modèle dans `objets.py`, son image avec `icone.gd`. Recette : une ligne dans `Recettes.LISTE`. Ce que donne une plante : `Recolte.GAINS`.
+- Pièce : `Pieces.FICHES` + `ORDRE`, sa forme solide dans `Pieces.fabrique`, et si elle s'accroche à la maison, ses règles dans `Batiments.tient` et `places_possibles`.
+
+## Vérifier la survie
+- `gdl /jeu --fixed-fps 60 -s res://essai/survie.gd` joue une partie entière sans images (1 min 15) : cueillir, fabriquer, couper, bâtir, semer, cuire, mourir, sauvegarder, vraies touches et vraie souris. Doit finir par « TOUT EST BON ».
+- `gd /jeu --windowed --fixed-fps 60 -s res://essai/mains.gd -- hache "0,0.13,0.3"` photographie un geste sans charger l'île (effacer les caches de shaders avant, comme `joue`). `essai/etal.gd` photographie des modèles côte à côte, `essai/compile.gd` compile tous les scripts.
+- Dans `joue` : `Jplanche,100` donne · `Uhache` prend l'outil · `Ex,z,angle` pose une maison · `Lparcelle,x,z,angle,graine_ble,1.0` · `o`, `ocoffre`, `o-` fenêtre · `Kmur` construction · `$faim,10` · `X5` objectif · `Y` cache les gains.
+- Les essais sans fenêtre n'ont pas de souris capturée : `Touches.essai = true`. `Vie.invincible` et `Partie.sauve = false` pour les essais de marche.
+
 ## Pièges connus
+- Un nœud peut avoir plusieurs matières avec `instance uniform` : leurs `instance_index` doivent être différents (objets : voile 0, mouille 1 ; feuilles cultivées : verdeur 2, soif 3).
 - Un carré noir qui bave à l'écran = une valeur invalide dans un shader (division par zéro, `normalize` d'un vecteur nul, `pow` d'un nombre négatif). Vérifier surtout les creux profonds et la fin de vie des particules.
 - Un `RigidBody3D` ne supporte pas l'échelle : planter les arbres à taille 1. Le joueur est sur le calque 2 pour que l'arbre qui tombe ne le projette pas.
 - Les bouleaux poussent par trois : `Decor.pose(..., "bouleau", ...)` plante trois arbres séparés.

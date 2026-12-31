@@ -25,11 +25,12 @@ static var _matieres := {}
 ## Montre une fois chaque effet, minuscule et sous le sol : la carte graphique les prépare pendant le chargement,
 ## et le premier coup de poing ne saccade pas.
 static func prepare(parent: Node, place: Vector3) -> void:
-	var formes: Array[Mesh] = [eclat(0.052), eclat(0.017), une_feuille("chene"), PlancheVolante.forme()]
+	var formes: Array[Mesh] = [eclat(0.052), eclat(0.017), une_feuille("chene"), PlancheVolante.forme(), caillou(0.022), goutte()]
 	for f in formes:
 		var g := grains(parent, place, 1, 0.5, f)
 		regle(g, {"taille": Vector2(0.01, 0.01), "epaisseur": -100.0, "gravite": 0.0})
-	nuage(parent, place, 1, 0.5, Vector2(0.01, 0.01), 0.0, Vector3.ZERO, Vector3.UP, Vector2.ZERO, Color(0.72, 0.60, 0.44, 0.15))
+	for c: Color in [Color(0.72, 0.60, 0.44, 0.15), Color(0.60, 0.58, 0.54, 0.22), Color(0.62, 0.55, 0.42, 0.20)]:
+		nuage(parent, place, 1, 0.5, Vector2(0.01, 0.01), 0.0, Vector3.ZERO, Vector3.UP, Vector2.ZERO, c)
 	var dedans := ShaderMaterial.new()
 	dedans.shader = Chute.DEDANS
 	for matiere: Material in [PlancheVolante.forme().surface_get_material(0), Chute.matiere_de_la_cassure(), dedans]:
@@ -137,6 +138,57 @@ static func nuage(parent: Node, place: Vector3, combien: int, duree: float, tail
 	var g := grains(parent, place, combien, duree, _matieres[cle])
 	regle(g, {"nuage": true, "boite": boite, "direction": vers, "ouverture": 0.55, "vitesse": vitesse, "taille": taille, "gravite": -0.10, "frein": 2.4, "grossit": grossit})
 	return g
+
+
+# ---------------------------------------------------------------- pierre, eau, terre
+## Éclats de roche sous la pioche.
+static func eclats_de_pierre(parent: Node, place: Vector3, dehors: Vector3) -> void:
+	var vers := (dehors + Vector3.UP * 0.45).normalized()
+	var gros := grains(parent, place, 12, 2.2, caillou(0.022))
+	regle(gros, {"boite": Vector3.ONE * 0.03, "direction": vers, "ouverture": 0.55, "vitesse": Vector2(1.2, 3.8), "taille": Vector2(0.4, 1.5), "tourne": 20.0, "frein": 0.4, "rebond": 0.30})
+	nuage(parent, place + dehors * 0.05, 7, 0.7, Vector2(0.08, 0.18), 1.9, Vector3.ONE * 0.04, vers, Vector2(0.5, 1.5), Color(0.60, 0.58, 0.54, 0.22))
+
+
+## Quelques gouttes qui sautent (boire, remplir, arroser).
+static func gouttes(parent: Node, place: Vector3, combien: int) -> void:
+	var g := grains(parent, place, combien, 0.8, goutte())
+	regle(g, {"boite": Vector3(0.10, 0.02, 0.10), "direction": Vector3.UP, "ouverture": 0.55, "vitesse": Vector2(0.8, 2.2), "taille": Vector2(0.4, 1.2), "frein": 0.3, "rebond": 0.0})
+
+
+## La poussière d'une pièce qu'on vient de poser.
+static func poussiere_de_pose(parent: Node, place: Vector3, large: float) -> void:
+	nuage(parent, place, 12, 1.1, Vector2(0.25, 0.55), 1.7, Vector3(large, 0.05, large) * 0.5, Vector3.UP, Vector2(0.3, 1.0), Color(0.62, 0.55, 0.42, 0.20))
+
+
+static func caillou(taille: float) -> Mesh:
+	var cle := "caillou_%f" % taille
+	if not _matieres.has(cle):
+		var b := SphereMesh.new()
+		b.radius = taille * 0.5
+		b.height = taille * 0.8
+		b.radial_segments = 5
+		b.rings = 2
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.42, 0.40, 0.37)
+		b.material = m
+		_matieres[cle] = b
+	return _matieres[cle]
+
+
+static func goutte() -> Mesh:
+	if not _matieres.has("goutte"):
+		var b := SphereMesh.new()
+		b.radius = 0.009
+		b.height = 0.022
+		b.radial_segments = 6
+		b.rings = 3
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.75, 0.86, 0.95, 0.65)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.05
+		b.material = m
+		_matieres["goutte"] = b
+	return _matieres["goutte"]
 
 
 # ---------------------------------------------------------------- outils

@@ -1,0 +1,141 @@
+class_name Pieces
+## Le catalogue de ce qu'on peut construire : prix, forme solide, et comment ça s'accroche au reste.
+
+enum Genre { FONDATION, PLANCHER, MUR, PORTE, TOIT, PIGNON, ESCALIER, PERRON, BARRIERE, LIBRE }
+
+const L := 3.0                          # une pièce de maison fait 3 m sur 3 m
+const PENTE := 2.0                      # un toit monte de 2 m
+
+# Dans l'ordre de la barre de construction.
+const ORDRE := ["fondation", "perron", "mur", "mur_porte", "porte", "mur_fenetre", "toit", "pignon", "plancher", "escalier", "barriere",
+	"feu", "coffre", "lit", "torche", "parcelle", "compost"]
+
+const FICHES := {
+	"fondation": {"nom": "Fondation", "genre": Genre.FONDATION, "cout": {"planche": 16}, "aide": "Le plancher de départ. Les suivantes se collent aux premières."},
+	"perron": {"nom": "Marches d'entrée", "genre": Genre.PERRON, "cout": {"planche": 6}, "aide": "Contre le bord d'une fondation, pour monter."},
+	"mur": {"nom": "Mur", "genre": Genre.MUR, "cout": {"planche": 10}, "aide": "Sur le bord d'une fondation, ou au-dessus d'un autre mur."},
+	"mur_porte": {"nom": "Mur avec entrée", "genre": Genre.MUR, "cout": {"planche": 9}, "aide": "Un mur avec la place pour une porte."},
+	"porte": {"nom": "Porte", "genre": Genre.PORTE, "cout": {"planche": 6, "fibre": 4}, "aide": "Dans un mur avec entrée. E pour l'ouvrir."},
+	"mur_fenetre": {"nom": "Mur avec fenêtre", "genre": Genre.MUR, "cout": {"planche": 10}, "aide": "Laisse entrer la lumière."},
+	"toit": {"nom": "Toit", "genre": Genre.TOIT, "cout": {"planche": 12}, "aide": "Sur les murs. R : dans quel sens il penche."},
+	"pignon": {"nom": "Pignon", "genre": Genre.PIGNON, "cout": {"planche": 5}, "aide": "Le triangle qui ferme le côté du toit."},
+	"plancher": {"nom": "Étage", "genre": Genre.PLANCHER, "cout": {"planche": 12}, "aide": "Un plancher posé sur les murs. Sert aussi de toit plat."},
+	"escalier": {"nom": "Escalier", "genre": Genre.ESCALIER, "cout": {"planche": 12}, "aide": "Monte à l'étage. R pour le tourner."},
+	"barriere": {"nom": "Barrière", "genre": Genre.BARRIERE, "cout": {"planche": 4, "fibre": 2}, "aide": "Autour d'un champ, ou au bord d'un étage."},
+	"feu": {"nom": "Feu de camp", "genre": Genre.LIBRE, "cout": {"planche": 6, "pierre": 6}, "aide": "Pour cuire à manger."},
+	"coffre": {"nom": "Coffre", "genre": Genre.LIBRE, "cout": {"planche": 14, "fibre": 6}, "aide": "36 cases pour ranger."},
+	"lit": {"nom": "Lit de paille", "genre": Genre.LIBRE, "cout": {"planche": 10, "fibre": 40}, "aide": "Si tu meurs, tu te réveilles ici."},
+	"torche": {"nom": "Torche", "genre": Genre.LIBRE, "cout": {"planche": 2, "fibre": 6}, "aide": "Un peu de lumière."},
+	"parcelle": {"nom": "Parcelle de culture", "genre": Genre.LIBRE, "cout": {"planche": 10, "fibre": 6}, "aide": "Pour semer blé, maïs, légumes et baies."},
+	"compost": {"nom": "Bac à compost", "genre": Genre.LIBRE, "cout": {"planche": 12, "fibre": 6}, "aide": "Transforme fibres et baies en compost."},
+
+	# pas dans la barre
+	"sac": {"nom": "Sac abandonné", "genre": Genre.LIBRE, "cout": {}},
+	"jeune": {"nom": "Jeune arbre", "genre": Genre.LIBRE, "cout": {}},
+}
+
+
+static func nom(quoi: String) -> String:
+	return FICHES[quoi].nom
+
+
+static func genre(quoi: String) -> Genre:
+	return FICHES[quoi].genre
+
+
+## Une pièce de maison (accrochée à la grille), ou un objet posé où on veut ?
+static func est_libre(quoi: String) -> bool:
+	return genre(quoi) == Genre.LIBRE
+
+
+static func forme(quoi: String) -> Mesh:
+	return Modeles.forme(quoi)
+
+
+static func image(quoi: String) -> Texture2D:
+	return Objets.image("piece_" + quoi)
+
+
+# ---------------------------------------------------------------- les formes solides
+static var _solides := {}
+
+
+## Liste de [forme, place]. Les escaliers sont des pentes lisses : on les monte sans sauter.
+static func solides(quoi: String) -> Array:
+	if not _solides.has(quoi):
+		_solides[quoi] = fabrique(quoi)
+	return _solides[quoi]
+
+
+static func boite(taille: Vector3, milieu: Vector3) -> Array:
+	var b := BoxShape3D.new()
+	b.size = taille
+	return [b, Transform3D(Basis.IDENTITY, milieu)]
+
+
+static func cylindre(rayon: float, haut: float) -> Array:
+	var c := CylinderShape3D.new()
+	c.radius = rayon
+	c.height = haut
+	return [c, Transform3D(Basis.IDENTITY, Vector3.UP * haut / 2.0)]
+
+
+static func bloc(points: Array) -> Array:
+	var c := ConvexPolygonShape3D.new()
+	c.points = PackedVector3Array(points)
+	return [c, Transform3D.IDENTITY]
+
+
+static func fabrique(quoi: String) -> Array:
+	match quoi:
+		"fondation":
+			# Les bords descendent en pente douce : on monte dessus en marchant quand elle est presque au ras du sol.
+			var h := 1.5
+			var b := 1.95
+			return [bloc([Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h),
+				Vector3(-b, -0.42, -b), Vector3(b, -0.42, -b), Vector3(b, -0.42, b), Vector3(-b, -0.42, b)])]
+		"plancher":
+			return [boite(Vector3(3, 0.22, 3), Vector3(0, -0.11, 0))]
+		"mur":
+			return [boite(Vector3(3, 3, 0.16), Vector3(0, 1.5, 0))]
+		"mur_porte":
+			return [boite(Vector3(0.88, 3, 0.16), Vector3(-1.06, 1.5, 0)), boite(Vector3(0.88, 3, 0.16), Vector3(1.06, 1.5, 0)), boite(Vector3(1.24, 0.74, 0.16), Vector3(0, 2.63, 0))]
+		"mur_fenetre":
+			return [boite(Vector3(3, 1.18, 0.16), Vector3(0, 0.59, 0)), boite(Vector3(3, 0.86, 0.16), Vector3(0, 2.57, 0)),
+				boite(Vector3(0.95, 0.96, 0.16), Vector3(-1.025, 1.66, 0)), boite(Vector3(0.95, 0.96, 0.16), Vector3(1.025, 1.66, 0))]
+		"porte":
+			return [boite(Vector3(1.08, 2.22, 0.08), Vector3(0.55, 1.12, 0))]
+		"toit":
+			var p := Vector3(0, PENTE, -L).normalized()
+			var n := Vector3(0, L, PENTE).normalized()
+			var b := BoxShape3D.new()
+			b.size = Vector3(3.0, 0.16, Vector2(L, PENTE).length() + 0.36)
+			return [[b, Transform3D(Basis(Vector3.RIGHT, n, Vector3.RIGHT.cross(n)), Vector3(0, PENTE / 2.0, 0) - p * 0.20 + n * 0.08)]]
+		"pignon", "pignon_b":
+			var s := 1.0 if quoi == "pignon" else -1.0
+			return [bloc([Vector3(-1.5 * s, 0, -0.08), Vector3(1.5 * s, 0, -0.08), Vector3(1.5 * s, 2, -0.08), Vector3(-1.5 * s, 0, 0.08), Vector3(1.5 * s, 0, 0.08), Vector3(1.5 * s, 2, 0.08)])]
+		"escalier":
+			return [bloc([Vector3(-0.77, 3, -1.5), Vector3(0.77, 3, -1.5), Vector3(-0.77, 0, 1.5), Vector3(0.77, 0, 1.5),
+				Vector3(-0.77, 2.6, -1.5), Vector3(0.77, 2.6, -1.5), Vector3(-0.77, -0.3, 1.4), Vector3(0.77, -0.3, 1.4)])]
+		"perron":
+			return [bloc([Vector3(-0.72, 0, 0), Vector3(0.72, 0, 0), Vector3(-0.72, -2.1, 2.8), Vector3(0.72, -2.1, 2.8),
+				Vector3(-0.72, -0.5, 0), Vector3(0.72, -0.5, 0), Vector3(-0.72, -2.6, 2.7), Vector3(0.72, -2.6, 2.7)])]
+		"barriere":
+			return [boite(Vector3(3, 1.7, 0.14), Vector3(0, 0.30, 0.02))]
+		"feu":
+			return [cylindre(0.52, 0.22)]
+		"coffre":
+			return [boite(Vector3(1.05, 0.44, 0.52), Vector3(0, 0.22, 0))]
+		"lit":
+			return [boite(Vector3(1.05, 0.50, 2.1), Vector3(0, 0.25, 0))]
+		"torche":
+			return [cylindre(0.05, 1.6)]
+		"parcelle":
+			return [boite(Vector3(2.0, 0.85, 2.0), Vector3(0, -0.17, 0))]
+		"compost":
+			return [boite(Vector3(1.25, 1.35, 1.25), Vector3(0, 0.32, 0))]
+		"sac":
+			return [cylindre(0.24, 0.42)]
+		"jeune":
+			return [cylindre(0.06, 1.2)]
+	return []

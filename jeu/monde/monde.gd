@@ -14,6 +14,7 @@ var vegetation: Vegetation
 var flocons: Flocons
 var ambiance: Ambiance
 var volcan: Volcan
+var partie: Partie
 
 @onready var personnage: Personnage = $Personnage
 
@@ -51,22 +52,19 @@ func _ready() -> void:
 
 	_process(0.0)                          # l'herbe aussi est en place tout de suite
 
-	# Ce qu'on gagne en frappant va dans l'inventaire, et un petit avis s'affiche.
-	var inventaire := Inventaire.new()
-	inventaire.name = "Inventaire"
-	personnage.add_child(inventaire)
-	var avis := Avis.new()
-	avis.name = "Avis"
-	add_child(avis)
-	vue.frappe.gagne.connect(inventaire.ajoute)
-	inventaire.change.connect(avis.montre)
+	# La survie : le sac, la faim, les constructions, la sauvegarde.
+	partie = Partie.new()
+	add_child(partie)
+	partie.installe(self)
 
 	# Tout est prêt d'avance : pas de saccade au premier coup de poing.
 	Sons.prepare()
 	Effets.prepare(self, vue.camera.global_position - vue.camera.global_basis.z * 12.0 + Vector3.DOWN * 4.0)
 
 	add_child(Teintes.new())
-	add_child(Pause.new())
+	var pause := Pause.new()
+	pause.partie = partie
+	add_child(pause)
 	add_child(Fluidite.new())
 
 
@@ -99,8 +97,15 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 	var dedans := smoothstep(0.35, 0.88, ombre)
 	var touffu := Carte.sous_bois(yeux.x, yeux.z)           # en pleine jungle, encore plus
 	k = 1.0 if delta <= 0.0 else 1.0 - exp(-0.9 * delta)
-	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * lerpf(1.0, lerpf(1.60, 1.70, touffu), dedans), k)
-	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * lerpf(1.0, lerpf(2.7, 3.7, touffu), dedans), k)
+	var ouverture := lerpf(1.0, lerpf(1.60, 1.70, touffu), dedans)
+	var clarte := lerpf(1.0, lerpf(2.7, 3.7, touffu), dedans)
+	if partie and partie.batiments.a_l_abri(yeux):          # dans une maison, l'œil s'ouvre encore plus
+		ouverture = 2.15
+		clarte = 4.6
+	if delta > 0.0 and EXPOSITION * ouverture < reglages.tonemap_exposure:      # en sortant au soleil, l'œil se referme vite
+		k = 1.0 - exp(-2.4 * delta)
+	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * ouverture, k)
+	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * clarte, k)
 
 
 func fait_le_soleil() -> void:

@@ -33,10 +33,37 @@ static func charge() -> void:
 	donne("carte_hauteurs", ImageTexture.create_from_image(image))
 	for nom: String in ["biomes", "teintes", "lumiere", "lieux"]:
 		donne("carte_" + nom, load("res://carte/%s.png" % nom))
+	_maisons = Image.create_empty(COTE, COTE, false, Image.FORMAT_L8)
+	donne("carte_maisons", ImageTexture.create_from_image(_maisons))
 	_biomes = octets_de("carte_biomes")
 	_teintes = octets_de("carte_teintes")
 	_lumiere = octets_de("carte_lumiere")
 	_lieux = octets_de("carte_lieux")
+
+
+## Les endroits où quelque chose est construit : l'herbe n'y pousse plus. combien : 1 on bâtit, 0 on enlève.
+static var _maisons: Image
+
+static func batit(place: Vector3, rayon: float, combien := 1.0) -> void:
+	if _maisons == null:
+		return
+	for z in range(floori(place.z - rayon), ceili(place.z + rayon) + 1):
+		for x in range(floori(place.x - rayon), ceili(place.x + rayon) + 1):
+			if Vector2(x - place.x, z - place.z).length() <= rayon and absi(x) < MOITIE and absi(z) < MOITIE:
+				_maisons.set_pixel(x + MOITIE, z + MOITIE, Color(combien, combien, combien))
+
+
+## Une nouvelle partie commence : plus rien n'est construit.
+static func oublie_les_maisons() -> void:
+	if _maisons != null:
+		_maisons.fill(Color.BLACK)
+		montre_les_maisons()
+
+
+## À appeler une fois après avoir bâti : envoie le dessin à la carte graphique.
+static func montre_les_maisons() -> void:
+	if _maisons != null:
+		(_textures["carte_maisons"] as ImageTexture).update(_maisons)
 
 
 static func octets_de(nom: String) -> PackedByteArray:
@@ -101,6 +128,13 @@ static func sous_bois(x: float, z: float) -> float:
 	return maxf(_biomes[k + 2], _teintes[k]) / 255.0
 
 
+## 1 : du sable (berges et plages).
+static func sable(x: float, z: float) -> float:
+	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
+	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
+	return _biomes[(b * MOITIE + a) * 4] / 255.0
+
+
 ## 1 : dans les bois roux.
 static func dore(x: float, z: float) -> float:
 	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
@@ -134,3 +168,9 @@ static func lieu(x: float, z: float, quoi: int) -> float:
 	var a := clampi(int(x + MOITIE) >> 1, 0, MOITIE - 1)
 	var b := clampi(int(z + MOITIE) >> 1, 0, MOITIE - 1)
 	return _lieux[(b * MOITIE + a) * 4 + quoi] / 255.0
+
+
+## Peut-on boire ici ? Rend la hauteur de l'eau douce, ou -100 (la mer est salée).
+static func eau_douce(x: float, z: float) -> float:
+	var h := eau(x, z)
+	return h if h > 0.6 and h > hauteur(x, z) else -100.0

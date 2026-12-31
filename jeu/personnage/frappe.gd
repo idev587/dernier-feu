@@ -1,15 +1,19 @@
 class_name Frappe
 extends Node
-## Frapper à mains nues. Clic gauche : un coup ; on garde le bouton enfoncé : les coups s'enchaînent, une main après l'autre.
+## Frapper, à mains nues ou avec un outil. Clic gauche : un coup ; on garde le bouton enfoncé : les coups s'enchaînent.
 ##
 ## Le mouvement lui-même est dans coup.gd. Ici : quand frapper, avec quelle main, et ce que ça touche.
 
-const CADENCE := 0.47                   # temps entre deux coups
+const CADENCE := 0.47                   # temps entre deux coups de poing
+const CADENCES := {"hache": 0.80, "pioche": 0.84, "faucille": 0.70, "seau": 0.80}
 
 const PORTEE := 1.75                    # distance (m) à laquelle on peut toucher
+const PORTEE_OUTIL := 2.35
 const BONNE_DISTANCE := 0.74            # on fait un petit pas pour se mettre à cette distance du tronc
+const DISTANCE_OUTIL := 1.02
 
 signal gagne(quoi: String, combien: int)
+signal clic                             # un clic qui ne sert pas à frapper (pendant qu'on construit)
 
 var devant := 9.0                       # distance de ce qui est devant nous (pour ne pas enfoncer les mains dedans)
 var distance := BONNE_DISTANCE          # jusqu'où le poing doit aller
@@ -17,10 +21,14 @@ var distance := BONNE_DISTANCE          # jusqu'où le poing doit aller
 var cote := 0.0                         # le tronc est un peu à droite (+) ou à gauche (-) du centre
 
 var impose := -1                        # pour les essais : toujours le même geste
+var outil := ""                         # l'outil dans la main droite
+var construit := false                  # en train de construire : le clic pose une pièce, il ne frappe pas
+
+var partie: Partie                      # vide dans les essais où il n'y a que des mains et un arbre
 
 var _depuis := {-1.0: 9.0, 1.0: 9.0}    # temps écoulé depuis le début du coup, pour chaque main (-1 gauche, 1 droite)
 var _main := 1.0
-var _cles := {-1.0: [] as Array[Coup.Cle], 1.0: [] as Array[Coup.Cle]}
+var _gestes := {-1.0: null, 1.0: null}  # le geste en cours de chaque main (Coup.Geste)
 var _genre := 0                         # le geste du dernier coup (Coup.Genre)
 var _bas := 0.10                        # de combien sous les yeux le coup arrive
 var _attente := 0.0
@@ -33,7 +41,10 @@ var _touche := true
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("frapper") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if e.is_action_pressed("frapper") and Touches.en_jeu() and not joueur.fige:
+		if construit:
+			clic.emit()
+			return
 		_demande = 0.20                 # un clic un peu trop tôt compte quand même
 		_tenu = true
 	elif e.is_action_released("frapper"):
@@ -46,12 +57,13 @@ func _process(delta: float) -> void:
 	for m: float in _depuis:
 		_depuis[m] += delta
 
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	var pret := Touches.en_jeu() and not joueur.fige and not construit
+	if not pret:
 		_tenu = false                       # en pause : le clic sur « Reprendre » ne doit pas donner un coup de poing
-	if (_demande > 0.0 or _tenu) and _attente <= 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if (_demande > 0.0 or _tenu) and _attente <= 0.0 and pret:
 		commence()
 
-	if not _touche and _depuis[_main] >= Coup.CONTACT:
+	if not _touche and _depuis[_main] >= _gestes[_main].contact:
 		_touche = true
 		touche()
 
@@ -68,85 +80,184 @@ func regarde(loin: float, angle := 0.0) -> Dictionary:
 	return vue.get_world_3d().direct_space_state.intersect_ray(q)
 
 
-## Ce que le poing va toucher. Il n'y a pas de viseur à l'écran : si le tronc est juste à côté du centre, on le touche quand même.
+## Ce que le coup va toucher. Il n'y a pas de viseur à l'écran : si le tronc est juste à côté du centre, on le touche quand même.
 func vise() -> Dictionary:
+	var portee := PORTEE if outil == "" else PORTEE_OUTIL
 	for angle: float in [0.0, 4.0, -4.0, 8.0, -8.0, 12.0, -12.0, 16.0, -16.0]:
-		var r := regarde(PORTEE, angle)
-		if not r.is_empty() and (angle == 0.0 or r.collider is Arbre and r.collider.coups_restants > 0):
+		var r := regarde(portee, angle)
+		if not r.is_empty() and (angle == 0.0 or r.collider is Arbre and r.collider.coups_restants > 0 or roc_de(r) != null and roc_de(r).cassable()):
 			return r
 	return {}
 
 
+## Le rocher ou le bois mort touché par ce rayon, ou rien.
+func roc_de(r: Dictionary) -> Scans.Roc:
+	return partie.vegetation.scans.roc(r.rid) if partie != null and r.collider == null else null
+
+
 func commence() -> void:
-	_main = -_main
-	_depuis[_main] = 0.0
-	_attente = CADENCE
 	_demande = 0.0
+	if outil == "seau":                     # le seau ne frappe pas : il se remplit, il arrose, ou on y boit
+		_attente = CADENCES.seau
+		if partie:
+			partie.sert_le_seau()
+		return
+	_main = -_main if outil == "" else 1.0
+	_depuis[_main] = 0.0
+	_attente = CADENCES.get(outil, CADENCE)
 	_touche = false
-	Sons.joue_ici(self, "geste_%d" % randi_range(1, 3), -9.0, randf_range(0.9, 1.1))
+	Sons.joue_ici(self, "geste_%d" % randi_range(1, 3), -9.0, randf_range(0.9, 1.1) * (1.0 if outil == "" else 0.8))
 
 	var r := vise()
+	var bonne := BONNE_DISTANCE if outil == "" else DISTANCE_OUTIL
 	distance = BONNE_DISTANCE
 	cote = 0.0
-	if not r.is_empty():
+	if not r.is_empty() and outil != "faucille":
 		cote = clampf(vue.camera.to_local(r.position).x, -0.24, 0.24)
-		# Un petit pas vers l'arbre, pour que le poing arrive vraiment sur l'écorce.
+		# Un petit pas vers l'arbre, pour que le poing (ou la lame) arrive vraiment dessus.
 		var d := vue.camera.global_position.distance_to(r.position)
-		var manque := d - BONNE_DISTANCE
+		var manque := d - bonne
 		if manque > 0.02:
 			var vers := -vue.camera.global_basis.z
 			joueur.glisse = Vector3(vers.x, 0, vers.z).normalized() * manque
-		else:
+		elif outil == "":
 			distance = maxf(d, 0.46)
 
-	# Jamais deux fois le même geste de suite : coup droit, crochet ou coup plongeant.
-	_genre = (_genre + randi_range(1, 2)) % 3 if impose < 0 else impose
 	_bas = randf_range(0.080, 0.135)
-	_cles[_main] = Coup.prepare(_genre, distance, cote * _main * 0.65, (0.1075 - _bas) * 0.65)
+	if outil == "":
+		# Jamais deux fois le même geste de suite : coup droit, crochet ou coup plongeant.
+		_genre = (_genre + randi_range(1, 2)) % 3 if impose < 0 else impose
+		_gestes[_main] = Coup.Geste.new(Coup.prepare(_genre, distance, cote * _main * 0.65, (0.1075 - _bas) * 0.65), Coup.DUREE, Coup.CONTACT)
+	else:
+		_gestes[_main] = Coup.geste(outil, randf_range(-0.020, 0.020))
+
+
+## Un geste qui ne frappe pas : cueillir, boire et manger (main gauche), plonger le seau (main droite).
+func geste(nom: String) -> void:
+	var main := 1.0 if nom == "plonge" else -1.0
+	if not _touche and _main == main:
+		return                              # cette main est occupée à frapper
+	_gestes[main] = Coup.geste("seau" if nom == "plonge" else nom)
+	_depuis[main] = 0.0
 
 
 func touche() -> void:
 	var r := vise()
 	vue.recule_sous_le_coup(_main, 0.0 if r.is_empty() else 1.0)
+
+	if outil == "faucille":
+		if partie and partie.recolte.fauche() > 0:
+			partie.inventaire.use()
+			vue.tremble(0.10)
+		return
 	if r.is_empty():
 		return
 
 	# Le coup arrive un peu du côté de la main qui frappe.
 	var ici: Vector3 = r.position + vue.camera.global_basis.x * _main * 0.022 + Vector3.DOWN * _bas
 	var sens := -vue.camera.global_basis.z
+	var roc := roc_de(r)
 	if r.collider is Arbre and r.collider.coups_restants > 0:
-		var arbre: Arbre = r.collider
-		var dernier := arbre.coups_restants == 1
-		var planches := arbre.recoit_un_coup(ici, sens)
-		vue.tremble(0.42 if dernier else 0.24)
-		if planches > 0:
-			for i in planches:
-				PlancheVolante.lance(arbre.get_parent(), ici, r.normal, 0.05 * i)
-			gagne.emit("planche", planches)
-		if dernier:
-			attend_la_chute(arbre)
+		frappe_un_arbre(r.collider, ici, sens, r.normal)
+	elif roc != null and roc.est_en_bois():
+		frappe_du_bois_mort(roc, r.position, r.normal)
+	elif outil == "pioche" and (roc != null or r.collider != null and r.collider.has_node("Pierre")):
+		frappe_un_rocher(roc, r.position, r.normal)
+	elif outil == "pioche" and not r.collider is Piece and Carte.hauteurs.size() > 0 and r.normal.y < 0.80:
+		frappe_un_rocher(null, r.position, r.normal)         # une paroi de la montagne : c'est aussi de la pierre
 	else:
 		Sons.joue(self, "coup_%d" % randi_range(1, 5), ici, -8.0, 0.8)
 		vue.tremble(0.12)
 
 
-## Quand l'arbre s'écrase, il donne ses dernières planches.
-func attend_la_chute(arbre: Arbre) -> void:
-	if arbre.chute != null:
-		arbre.chute.au_sol.connect(func() -> void: gagne.emit("planche", Arbre.PLANCHES_DE_LA_CHUTE))
+func use_l_outil() -> void:
+	if partie and outil != "":
+		partie.inventaire.use()
+
+
+func frappe_un_arbre(arbre: Arbre, ici: Vector3, sens: Vector3, normale: Vector3) -> void:
+	var hache := outil == "hache"
+	var planches := arbre.recoit_un_coup(ici, sens, Arbre.FORCE_HACHE if hache else 1, Arbre.PLANCHES_HACHE if hache else Arbre.PLANCHES_PAR_COUP)
+	var dernier := arbre.coups_restants == 0
+	vue.tremble(0.42 if dernier else 0.28 if hache else 0.24)
+	use_l_outil()
+	if planches > 0:
+		for i in mini(planches, 4):
+			PlancheVolante.lance(arbre.get_parent(), ici, normale, 0.05 * i)
+		gagne.emit("planche", planches)
+	if dernier:
+		attend_la_chute(arbre, hache)
+
+
+## Troncs couchés, branches et souches : un peu de bois à chaque coup, jusqu'à ce qu'il n'en reste rien.
+func frappe_du_bois_mort(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void:
+	var planches := 5 if outil == "hache" else 1
+	Effets.eclats(partie.monde, ici, normale, "")
+	Sons.joue(self, "coup_%d" % randi_range(1, 5), ici, -3.0, randf_range(0.86, 0.98))
+	vue.tremble(0.24)
+	use_l_outil()
+	for i in mini(planches, 3):
+		PlancheVolante.lance(partie.monde, ici, normale, 0.05 * i)
+	gagne.emit("planche", planches)
+	use_un_roc(roc, ici, 2 if outil == "hache" else 1)
+
+
+func frappe_un_rocher(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void:
+	Effets.eclats_de_pierre(partie.monde, ici, normale)
+	Sons.joue(self, "pioche_%d" % randi_range(1, 3), ici, -7.0, randf_range(0.92, 1.08))
+	vue.tremble(0.30)
+	use_l_outil()
+	for i in 2:
+		PlancheVolante.lance(partie.monde, ici, normale, 0.05 * i, "pierre")
+	gagne.emit("pierre", randi_range(2, 4))
+	if randf() < 0.50:
+		PlancheVolante.lance(partie.monde, ici, normale, 0.10, "silex")
+		gagne.emit("silex", 1)
+	if roc != null and roc.cassable():
+		use_un_roc(roc, ici, 1)
+
+
+func use_un_roc(roc: Scans.Roc, ici: Vector3, force: int) -> void:
+	roc.coups += force
+	if roc.coups >= roc.solidite():
+		partie.vegetation.scans.brise(roc)
+		var large := minf(roc.gros, 4.0)
+		Effets.nuage(partie.monde, ici, 16, 1.4, Vector2(0.4, 0.9), 1.8, Vector3.ONE * large * 0.25, Vector3.UP, Vector2(0.4, 1.4), Color(0.60, 0.58, 0.54, 0.22))
+		if not roc.est_en_bois():
+			Effets.eclats_de_pierre(partie.monde, roc.place.origin + Vector3.UP * 0.3, Vector3.UP)
+			Sons.joue(self, "eboule", ici, -8.0)
+		vue.tremble(0.35)
+
+
+## Quand l'arbre s'écrase, il donne ses dernières planches, et deux graines à replanter.
+func attend_la_chute(arbre: Arbre, hache := false) -> void:
+	if arbre.chute == null:
+		return
+	var espece: String = arbre.get_meta("fichier", arbre.espece())
+	arbre.chute.au_sol.connect(func() -> void:
+		gagne.emit("planche", Arbre.PLANCHES_DE_LA_CHUTE * (2 if hache else 1))
+		espece = espece.trim_suffix("_1").trim_suffix("_2").trim_suffix("_3") if espece.begins_with("bouleau") else espece
+		if Objets.ARBRES.has(espece):
+			gagne.emit("arbre_" + espece, Arbre.GRAINES))
 
 
 # ---------------------------------------------------------------- pour les bras
 ## Où en est le coup de cette main (-1 gauche, 1 droite). Rien si elle ne frappe pas.
 func coup(main: float) -> Coup.Etat:
-	if _depuis[main] >= Coup.DUREE or _cles[main].is_empty():
+	var g: Coup.Geste = _gestes[main]
+	if g == null or _depuis[main] >= g.duree:
 		return null
-	return Coup.etat(_cles[main], _depuis[main])
+	return Coup.etat(g.cles, _depuis[main], g.duree, g.contact)
 
 
-## L'autre main se met en garde pendant qu'on frappe.
+## L'autre main se met en garde pendant qu'on frappe à mains nues.
 func garde() -> float:
-	var t: float = minf(_depuis[1.0], _depuis[-1.0])
+	if outil != "" or construit:
+		return 0.0
+	var plus_recent := 1.0 if _depuis[1.0] < _depuis[-1.0] else -1.0
+	if _gestes[plus_recent] == null or _gestes[plus_recent].contact != Coup.CONTACT:
+		return 0.0
+	var t: float = _depuis[plus_recent]
 	return smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(Coup.DUREE * 0.8, Coup.DUREE + 0.25, t))
 
 

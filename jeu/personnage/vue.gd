@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseMotion and Touches.en_jeu():
 		lacet -= e.relative.x * SOURIS
 		tangage = clampf(tangage - e.relative.y * SOURIS, -LIMITE, LIMITE)
 		souris += e.relative

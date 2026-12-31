@@ -6,6 +6,8 @@ func _initialize() -> void:
 
 func joue() -> void:
 	allege_les_shaders('res://monde')
+	allege_les_shaders('res://survie')
+	Partie.sauve = false
 	# Le ciel d'abord (il a besoin d'être vraiment dessiné), puis on le fige. CIEL=2048 pour la vraie finesse.
 	var ciel := Nuages.installe(self, 1024 if OS.get_environment('SANS').contains('fin') else 2048)
 	ciel.fige = true
@@ -34,6 +36,8 @@ func joue() -> void:
 			m.roughness_texture = brute('personnage/peau_orm')
 			m.ao_texture = m.roughness_texture
 	images_brutes(monde.get_node('Vegetation'))
+	# les objets fabriqués : on prépare leurs matières avec les images d'origine
+	for nom in ["bois", "ecorce", "corde", "paille", "terre", "pierre", "seau", "coffre", "patate", "banane", "pain", "bol"]: images_de(Modeles.matiere(nom))
 	for fo in monde.vegetation.scans.formes.values(): images_de(fo.surface_get_material(0))
 	memoire('images')
 	var e: Environment = monde.get_node('Ciel').environment
@@ -220,6 +224,33 @@ func joue() -> void:
 			"Q":                                    # allège l'image comme sur un PC trop lent : Q1, Q2 ou Q3
 				monde.get_node("Fluidite").niveau = int(r)
 				monde.get_node("Fluidite").applique()
+			"J":                                    # le joueur reçoit des objets : Jplanche,200
+				var l := r.split(",")
+				monde.partie.inventaire.ajoute(l[0], int(l[1]))
+			"U":                                    # se sert de cet objet (prendre l'outil, manger) : Uhache
+				for q in 45:
+					var ca = monde.partie.inventaire.sac.cases[q]
+					if ca != null and ca.quoi == r: monde.partie.utilise(q); break
+			"L":                                    # place une pièce directement : Lcoffre,x,z[,angle] (sur le sol)
+				var l := r.split(",")
+				var ch := Batiments.Choix.new()
+				ch.place = Transform3D(Basis(Vector3.UP, deg_to_rad(float(l[3]) if l.size() > 3 else 0.0)), Vector3(float(l[1]), Carte.hauteur(float(l[1]), float(l[2])) + (0.1 if l[0] == "parcelle" else 0.0), float(l[2])))
+				var pi: Piece = monde.partie.batiments.pose(l[0], ch, {"espece": "chene", "age": 0.5})
+				if l.size() > 4: pi.culture.seme(l[4]); pi.culture.eau = 90.0; pi.culture.age = float(l[5]); pi.culture._process(0.0)
+			"E": construit_une_maison(r.split_floats(","))            # Ex,z,angle[,combien de murs]
+			"$":                                    # la santé, la faim... : $faim,12
+				var l := r.split(",")
+				monde.partie.vie.set(l[0], float(l[1]))
+			"Y": monde.partie.avis.visible = false       # pas de liste des gains sur la photo
+			"X":                                    # les objectifs avancent jusqu'à ce numéro : X4
+				monde.partie._etape = int(r)
+			"K":                                    # choisit la pièce à construire et ouvre le mode : Kmur (K seul : ferme)
+				monde.partie.batir.ouvre(r != "")
+				if r != "": monde.partie.batir.choisit(Pieces.ORDRE.find(r))
+			"o":                                    # ouvre la fenêtre du sac (o), ou d'une pièce (ocoffre), ou ferme (o-)
+				if r == "-": monde.partie.fenetre.ferme()
+				elif r == "": monde.partie.fenetre.ouvre()
+				else: monde.partie.fenetre.ouvre(monde.partie.batiments.libres.filter(func(q): return q.quoi == r)[0])
 			"i": printerr("pos ", p.global_position.snappedf(0.01), " v ", snappedf(p.vitesse_au_sol(), 0.01), " sol ", p.au_sol, " pause ", paused, " regard ", snappedf(rad_to_deg(vue.lacet), 0.1), ",", snappedf(rad_to_deg(vue.tangage), 0.1), " souris ", Input.mouse_mode, " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " appels ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	quit()
 
@@ -360,3 +391,24 @@ func montre(g: String, oui: bool) -> void:
 		"buissons":
 			for o in v.get_children():
 				if o is MultiMeshInstance3D: o.visible = oui
+
+
+## Une petite maison de 2 cases sur 2 pour les photos : la porte regarde vers +z (avant de tourner).
+func construit_une_maison(v: PackedFloat64Array) -> void:
+	var b: Batiments = monde.partie.batiments
+	var t := Transform3D(Basis(Vector3.UP, deg_to_rad(v[2])), Vector3(v[0], 0, v[1]))
+	var haut := -1e6
+	for q in [Vector3(0, 0, 0), Vector3(3, 0, 0), Vector3(0, 0, -3), Vector3(3, 0, -3)]: haut = maxf(haut, Batiments.relief(t * Transform3D(Basis.IDENTITY, q)).x)
+	t.origin.y = haut + 0.09
+	var g := Batiments.Groupe.new(); g.base = t; b.groupes.append(g)
+	var pose_ici := func(quoi: String, cle: Array, tours := 0):
+		var c := Batiments.Choix.new(); c.groupe = g; c.cle = cle
+		b.oriente(c, Pieces.genre(quoi), tours, t.basis.get_euler().y)
+		return b.pose(quoi, c)
+	var combien: int = int(v[3]) if v.size() > 3 else 99
+	for q in [[0, 0], [1, 0], [0, -1], [1, -1]]: pose_ici.call("fondation", ["sol", q[0], q[1], 0, 0])
+	pose_ici.call("perron", ["perron", 0, 0, 0, 0])
+	var suite := [["mur_porte", ["mur", 0, 0, 0, 1]], ["mur_fenetre", ["mur", 1, 0, 0, 1]], ["mur_fenetre", ["mur", 1, 0, 0, 0]], ["mur", ["mur", 1, -1, 0, 0]], ["mur", ["mur", 1, -2, 0, 1]], ["mur_fenetre", ["mur", 0, -2, 0, 1]], ["mur", ["mur", -1, -1, 0, 0]], ["mur", ["mur", -1, 0, 0, 0]],
+		["porte", ["porte", 0, 0, 0, 1]], ["toit", ["toit", 0, 0, 1, 0]], ["toit", ["toit", 1, 0, 1, 0]], ["toit", ["toit", 0, -1, 1, 0]], ["toit", ["toit", 1, -1, 1, 0]],
+		["pignon", ["mur", 1, 0, 1, 0]], ["pignon", ["mur", 1, -1, 1, 0]], ["pignon", ["mur", -1, 0, 1, 0]], ["pignon", ["mur", -1, -1, 1, 0]]]
+	for k in mini(combien, suite.size()): pose_ici.call(suite[k][0], suite[k][1])

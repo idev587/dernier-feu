@@ -1,0 +1,413 @@
+class_name Partie
+extends Node
+## La partie en cours : elle relie le joueur, son sac, le monde et les fenêtres. Objectifs, mort, sauvegarde.
+
+const FICHIER := "user://partie.save"
+const FORMAT := 1
+const CHAQUE := 45.0                    # sauvegarde automatique, en secondes
+
+# Les premiers pas, l'un après l'autre : [ce qu'on lit, ce qu'il faut faire, combien de fois]
+const OBJECTIFS := [
+	["Frappe un arbre pour avoir du bois  (clic gauche)", "bois", 1],
+	["Cueille des plantes et ramasse des pierres  (E)", "cueillir", 8],
+	["Fabrique une hache et une pioche  (Tab)", "outils", 2],
+	["Bois dans l'eau douce : la rivière, le lac ou un étang  (E)", "boire", 1],
+	["Pose ta première fondation  (B)", "fondation", 1],
+	["Monte quatre murs et un toit", "murs", 5],
+	["Fais un feu de camp", "feu", 1],
+	["Pose une parcelle et sème des graines", "semer", 1],
+	["Fabrique un seau et arrose tes cultures", "arroser", 1],
+	["Fais ta première récolte", "recolter", 1],
+	["Cuis un pain au feu de camp  (3 gerbes de blé)", "fabriquer_pain", 1],
+	["Fabrique un lit : tu reviendras là si tu meurs", "dormir", 1],
+]
+
+static var temps := 0.0                 # secondes jouées depuis le début de la partie
+static var sauve := true                # les essais coupent la sauvegarde
+
+var monde: Node3D
+var joueur: Personnage
+var vegetation: Vegetation
+var inventaire: Inventaire
+var vie: Vie
+var recolte: Recolte
+var batir: Batir
+var batiments: Batiments
+var ble: BleSauvage
+var tableau: Tableau
+var avis: Avis
+var fenetre: Fenetre
+var ecran_de_mort: EcranDeMort
+
+var lit: Piece = null
+var fait := {}                          # objectif → combien de fois
+
+var _prochaine := CHAQUE
+var _etape := 0
+var _joue_ici := false                  # vrai une fois la partie vraiment commencée
+
+
+## Met toute la survie en place dans le monde.
+func installe(monde_: Node3D) -> void:
+	name = "Partie"
+	temps = 0.0
+	Carte.oublie_les_maisons()
+	Modeles.prepare()
+	monde = monde_
+	joueur = monde.personnage
+	vegetation = monde.vegetation
+	vie = joueur.vie
+	var vue: Vue = joueur.get_node("Vue")
+
+	inventaire = Inventaire.new()
+	inventaire.name = "Inventaire"
+	joueur.add_child(inventaire)
+
+	ble = BleSauvage.new()
+	monde.add_child(ble)
+	batiments = Batiments.new()
+	batiments.name = "Batiments"
+	batiments.partie = self
+	monde.add_child(batiments)
+
+	recolte = Recolte.new()
+	recolte.name = "Recolte"
+	recolte.partie = self
+	vue.add_child(recolte)
+	batir = Batir.new()
+	batir.name = "Batir"
+	batir.partie = self
+	vue.add_child(batir)
+	vue.frappe.partie = self
+
+	avis = Avis.new()
+	avis.name = "Avis"
+	monde.add_child(avis)
+	tableau = Tableau.new()
+	tableau.name = "Tableau"
+	tableau.partie = self
+	monde.add_child(tableau)
+	fenetre = Fenetre.new()
+	fenetre.name = "Fenetre"
+	fenetre.partie = self
+	monde.add_child(fenetre)
+	ecran_de_mort = EcranDeMort.new()
+	ecran_de_mort.partie = self
+	monde.add_child(ecran_de_mort)
+
+	vue.frappe.gagne.connect(func(quoi: String, combien: int) -> void:
+		inventaire.ajoute(quoi, combien)
+		if quoi == "planche":
+			a_fait("bois"))
+	inventaire.change.connect(avis.montre)
+	inventaire.change.connect(func(quoi: String, n: int, _t: int) -> void:
+		if n > 0 and quoi in ["pierre", "fibre", "silex"]:
+			a_fait("cueillir"))
+	inventaire.plein.connect(func() -> void: tableau.dit("Ton sac est plein"))
+	inventaire.casse.connect(func(quoi: String) -> void:
+		tableau.dit("%s s'est cassé%s" % [Objets.nom(quoi), "e" if quoi in ["hache", "pioche", "faucille"] else ""])
+		Sons.joue_ici(self, "casse", -10.0))
+	inventaire.en_main.connect(func(quoi: String) -> void:
+		vue.frappe.outil = quoi
+		(vue.get_node("Camera/Bras") as Bras).prend(quoi))
+	vie.mort.connect(meurt)
+	vie.blesse.connect(func(combien: float, cause: String) -> void:
+		if cause == "chute":
+			vue.tremble(clampf(combien / 40.0, 0.3, 1.0))
+			Sons.joue_ici(self, "coup_1", -8.0, 0.6))
+
+	reprend()
+	_joue_ici = true
+
+
+func _process(delta: float) -> void:
+	temps += delta
+	ble.suis(joueur.global_position)
+	_prochaine -= delta
+	if _prochaine <= 0.0:
+		_prochaine = CHAQUE
+		enregistre()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if joueur == null or joueur.fige or batir.ouvert or not Touches.en_jeu():
+		return
+	for i in Inventaire.BARRE:
+		if e.is_action_pressed("barre_%d" % (i + 1)):
+			utilise(i)
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		change_d_outil(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+
+
+# ---------------------------------------------------------------- se servir des objets
+## Se sert de ce qu'il y a dans une case : prendre un outil, manger, planter un arbre.
+func utilise(i: int) -> void:
+	var c = inventaire.sac.cases[i]
+	if c == null:
+		if i < Inventaire.BARRE and inventaire.choisi >= 0:
+			inventaire.choisit(inventaire.choisi)              # une case vide : on range l'outil
+		return
+	match Objets.genre(c.quoi):
+		Objets.Genre.OUTIL:
+			if i >= Inventaire.BARRE:
+				i = met_dans_la_barre(i)
+			inventaire.choisit(i)
+			Sons.joue_ici(self, "geste_1", -14.0)
+		Objets.Genre.NOURRITURE:
+			mange(i)
+		Objets.Genre.ARBRE:
+			fenetre.ferme()
+			batir.ouvre(true, c.quoi)
+		Objets.Genre.GRAINE:
+			tableau.dit("Ça se sème dans une parcelle de culture  (B)")
+			fenetre.dis("Ça se sème dans une parcelle de culture (touche B).")
+
+
+## Un outil rangé au fond du sac passe dans la barre : une case vide, sinon à la place de la dernière. Rend sa nouvelle case.
+func met_dans_la_barre(i: int) -> int:
+	var j := inventaire.sac.cases.slice(0, Inventaire.BARRE).find(null)
+	if j < 0:
+		j = Inventaire.BARRE - 1
+	inventaire.sac.deplace(i, inventaire.sac, j)
+	return j
+
+
+func mange(i: int) -> void:
+	var quoi: String = inventaire.sac.cases[i].quoi
+	if not vie.avale(quoi):
+		tableau.dit("Tu n'as pas faim")
+		fenetre.dis("Tu n'as pas faim.")
+		return
+	inventaire.sac.enleve_de(i)
+	a_fait("manger")
+	(joueur.get_node("Vue") as Vue).frappe.geste("mange")
+	Sons.joue_ici(self, "boire" if quoi == "soupe" else "mange_%d" % randi_range(1, 2), -13.0, randf_range(0.94, 1.08))
+
+
+## La molette passe d'un outil à l'autre (et par les mains vides).
+func change_d_outil(sens: int) -> void:
+	var l := [-1]
+	for i in Inventaire.BARRE:
+		var c = inventaire.sac.cases[i]
+		if c != null and Objets.genre(c.quoi) == Objets.Genre.OUTIL:
+			l.append(i)
+	var suivant: int = l[posmod(l.find(inventaire.choisi) + sens, l.size())]
+	if suivant != inventaire.choisi:
+		inventaire.choisit(suivant if suivant >= 0 else inventaire.choisi)
+
+
+## Clic avec le seau : remplir, arroser, ou boire dedans.
+func sert_le_seau() -> void:
+	var seau = inventaire.case_en_main()
+	var vue: Vue = joueur.get_node("Vue")
+	recolte.cherche()
+	var c := recolte.cible
+	if c.get("quoi", "") == "eau" and c.texte != "Boire":
+		recolte._repete = 0.0
+		recolte.agit()
+		return
+	if c.get("quoi", "") == "mer":
+		tableau.dit("L'eau de mer est salée")
+		return
+	if seau.etat <= 0:
+		tableau.dit("Le seau est vide : remplis-le dans l'eau douce")
+		return
+	if c.get("quoi", "") == "piece" and c.piece.culture:
+		if c.piece.culture.eau >= 90.0:
+			tableau.dit("La terre est déjà bien humide")
+			return
+		c.piece.culture.arrose()
+		seau.etat -= 1
+		inventaire.sac.change.emit()
+		vue.frappe.geste("plonge")
+		Sons.joue(self, "eau", c.piece.global_position, -10.0, 1.15)
+		Effets.gouttes(monde, c.piece.global_position + Vector3.UP * 0.7, 26)
+		a_fait("arroser")
+		return
+	if vie.soif < 97.0:
+		seau.etat -= 1
+		inventaire.sac.change.emit()
+		vie.boit(20.0)
+		vue.frappe.geste("boit")
+		Sons.joue_ici(self, "boire", -9.0)
+		a_fait("boire")
+
+
+## Un arbre planté est devenu grand : il devient un arbre comme les autres, qu'on peut couper.
+func arbre_adulte(p: Piece) -> void:
+	var a := vegetation.ajoute_un_arbre(p.espece, p.global_position, p.global_rotation.y, p.taille_de_l_arbre())
+	plantes.append(a)
+	batiments.enleve(p)
+
+var plantes: Array[Vegetation.Plant] = []       # les arbres plantés par le joueur, devenus grands
+
+
+# ---------------------------------------------------------------- objectifs
+func a_fait(quoi: String) -> void:
+	if quoi in ["fabriquer_hache", "fabriquer_pioche"]:
+		quoi = "outils"
+	elif quoi in ["mur", "mur_porte", "mur_fenetre", "toit"]:
+		quoi = "murs"
+	fait[quoi] = fait.get(quoi, 0) + 1
+	while _etape < OBJECTIFS.size() and fait.get(OBJECTIFS[_etape][1], 0) >= OBJECTIFS[_etape][2]:
+		_etape += 1
+		if _joue_ici:
+			Sons.joue_ici(self, "fini", -13.0, 1.12)
+
+
+func objectif() -> String:
+	return OBJECTIFS[_etape][0] if _etape < OBJECTIFS.size() else ""
+
+
+# ---------------------------------------------------------------- mourir et revenir
+func meurt(cause: String) -> void:
+	joueur.fige = true
+	fenetre.ferme()
+	batir.ouvre(false)
+	joueur.fige = true
+	var garde := inventaire.sac.cases.filter(func(c: Variant) -> bool: return c != null)
+	inventaire.sac.cases.fill(null)
+	inventaire.choisi = -1
+	inventaire.file.clear()
+	inventaire.sac.change.emit()
+	if not garde.is_empty():
+		pose_un_sac(garde)
+	ecran_de_mort.montre(cause)
+	enregistre()
+
+
+## Pose un sac par terre, avec ces objets dedans.
+func pose_un_sac(objets: Array) -> void:
+	var place := joueur.global_position
+	if not Carte.hauteurs.is_empty():
+		var h := Carte.hauteur(place.x, place.z)
+		if cause_perdue(place):
+			place = monde.volcan._sur if monde.volcan._sur != Vector3.ZERO else Carte.arrivee
+		elif Carte.eau(place.x, place.z) > h + 1.2:
+			place.y = maxf(Carte.eau(place.x, place.z) - 0.25, h)          # il flotte, on peut le reprendre en nageant
+		elif place.y < h + 0.6:
+			place.y = h
+	for p in batiments.libres:                                            # un sac déjà juste à côté : on complète celui-là
+		if p.quoi == "sac" and p.global_position.distance_to(place) < 1.5 and objets.size() == 1:
+			p.sac.ajoute(objets[0].quoi, objets[0].combien, objets[0].get("etat", -1))
+			return
+	var c := Batiments.Choix.new()
+	c.place = Transform3D(Basis(Vector3.UP, randf() * TAU), place)
+	var p := Piece.cree("sac", self)
+	p.sac = Sac.new(Inventaire.CASES)
+	for i in objets.size():
+		p.sac.cases[i] = objets[i]
+	batiments.libres.append(p)
+	p.transform = c.place
+	batiments.add_child(p)
+
+
+func cause_perdue(place: Vector3) -> bool:
+	return monde.volcan != null and Vector2(place.x - monde.volcan.centre.x, place.z - monde.volcan.centre.z).length() < monde.volcan.rayon + 6.0 and place.y < monde.volcan.centre.y + 3.0
+
+
+func revient() -> void:
+	var ou := Carte.arrivee + Vector3.UP * 0.1
+	if is_instance_valid(lit):
+		ou = lit.global_position + Vector3.UP * 0.75
+	vie.renait()
+	va(ou)
+	joueur.fige = false
+
+
+func va(ou: Vector3) -> void:
+	joueur.global_position = ou
+	joueur.velocity = Vector3.ZERO
+	joueur.glisse = Vector3.ZERO
+	joueur.reset_physics_interpolation()
+	(joueur.get_node("Vue") as Vue)._process(0.0)
+	monde.terrain.pose_les_solides(ou)
+	vegetation.scans.suis(ou)
+	vegetation.cherche(ou)
+	while not vegetation._a_planter.is_empty():
+		vegetation.plante(vegetation._a_planter.pop_back())
+
+
+# ---------------------------------------------------------------- la sauvegarde
+func enregistre() -> void:
+	if not sauve or not _joue_ici:
+		return
+	var coupes := PackedVector2Array()
+	for p in vegetation.abattus():
+		coupes.append(Vector2(p.place.x, p.place.z))
+	var rocs := []
+	for r in vegetation.scans.casses:
+		rocs.append([r.place.origin.x, r.place.origin.z, r.retour])
+	var d := {
+		"format": FORMAT, "version": ProjectSettings.get_setting("application/config/version"), "temps": temps,
+		"place": joueur.global_position if vie.vivant else Carte.arrivee, "lacet": (joueur.get_node("Vue") as Vue).lacet, "vivant": vie.vivant,
+		"vie": vie.donnees(), "sac": inventaire.sac.donnees(), "choisi": inventaire.choisi,
+		"batiments": batiments.donnees(), "coupes": coupes, "rocs": rocs, "fait": fait,
+		"plantes": plantes.filter(func(p: Vegetation.Plant) -> bool: return not coupes.has(Vector2(p.place.x, p.place.z))).map(func(p: Vegetation.Plant) -> Dictionary: return {"espece": p.espece, "place": p.place, "angle": p.angle, "taille": p.taille}),
+	}
+	# D'abord dans un fichier à côté : si le PC s'éteint au milieu, l'ancienne sauvegarde reste bonne.
+	var f := FileAccess.open(FICHIER + ".neuf", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_var(d)
+	f.close()
+	if FileAccess.file_exists(FICHIER):
+		DirAccess.rename_absolute(FICHIER, FICHIER + ".avant")
+	DirAccess.rename_absolute(FICHIER + ".neuf", FICHIER)
+
+
+func lis() -> Dictionary:
+	for nom: String in [FICHIER, FICHIER + ".avant"]:
+		if FileAccess.file_exists(nom):
+			var f := FileAccess.open(nom, FileAccess.READ)
+			var d = f.get_var() if f != null and f.get_length() > 8 else null
+			if d is Dictionary and d.get("format", 0) == FORMAT:
+				return d
+	return {}
+
+
+func reprend() -> void:
+	var d := lis() if sauve else {}
+	if d.is_empty():
+		return
+	temps = d.temps
+	fait = d.fait
+	a_fait("retour")
+	inventaire.sac.reprend(d.sac)
+	batiments.reprend(d.batiments)
+
+	# Les arbres coupés ne sont plus là, ceux qu'on a plantés y sont.
+	var coupes := {}
+	for c: Vector2 in d.coupes:
+		coupes[Vector2i(roundi(c.x * 4.0), roundi(c.y * 4.0))] = true
+	for p in vegetation.plants:
+		if coupes.has(Vector2i(roundi(p.place.x * 4.0), roundi(p.place.z * 4.0))):
+			vegetation.oublie_l_arbre(p)
+	for q: Dictionary in d.plantes:
+		plantes.append(vegetation.ajoute_un_arbre(q.espece, q.place, q.angle, q.taille))
+	for r: Array in d.rocs:
+		for roc in vegetation.scans.autour(Vector3(r[0], 0, r[1]), 0.05):
+			vegetation.scans.brise(roc, r[2] - temps)
+
+	if d.vivant:
+		vie.reprend(d.vie)
+		va(d.place + Vector3.UP * 0.05)
+		(joueur.get_node("Vue") as Vue).lacet = d.lacet
+	else:
+		revient()
+	if d.choisi >= 0 and inventaire.sac.cases[d.choisi] != null:
+		inventaire.choisit.call_deferred(d.choisi)
+
+
+func nouvelle_partie() -> void:
+	for nom: String in [FICHIER, FICHIER + ".avant", FICHIER + ".neuf"]:
+		if FileAccess.file_exists(nom):
+			DirAccess.remove_absolute(nom)
+	_joue_ici = false
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://interface/chargement.tscn")
+
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_WM_CLOSE_REQUEST:
+		enregistre()

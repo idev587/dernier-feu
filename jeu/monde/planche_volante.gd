@@ -1,6 +1,6 @@
 class_name PlancheVolante
 extends MeshInstance3D
-## Une petite planche qui saute du tronc et file vers le joueur : on voit ce qu'on vient de gagner.
+## Une petite planche (ou une pierre, des baies...) qui saute et file vers le joueur : on voit ce qu'on vient de gagner.
 
 const DUREE := 0.62
 
@@ -12,9 +12,10 @@ var temps := 0.0
 static var _forme: ArrayMesh
 
 
-static func lance(parent: Node, place: Vector3, dehors: Vector3, retard: float) -> void:
+static func lance(parent: Node, place: Vector3, dehors: Vector3, retard: float, objet := "planche") -> void:
 	var p := PlancheVolante.new()
-	p.mesh = forme()
+	var f := Objets.fiche(objet)
+	p.mesh = Modeles.forme(f.modele, f.get("teinte", Color.WHITE)) if f.has("modele") else forme()
 	p.depart = place + dehors * 0.05
 	p.elan = (dehors + Vector3.UP * randf_range(0.35, 0.80) + dehors.cross(Vector3.UP) * randf_range(-0.8, 0.8)) * randf_range(0.9, 1.3)
 	p.tour = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-9, 9))

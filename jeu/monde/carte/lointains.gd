@@ -9,6 +9,7 @@ const PETITS := ["buisson", "cycas_bas", "fougere_geante", "bananier", "paletuvi
 const PARCELLE := 128.0
 
 var _vegetation: Vegetation
+var _grands: ShaderMaterial
 
 
 func _init(v: Vegetation = null) -> void:
@@ -22,13 +23,13 @@ func _ready() -> void:
 	for e: String in ESPECES:
 		liste.append(Vector4(formats[e][0], formats[e][1], formats[e][2], formats[e][3]))
 
-	var grands := matiere(liste, Vector2(46, 54), Vector2(100000, 100001))
+	_grands = matiere(liste, Vector2(46, 54), Vector2(100000, 100001))
 	var petits := matiere(liste, Vector2(48, 58), Vector2(640, 800))
 
 	var arbres := {}                        # parcelle → liste de [espèce, transformation, plant]
 	for p in _vegetation.plants:
 		range_dans(arbres, p.espece, p.place, p.angle, p.taille, p)
-	pose(arbres, grands, 0.0)
+	pose(arbres, _grands, 0.0)
 
 	var buissons := {}
 	for e: String in PETITS:
@@ -55,11 +56,22 @@ func matiere(formats: Array[Vector4], debut: Vector2, fin: Vector2) -> ShaderMat
 
 func ajoute(parcelles: Dictionary, espece: String) -> void:
 	var o := Carte.objets(espece)
+	var combien := {}                       # le même numéro que dans Vegetation._plan_buissons
 	for i in range(0, o.size(), 5):
-		range_dans(parcelles, espece, Vector3(o[i], o[i + 1], o[i + 2]), deg_to_rad(o[i + 3]), o[i + 4], null)
+		var place := Vector3(o[i], o[i + 1], o[i + 2])
+		var c := _vegetation.case(place)
+		combien[c] = combien.get(c, -1) + 1
+		range_dans(parcelles, espece, place, deg_to_rad(o[i + 3]), o[i + 4], [c, espece, combien[c]])
 
 
-func range_dans(parcelles: Dictionary, espece: String, place: Vector3, angle: float, taille: float, plant: Vegetation.Plant) -> void:
+## La photo d'un arbre planté par le joueur : un petit groupe rien que pour lui.
+func ajoute_un_arbre(p: Vegetation.Plant) -> void:
+	var seul := {}
+	range_dans(seul, p.espece, p.place, p.angle, p.taille, p)
+	pose(seul, _grands, 0.0)
+
+
+func range_dans(parcelles: Dictionary, espece: String, place: Vector3, angle: float, taille: float, plant: Variant) -> void:
 	var c := Vector2i(floori(place.x / PARCELLE), floori(place.z / PARCELLE))
 	if not parcelles.has(c):
 		parcelles[c] = []
@@ -80,12 +92,14 @@ func pose(parcelles: Dictionary, m: ShaderMaterial, portee: float) -> void:
 		for i in l.size():
 			var t: Transform3D = l[i][1]
 			mm.set_instance_transform(i, t)
-			mm.set_instance_custom_data(i, Color(l[i][0], 1.0, fposmod(t.origin.x * 0.137 + t.origin.z * 0.291, 1.0), 0.0))
+			var donnees := Color(l[i][0], 1.0, fposmod(t.origin.x * 0.137 + t.origin.z * 0.291, 1.0), 0.0)
+			mm.set_instance_custom_data(i, donnees)
 			boite = boite.expand(t.origin)
-			var plant: Vegetation.Plant = l[i][2]
-			if plant:
-				plant.photo = mm
-				plant.numero = i
+			if l[i][2] is Vegetation.Plant:
+				l[i][2].photo = mm
+				l[i][2].numero = i
+			else:
+				_vegetation.photos_des_buissons[l[i][2]] = [mm, i, donnees]
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = m

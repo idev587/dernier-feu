@@ -30,8 +30,9 @@ func surveille(personnage: Personnage) -> void:
 	var p := personnage.global_position
 	if Vector2(p.x - centre.x, p.z - centre.z).length() > 300.0:
 		return
-	if brule(p) and not _brule:
+	if brule(p) and not _brule and personnage.vie.vivant:
 		_brule = true
+		personnage.vie.perd(55.0, "lave")          # une fois, on s'en sort de justesse ; deux fois de suite, non
 		var voile := CanvasLayer.new()
 		voile.layer = 40
 		var rouge := ColorRect.new()
@@ -43,6 +44,8 @@ func surveille(personnage: Personnage) -> void:
 		t.tween_property(rouge, "color", Color(0.9, 0.18, 0.0, 0.85), 0.25)
 		t.tween_property(rouge, "color", Color(0, 0, 0, 1), 0.35)
 		t.tween_callback(func() -> void:
+			if not personnage.vie.vivant:
+				return
 			personnage.global_position = _sur
 			personnage.velocity = Vector3.ZERO
 			personnage.reset_physics_interpolation())

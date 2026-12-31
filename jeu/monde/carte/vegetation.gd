@@ -34,6 +34,7 @@ class Plant:
 	var numero := 0
 
 var plants: Array[Plant] = []
+var coupes: Array[Plant] = []           # les arbres abattus, loin du joueur ou dans une partie précédente
 
 var _cases := {}                        # case → plants
 var _presents := {}                     # plant → true, ceux qui sont de vrais arbres
@@ -44,6 +45,8 @@ var _dernier := Vector3.INF
 var _buissons := {}                     # case → morceau de buissons déjà posé
 var _plan_buissons := {}                # espèce → case → transformations
 var _formes := {}
+var _nus := {}                          # buissons cueillis ou arrachés : [case, espèce, numéro] → heure où ils repoussent (INF : jamais)
+var _prochain_tour := 0.0
 var flore: Flore
 var scans: Scans
 
@@ -72,6 +75,7 @@ func _ready() -> void:
 func suis(yeux: Vector3) -> void:
 	flore.suis(yeux)
 	scans.suis(yeux)
+	fait_repousser(yeux)
 	if yeux.distance_to(_dernier) > 3.0:
 		cherche(yeux)
 	var limite := Time.get_ticks_usec() + BUDGET
@@ -95,6 +99,59 @@ func range_les_arbres() -> void:
 			if not _cases.has(c):
 				_cases[c] = []
 			_cases[c].append(p)
+
+
+## Un arbre planté par le joueur est devenu grand : il compte comme les autres.
+func ajoute_un_arbre(espece: String, place: Vector3, angle: float, taille: float) -> Plant:
+	var p := Plant.new()
+	p.espece = espece
+	p.loin = PLUS_LOIN.get(espece, 1.0)
+	p.place = place
+	p.angle = angle
+	p.taille = taille
+	plants.append(p)
+	var c := case(place)
+	if not _cases.has(c):
+		_cases[c] = []
+	_cases[c].append(p)
+	(get_node("Lointains") as Lointains).ajoute_un_arbre(p)
+	_dernier = Vector3.INF
+	return p
+
+
+## L'arbre le plus proche d'un endroit (debout), ou rien.
+func arbre_pres(place: Vector3, rayon: float) -> Plant:
+	var ici := case(place)
+	var trouve: Plant = null
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			for p: Plant in _cases.get(ici + Vector2i(i, j), []):
+				if not p.coupe and a_plat(p.place, place) < rayon and not (p.noeuds.size() > 0 and p.noeuds.all(func(a: Variant) -> bool: return not is_instance_valid(a) or a.coups_restants <= 0)):
+					trouve = p
+					rayon = a_plat(p.place, place)
+	return trouve
+
+
+## Tous les arbres abattus, même ceux dont le tronc est encore par terre à côté de nous.
+func abattus() -> Array[Plant]:
+	var l: Array[Plant] = coupes.duplicate()
+	for p: Plant in _presents:
+		if not p.noeuds.is_empty() and p.noeuds.all(func(a: Variant) -> bool: return not is_instance_valid(a) or a.coups_restants <= 0):
+			l.append(p)
+	return l
+
+
+## Un arbre coupé dans une partie précédente ne revient pas.
+func oublie_l_arbre(p: Plant) -> void:
+	p.coupe = true
+	coupes.append(p)
+	if p.photo:
+		p.photo.set_instance_custom_data(p.numero, Color(0, 0, 0, 0))
+	for a in p.noeuds:
+		if is_instance_valid(a):
+			a.queue_free()
+	p.noeuds.clear()
+	_presents.erase(p)
 
 
 func case(p: Vector3) -> Vector2i:
@@ -200,6 +257,7 @@ func retire(p: Plant) -> void:
 			intact = false
 	if debout == 0:
 		p.coupe = true
+		coupes.append(p)
 		if p.photo:
 			p.photo.set_instance_custom_data(p.numero, Color(0, 0, 0, 0))
 		_presents.erase(p)
@@ -276,9 +334,7 @@ func pose_les_buissons(c: Vector2i, _yeux: Vector3) -> void:
 			mm.mesh = _formes[e][v]
 			mm.instance_count = liste.size()
 			for i in liste.size():
-				var t: Transform3D = liste[i]
-				t.origin -= milieu
-				mm.set_instance_transform(i, t)
+				mm.set_instance_transform(i, place_du_buisson(c, e, i, milieu))
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = mm
 			n.position = milieu
@@ -288,9 +344,91 @@ func pose_les_buissons(c: Vector2i, _yeux: Vector3) -> void:
 			n.visibility_range_end = f.w + CASE * 0.8
 			if v == 2:
 				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.set_meta("espece", e)
 			add_child(n)
 			l.append(n)
 	_buissons[c] = l
+
+
+func place_du_buisson(c: Vector2i, e: String, i: int, milieu: Vector3) -> Transform3D:
+	var t: Transform3D = _plan_buissons[e][c][i]
+	t.origin -= milieu
+	if _nus.has([c, e, i]):
+		t.basis = Basis.from_scale(Vector3.ONE * 0.0001)
+	return t
+
+
+## Le buisson le plus près du regard, à portée de main. Rend {} ou {"espece", "place", "taille", "cle", "ecart"}.
+func buisson_devant(yeux: Vector3, sens: Vector3, portee: float, tolere := 0.12) -> Dictionary:
+	var meilleur := {}
+	var moins := 0.0
+	var ici := case(yeux)
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var c := ici + Vector2i(i, j)
+			for e: String in BUISSONS:
+				var l: Array = _plan_buissons[e].get(c, [])
+				for k in l.size():
+					var t: Transform3D = l[k]
+					if a_plat(t.origin, yeux) > portee + 1.5 or _nus.has([c, e, k]):
+						continue
+					var boite: AABB = _formes[e][0].get_aabb()
+					var taille := t.basis.get_scale().x
+					var large := minf(boite.size.x, boite.size.z) * 0.30 * taille
+					var vers := t.origin + Vector3.UP * minf(boite.size.y * taille * 0.5, 1.0) - yeux
+					var loin := vers.dot(sens)
+					if loin < 0.2 or a_plat(t.origin, yeux) - large > portee:
+						continue
+					var ecart := (vers - sens * loin).length() - large - 0.15
+					if ecart < tolere and (meilleur.is_empty() or ecart + loin * 0.05 < moins):
+						moins = ecart + loin * 0.05
+						meilleur = {"espece": e, "place": t.origin, "taille": taille, "cle": [c, e, k], "ecart": ecart}
+	return meilleur
+
+
+func buissons_autour(place: Vector3, rayon: float) -> Array:
+	var l := []
+	var ici := case(place)
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var c := ici + Vector2i(i, j)
+			for e: String in BUISSONS:
+				var plan: Array = _plan_buissons[e].get(c, [])
+				for k in plan.size():
+					if a_plat(plan[k].origin, place) < rayon and not _nus.has([c, e, k]):
+						l.append({"espece": e, "place": plan[k].origin, "taille": plan[k].basis.get_scale().x, "cle": [c, e, k]})
+	return l
+
+
+## Un buisson disparaît. retour : dans combien de secondes il repousse (INF : jamais, on a construit dessus).
+func cueille_un_buisson(cle: Array, retour: float) -> void:
+	_nus[cle] = Partie.temps + retour
+	montre_le_buisson(cle)
+
+
+func montre_le_buisson(cle: Array) -> void:
+	var c: Vector2i = cle[0]
+	var milieu := Vector3((c.x + 0.5) * CASE, 0, (c.y + 0.5) * CASE)
+	milieu.y = Carte.hauteur(milieu.x, milieu.z)
+	for n: MultiMeshInstance3D in _buissons.get(c, []):
+		if n.get_meta("espece") == cle[1]:
+			n.multimesh.set_instance_transform(cle[2], place_du_buisson(c, cle[1], cle[2], milieu))
+	var photo: Array = photos_des_buissons.get(cle, [])
+	if not photo.is_empty():
+		photo[0].set_instance_custom_data(photo[1], Color(0, 0, 0, 0) if _nus.has(cle) else photo[2])
+
+
+func fait_repousser(yeux: Vector3) -> void:
+	if Partie.temps < _prochain_tour:
+		return
+	_prochain_tour = Partie.temps + 5.0
+	for cle: Array in _nus.keys():
+		if _nus[cle] < Partie.temps and a_plat(_plan_buissons[cle[1]][cle[0]][cle[2]].origin, yeux) > 25.0:
+			_nus.erase(cle)
+			montre_le_buisson(cle)
+
+
+var photos_des_buissons := {}           # [case, espèce, numéro] → [multimesh, numéro de sa photo, ses données]
 
 
 # ---------------------------------------------------------------- les rochers

@@ -1,0 +1,244 @@
+class_name Recolte
+extends Node
+## Ce qu'on fait avec la touche E : cueillir, ramasser, boire, ouvrir. Et ce que donne chaque chose.
+##
+## Plusieurs fois par seconde, on cherche ce que le joueur regarde (cible) ; l'écran affiche alors « E  Cueillir des baies ».
+
+const PORTEE := 2.6
+const PORTEE_EAU := 3.0
+const CADENCE := 0.40                   # en gardant E enfoncé, on ramasse à cette allure
+
+# Ce que donne chaque plante : [objet, minimum, maximum, chance]. « baie » et « graine_baie » : la couleur dépend de l'endroit.
+const GAINS := {
+	# petites plantes
+	"fougere": [["fibre", 2, 4, 1.0]],
+	"ortie": [["fibre", 2, 4, 1.0], ["graine_mais", 1, 1, 0.10]],
+	"oseille": [["fibre", 1, 2, 1.0], ["graine_carotte", 1, 2, 0.16]],
+	"pervenche": [["fibre", 1, 2, 1.0], ["baie", 1, 3, 0.35]],
+	"pissenlit": [["fibre", 1, 2, 1.0], ["graine_carotte", 1, 2, 0.22]],
+	"ficaire": [["fibre", 1, 2, 1.0], ["graine_patate", 1, 1, 0.12]],
+	"arbuste": [["baie", 3, 6, 1.0], ["fibre", 1, 2, 1.0], ["graine_baie", 1, 2, 0.35]],
+	"buisson_gris": [["baie", 3, 6, 1.0], ["fibre", 1, 3, 1.0], ["graine_baie", 1, 2, 0.35]],
+	"herbe_haute": [["fibre", 2, 3, 1.0], ["graine_ble", 1, 2, 0.30]],
+	"herbe_seche": [["fibre", 1, 3, 1.0], ["graine_ble", 1, 3, 0.35], ["graine_mais", 1, 1, 0.12]],
+	"marguerite": [["fibre", 1, 2, 1.0], ["graine_baie", 1, 1, 0.20]],
+	"jonquille": [["fibre", 1, 2, 1.0], ["graine_patate", 1, 1, 0.20]],
+	"grande_feuille": [["fibre", 3, 5, 1.0], ["graine_patate", 1, 2, 0.18]],
+	"calathea": [["fibre", 2, 4, 1.0], ["graine_mais", 1, 2, 0.14]],
+	# posés par terre
+	"cailloux": [["pierre", 1, 3, 1.0], ["silex", 1, 1, 0.40]],
+	"branches": [["planche", 1, 2, 1.0]],
+	"ecorces": [["fibre", 1, 3, 1.0]],
+	# buissons
+	"buisson": [["baie", 5, 9, 1.0], ["fibre", 1, 3, 1.0], ["graine_baie", 1, 2, 0.45]],
+	"hibiscus": [["baie", 3, 6, 1.0], ["fibre", 2, 4, 1.0], ["graine_baie", 1, 2, 0.45]],
+	"bananier": [["banane", 2, 4, 1.0], ["fibre", 3, 6, 1.0]],
+	"cycas_bas": [["fibre", 4, 8, 1.0], ["graine_mais", 1, 2, 0.20]],
+	"fougere_geante": [["fibre", 5, 9, 1.0], ["graine_patate", 1, 2, 0.18]],
+	"roseaux": [["fibre", 4, 8, 1.0], ["graine_ble", 1, 2, 0.25]],
+	"paletuvier_bas": [["planche", 1, 3, 1.0], ["fibre", 2, 4, 1.0]],
+	# blé sauvage
+	"ble_sauvage": [["ble", 1, 2, 1.0], ["graine_ble", 1, 2, 0.50]],
+}
+
+const NOMS := {"cailloux": "Ramasser des pierres", "branches": "Ramasser du bois", "ecorces": "Ramasser de l'écorce", "ble_sauvage": "Couper du blé sauvage",
+	"bananier": "Cueillir des bananes", "roseaux": "Arracher des roseaux", "paletuvier_bas": "Ramasser du bois"}
+const A_BAIES := ["buisson", "hibiscus", "arbuste", "buisson_gris"]
+const COULEURS := ["rouge", "bleue", "jaune", "violette"]
+const REPOUSSE_DU_BUISSON := 12.0 * 60.0
+
+var cible := {}                         # ce qu'on regarde : {"quoi", "texte", ...} ; vide si rien
+var actif := true
+
+var _prochain := 0.0
+var _repete := 0.0
+
+var partie: Partie
+
+@onready var vue: Vue = get_parent()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("interagir") and libre():
+		cherche()
+		agit()
+
+
+func libre() -> bool:
+	return actif and partie != null and not partie.joueur.fige and Touches.en_jeu()
+
+
+func _process(delta: float) -> void:
+	_prochain -= delta
+	_repete -= delta
+	if not libre():
+		cible = {}
+		return
+	if _prochain <= 0.0:
+		_prochain = 0.09
+		cherche()
+	# E gardé enfoncé : on continue à cueillir ou à boire, sans avoir à marteler la touche ni à viser juste.
+	if Input.is_action_pressed("interagir") and _repete <= 0.0:
+		cherche(0.80)
+		if cible.get("quoi", "") in ["plante", "buisson", "ble", "eau"]:
+			agit()
+		else:
+			_repete = 0.15
+
+
+# ---------------------------------------------------------------- qu'est-ce qu'on regarde ?
+## tolere : jusqu'à quelle distance (m) du regard une plante compte encore.
+func cherche(tolere := 0.12) -> void:
+	cible = {}
+	var yeux := vue.camera.global_position
+	var sens := -vue.camera.global_basis.z
+	var r := vue.frappe.regarde(3.4)
+	var loin: float = 99.0 if r.is_empty() else yeux.distance_to(r.position)
+
+	# D'abord ce qu'on a construit : porte, coffre, feu, parcelle...
+	if not r.is_empty() and r.collider is Piece:
+		var texte: String = r.collider.texte(partie)
+		if texte != "":
+			cible = {"quoi": "piece", "piece": r.collider, "texte": texte}
+			return
+
+	var portee := minf(PORTEE, loin + 0.45)
+	var vegetation: Vegetation = partie.vegetation
+	var plante := vegetation.flore.devant(yeux, sens, portee, tolere)
+	var buisson := vegetation.buisson_devant(yeux, sens, portee, tolere)
+	var ble := partie.ble.devant(yeux, sens, portee, tolere)
+	var choix := {}
+	for essai: Array in [["plante", plante], ["buisson", buisson], ["ble", ble]]:
+		if not essai[1].is_empty() and (choix.is_empty() or essai[1].ecart < choix.ecart):
+			choix = essai[1]
+			choix.quoi = essai[0]
+	# L'eau passe avant une plante qui est juste à côté du regard, et avant tout quand on tient le seau.
+	var eau := eau_devant(yeux, sens, minf(PORTEE_EAU, loin + 0.3))
+	if not eau.is_empty() and (choix.is_empty() or choix.ecart > -0.06 or partie.inventaire.outil() == "seau"):
+		cible = eau
+		return
+	if not choix.is_empty():
+		choix.texte = NOMS.get(choix.espece, "Cueillir des baies" if choix.espece in A_BAIES else "Arracher des fibres")
+		cible = choix
+
+
+## On suit le regard jusqu'à la surface de l'eau.
+func eau_devant(yeux: Vector3, sens: Vector3, portee: float) -> Dictionary:
+	var pas := 0.12
+	while pas < portee:
+		var p := yeux + sens * pas
+		var h := Carte.eau_douce(p.x, p.z)
+		if h > p.y:
+			var seau := partie.inventaire.outil() == "seau" and int(partie.inventaire.case_en_main().etat) < int(Objets.fiche("seau").eau)
+			return {"quoi": "eau", "place": Vector3(p.x, h, p.z), "texte": "Remplir le seau" if seau else "Boire"}
+		if p.y < 0.2 and Carte.eau(p.x, p.z) > p.y:
+			return {"quoi": "mer", "place": p, "texte": ""}
+		pas += 0.12
+	return {}
+
+
+# ---------------------------------------------------------------- E
+func agit() -> void:
+	if cible.is_empty() or _repete > 0.0:
+		return
+	_repete = CADENCE
+	match cible.quoi:
+		"piece":
+			cible.piece.agit(partie)
+		"plante", "buisson", "ble":
+			vue.frappe.geste("cueille")
+			# La main arrive sur la plante un court instant après l'appui.
+			var c := cible
+			get_tree().create_timer(0.16, false).timeout.connect(func() -> void: prend(c))
+		"eau":
+			if cible.texte == "Boire":
+				vue.frappe.geste("boit")
+				partie.vie.boit(13.0)
+				partie.a_fait("boire")
+				Sons.joue_ici(self, "boire", -9.0, randf_range(0.92, 1.08))
+			else:
+				partie.inventaire.case_en_main().etat = Objets.fiche("seau").eau
+				partie.inventaire.sac.change.emit()
+				vue.frappe.geste("plonge")
+				Sons.joue_ici(self, "eau", -8.0)
+			Effets.gouttes(partie.monde, cible.place, 10)
+	_prochain = 0.0
+
+
+## Une plante entière va dans le sac.
+func prend(c: Dictionary, facteur := 1.0) -> void:
+	match c.quoi:
+		"plante":
+			if not partie.vegetation.flore.pousse_encore(c.place.x, c.place.z):
+				return
+			partie.vegetation.flore.cueille([c.place])
+		"buisson":
+			if partie.vegetation._nus.has(c.cle):
+				return
+			partie.vegetation.cueille_un_buisson(c.cle, REPOUSSE_DU_BUISSON)
+		"ble":
+			if not partie.ble.coupe(c.numero):
+				return
+	donne(c.espece, c.place, facteur)
+	if c.espece == "cailloux":
+		Sons.joue(self, "pierre_%d" % randi_range(1, 2), c.place, -14.0, randf_range(0.95, 1.1))
+	else:
+		Sons.joue(self, "cueille_%d" % randi_range(1, 3), c.place, -13.0, randf_range(0.9, 1.1))
+		Effets.feuilles(partie.monde, c.place + Vector3.UP * 0.25, Vector3(0.25, 0.15, 0.25), "hetre", 4, 0.8)
+
+
+## Donne ce que rapporte cette espèce. facteur : la faucille rapporte plus.
+func donne(espece: String, place: Vector3, facteur := 1.0) -> void:
+	var couleur: String = COULEURS[posmod(hash(Vector2i(roundi(place.x * 0.05), roundi(place.z * 0.05))), 4)]
+	if randf() < 0.30:
+		couleur = COULEURS[randi() % 4]
+	var n := 0
+	for g: Array in GAINS.get(espece, []):
+		if randf() > g[3] * lerpf(1.0, facteur, 0.5):
+			continue
+		var quoi: String = g[0]
+		if quoi == "baie":
+			quoi = "baie_" + couleur
+		elif quoi == "graine_baie":
+			quoi = "graine_" + couleur
+		partie.inventaire.ajoute(quoi, roundi(randi_range(g[1], g[2]) * facteur))
+		if quoi == "planche":
+			PlancheVolante.lance(partie.monde, place + Vector3.UP * 0.2, Vector3.UP, 0.05 * n)
+		elif Objets.fiche(quoi).has("modele") and n < 3:
+			PlancheVolante.lance(partie.monde, place + Vector3.UP * 0.2, Vector3.UP, 0.05 * n, quoi)
+		n += 1
+
+
+## Un coup de faucille : tout ce qui est devant est coupé d'un coup.
+func fauche() -> int:
+	var yeux := vue.camera.global_position
+	var sens := -vue.camera.global_basis.z
+	var plat := Vector3(sens.x, 0, sens.z).normalized()
+	var milieu := yeux + plat * 1.25
+	var n := 0
+	var places := []
+	for p: Dictionary in partie.vegetation.flore.autour(milieu, 1.15):
+		places.append(p.place)
+		donne(p.espece, p.place, 1.4)
+		n += 1
+	if not places.is_empty():
+		partie.vegetation.flore.cueille(places)
+	for b: Dictionary in partie.vegetation.buissons_autour(milieu, 1.3):
+		if b.espece != "bananier":
+			b.quoi = "buisson"
+			prend(b, 1.5)
+			n += 1
+	for i: int in partie.ble.autour(milieu, 1.2):
+		var place: Vector3 = partie.ble.places[i]
+		if partie.ble.coupe(i):
+			donne("ble_sauvage", place, 1.2)
+			n += 1
+	# Et le blé mûr de nos parcelles.
+	for p: Piece in partie.batiments.pieces_autour(milieu, 1.9):
+		if p.culture and p.culture.mure():
+			p.culture.recolte(partie, 1.5)
+			n += 1
+	if n > 0:
+		Sons.joue(self, "cueille_%d" % randi_range(1, 3), milieu, -9.0, randf_range(0.8, 0.95))
+		Effets.feuilles(partie.monde, milieu + Vector3.DOWN * 1.2, Vector3(0.7, 0.2, 0.7), "saule", 12, 1.4)
+	return n

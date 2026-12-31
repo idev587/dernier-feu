@@ -31,6 +31,7 @@ const EPAULE := Vector3(0.185, -0.235, 0.055)
 const CHAMP_DES_BRAS := 55.0         # les bras ont leur propre angle de vue : pas de mains étirées
 
 var tenue := Tenues.mains_vides()
+var _outils := {}                    # nom → modèle dans la main
 
 var temps := 0.0
 var en_l_air := 0.0
@@ -117,6 +118,22 @@ func change_tenue(nouvelle: Tenues.Tenue) -> void:
 	tenue = nouvelle
 
 
+## Prend un outil dans la main droite ("" : range tout). Chaque modèle est fabriqué une seule fois, puis montré ou caché.
+func prend(outil: String) -> void:
+	change_tenue(Tenues.avec(outil))
+	for nom: String in _outils:
+		_outils[nom].visible = nom == outil
+	if outil == "":
+		return
+	if not _outils.has(outil):
+		var modele := Modeles.en_main(outil)
+		if outil == "seau":             # on le tient par l'anse : elle est couchée dans la paume
+			modele.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)) * 0.62, Vector3(-0.004, 0, 0))
+		cotes[1].prise.get_node("Point").add_child(modele)
+		_outils[outil] = modele
+	cotes[1].place += Vector3(0.05, -0.30, 0.10)      # il arrive par le bas
+
+
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
@@ -175,6 +192,8 @@ func frappe_avec(c: Cote, a: Tenues.Attitude) -> Tenues.Attitude:
 	a = a.melange(Tenues.garde(), vue.frappe.garde() * 0.75 * (1.0 - part))
 	if c.autre:
 		a.poignet += Vector3(0.012, 0.010, 0.050) * c.autre.torse * c.autre.poids * (1.0 - part)
+		if vue.frappe.outil != "" and c.signe < 0.0:        # la main gauche s'écarte de l'outil qui passe
+			a.poignet += Vector3(0.050, -0.110, 0.070) * c.autre.poids * maxf(c.autre.torse, 0.0) * (1.0 - part)
 	if c.coup:
 		a = a.melange(c.coup.main, part)
 

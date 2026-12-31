@@ -12,6 +12,35 @@ const GEANTS := ["arche_geante", "surplomb", "croupe", "aiguille"]
 const ROCS := ["rond_a", "rond_b", "rond_c", "rond_d", "amas"]
 const CASE := 32
 
+# Ce qu'on peut casser. Les falaises, les parois et les pierres géantes donnent des pierres mais ne cassent jamais.
+const CASSABLES := ["mousse_a", "mousse_b", "bloc_ocre", "bloc_ocre_b", "rond_a", "rond_b", "rond_c", "rond_d", "amas"]
+const BOIS := ["tronc_mort", "branche", "souche_a", "souche_b"]
+const REVIENT := 20.0 * 60.0            # un rocher cassé revient après 20 minutes, si on est loin
+
+## Un rocher ou un bois mort de l'île.
+class Roc:
+	var nom: String
+	var place: Transform3D
+	var gros: float                     # sa plus grande longueur, en mètres
+	var instances: Array[RID] = []
+	var coups := 0                      # coups déjà reçus
+	var casse := false
+	var retour := 0.0
+
+	func est_en_bois() -> bool:
+		return nom.get_slice("_", 0) in ["tronc", "branche", "souche"]
+
+	func cassable() -> bool:
+		return (est_en_bois() or CASSABLES.any(func(n: String) -> bool: return nom.begins_with(n))) and gros < 9.0
+
+	## Combien de coups avant qu'il cède.
+	func solidite() -> int:
+		return clampi(roundi(gros * 2.6), 4, 16)
+
+var _qui := {}                          # corps solide → Roc
+var casses: Array[Roc] = []
+var _tour := 0.0
+
 var formes := {}                        # nom → mesh
 var _solides := {}                      # nom → forme solide
 var _instances: Array[RID] = []
@@ -59,15 +88,21 @@ func _ready() -> void:
 			RenderingServer.instance_geometry_set_visibility_range(r, 0.0, clampf(grand * taille * 150.0, 120.0, 4000.0), 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
 			RenderingServer.instance_geometry_set_lod_bias(r, 0.5)
 			_instances.append(r)
+			var roc := Roc.new()
+			roc.nom = nom
+			roc.place = t
+			roc.gros = forme.get_aabb().size[forme.get_aabb().size.max_axis_index()] * taille
+			roc.instances.append(r)
 			if rideau and pousse_ici(nom, t.origin):
 				var l := RenderingServer.instance_create2(rideau.get_rid(), monde)
 				RenderingServer.instance_set_transform(l, t)
 				RenderingServer.instance_geometry_set_visibility_range(l, 0.0, 290.0, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
 				_instances.append(l)
+				roc.instances.append(l)
 			var k := Vector2i(floori(t.origin.x / CASE), floori(t.origin.z / CASE))
 			if not _cases.has(k):
 				_cases[k] = []
-			_cases[k].append([nom, t])
+			_cases[k].append(roc)
 
 
 ## Des lianes pendent des pierres dans la jungle et au bord de l'eau ; ailleurs c'est plus rare, et jamais dans le froid.
@@ -91,6 +126,7 @@ static func lianes() -> ShaderMaterial:
 
 
 func suis(yeux: Vector3) -> void:
+	fait_revenir(yeux)
 	var ici := Vector2i(floori(yeux.x / CASE), floori(yeux.z / CASE))
 	if ici == _derniere:
 		return
@@ -98,6 +134,7 @@ func suis(yeux: Vector3) -> void:
 	for c: Vector2i in _corps.keys():
 		if absi(c.x - ici.x) > 2 or absi(c.y - ici.y) > 2:
 			for b: RID in _corps[c]:
+				_qui.erase(b)
 				PhysicsServer3D.free_rid(b)
 			_corps.erase(c)
 	for j in range(-2, 3):
@@ -106,10 +143,57 @@ func suis(yeux: Vector3) -> void:
 			if _corps.has(c) or not _cases.has(c):
 				continue
 			var l: Array[RID] = []
-			for q: Array in _cases[c]:
-				l.append(solide(q[0], q[1]))
+			for q: Roc in _cases[c]:
+				if not q.casse:
+					var b := solide(q.nom, q.place)
+					_qui[b] = q
+					l.append(b)
 			_corps[c] = l
 
+
+## Le rocher auquel appartient ce corps solide (donné par un rayon), ou rien.
+func roc(corps: RID) -> Roc:
+	return _qui.get(corps)
+
+
+## Un rocher cède : il disparaît, et reviendra plus tard.
+func brise(r: Roc, retour := REVIENT) -> void:
+	r.casse = true
+	r.retour = Partie.temps + retour
+	casses.append(r)
+	for i in r.instances:
+		RenderingServer.instance_set_visible(i, false)
+	for b: RID in _qui.keys():
+		if _qui[b] == r:
+			_qui.erase(b)
+			for l: Array in _corps.values():
+				l.erase(b)
+			PhysicsServer3D.free_rid(b)
+
+
+func fait_revenir(yeux: Vector3) -> void:
+	if Partie.temps < _tour:
+		return
+	_tour = Partie.temps + 5.0
+	for r: Roc in casses.duplicate():
+		if r.retour < Partie.temps and r.place.origin.distance_to(yeux) > 90.0:
+			r.casse = false
+			r.coups = 0
+			casses.erase(r)
+			for i in r.instances:
+				RenderingServer.instance_set_visible(i, true)
+
+
+## Les petits rochers et bois morts dans un cercle (on construit dessus : ils s'en vont pour de bon).
+func autour(place: Vector3, rayon: float) -> Array[Roc]:
+	var l: Array[Roc] = []
+	var ici := Vector2i(floori(place.x / CASE), floori(place.z / CASE))
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			for r: Roc in _cases.get(ici + Vector2i(i, j), []):
+				if not r.casse and Vector2(r.place.origin.x - place.x, r.place.origin.z - place.z).length() < rayon:
+					l.append(r)
+	return l
 
 func solide(nom: String, t: Transform3D) -> RID:
 	var b := PhysicsServer3D.body_create()

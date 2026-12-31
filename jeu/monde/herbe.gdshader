@@ -32,6 +32,7 @@ void vertex() {
 	float a = alea(floor(pied.xz * 37.0) * 0.173);
 	taille *= smoothstep(a - 0.10, a + 0.15, biome.a * 1.15) * mix(0.45, 1.0, biome.a);
 	taille *= smoothstep(0.55, 1.05, pied.y);
+	taille *= 1.0 - smoothstep(0.25, 0.60, textureLod(carte_maisons, uv, 0.0).r);
 	teinte = couleur_du_biome(pied.xz, t, biome.b);
 	float plaque = bruit(pied.xz * 0.021 + 40.0) * 0.6 + bruit(pied.xz * 0.055 + 71.0) * 0.4;
 	teinte *= mix(vec3(0.72, 0.80, 0.80), vec3(1.16, 1.08, 0.92), smoothstep(0.25, 0.75, plaque));
