@@ -96,6 +96,8 @@ static func avec(outil: String) -> Tenue:
 	match outil:
 		"hache", "pioche":
 			t.droite = porte(Vector3(0.205, -0.205, -0.410), Vector3(-0.30, 0.84, -0.46), Vector3(-0.40, -0.30, -0.86))
+		"flambeau":
+			t.droite = porte(Vector3(0.262, -0.262, -0.470), Vector3(0.06, 0.92, -0.40), Vector3(-0.40, -0.10, -0.91), 0.6)
 		"faucille":
 			t.droite = porte(Vector3(0.215, -0.200, -0.420), Vector3(-0.28, 0.80, -0.52), Vector3(-0.55, -0.35, -0.76))
 		"seau":

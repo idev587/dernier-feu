@@ -31,6 +31,8 @@ var _depuis_outil := 99.0
 var _fabrique: Label
 var _solidite: ProgressBar              # ce qui reste à un arbre ou à un rocher qu'on frappe
 var _depuis_coup := 99.0
+var _compteur: Label
+var _annonce: Control
 
 
 func _ready() -> void:
@@ -44,6 +46,13 @@ func _ready() -> void:
 	var boussole := Boussole.new()
 	boussole.partie = partie
 	add_child(boussole)
+
+	_compteur = Style.ombre(Style.texte("", 20, Color(1, 1, 1, 0.75)))
+	_compteur.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_compteur.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_compteur.offset_right = -24
+	_compteur.offset_top = 18
+	add_child(_compteur)
 
 	partie.inventaire.sac.change.connect(montre_la_barre)
 	partie.inventaire.en_main.connect(func(quoi: String) -> void:
@@ -283,6 +292,29 @@ func dit(message: String) -> void:
 	_depuis_message = 0.0
 
 
+## Un grand titre au milieu du haut : un lieu découvert, un nouveau jour, un niveau gagné.
+func annonce(titre: String, ligne: String) -> void:
+	if _annonce and is_instance_valid(_annonce):
+		_annonce.queue_free()
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	v.offset_top = 210
+	v.add_theme_constant_override("separation", 0)
+	add_child(v)
+	_annonce = v
+	for l: Label in [Style.ombre(Style.texte(titre, 54)), Style.ombre(Style.texte(ligne, 23, Style.AMBRE))]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	Touches.laisse_passer(v)
+	v.modulate.a = 0.0
+	var t := v.create_tween()
+	t.tween_property(v, "modulate:a", 1.0, 0.7)
+	t.tween_interval(3.0)
+	t.tween_property(v, "modulate:a", 0.0, 1.0)
+	t.tween_callback(v.queue_free)
+
+
 ## Après un coup sur un arbre ou un rocher : ce qui lui reste, de 1 à 0.
 func montre_la_solidite(part: float) -> void:
 	_depuis_coup = 0.0
@@ -324,6 +356,9 @@ static func montre_un_cout(ou: Container, cout: Dictionary, sac: Sac, cote: floa
 func _process(delta: float) -> void:
 	var libre := not partie.joueur.fige
 	visible = partie.vie.vivant
+	_compteur.visible = Options.compteur
+	if Options.compteur:
+		_compteur.text = "%d images par seconde" % Engine.get_frames_per_second()
 
 	# Les jauges glissent vers leur valeur ; celles qui sont basses clignotent.
 	for j: Dictionary in _jauges:

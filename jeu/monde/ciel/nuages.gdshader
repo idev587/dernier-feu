@@ -9,6 +9,8 @@ uniform sampler3D details : repeat_enable, filter_linear_mipmap;
 uniform vec3 soleil = vec3(0.0, 1.0, 0.0);
 uniform float temps = 0.0;                  // secondes
 uniform float cote = 2048.0;                // taille de la carte en pixels
+uniform vec3 directe = vec3(1.0, 0.955, 0.885);   // la lumière du soleil ou de la lune sur les nuages
+uniform vec3 fond = vec3(1.0);                    // la clarté du ciel dedans
 uniform float couverture = 0.50;            // 0 : ciel bleu, 1 : ciel couvert
 
 const float BAS = 1.45;                     // altitude du dessous des nuages (km)
@@ -98,8 +100,8 @@ void fragment() {
 				float h = clamp((alt - BAS) / 2.2, 0.0, 1.0);
 				float poudre = 1.0 - 0.62 * exp(-n * 6.0);                 // les creux entre les boules sont plus sombres
 
-				vec3 c = vec3(1.0, 0.955, 0.885) * direct * 1.42 * mix(poudre, 1.0, 0.35 + 0.65 * max(mu, 0.0));
-				c += mix(vec3(0.115, 0.160, 0.225), vec3(0.200, 0.295, 0.475), sqrt(h)) * 0.98;   // l'herbe éclaire dessous, le ciel dessus
+				vec3 c = directe * direct * 1.42 * mix(poudre, 1.0, 0.35 + 0.65 * max(mu, 0.0));
+				c += mix(vec3(0.115, 0.160, 0.225), vec3(0.200, 0.295, 0.475), sqrt(h)) * 0.98 * fond;   // l'herbe éclaire dessous, le ciel dessus
 
 				float passe = exp(-n * DENSITE * pas);
 				lumiere += c * (1.0 - passe) * reste;
@@ -115,7 +117,7 @@ void fragment() {
 	// L'air bleuit et pâlit ce qui est loin.
 	if (poids > 0.0) {
 		float voile = 1.0 - exp(-pow(loin / poids / 46.0, 1.35));
-		lumiere = mix(lumiere, air(d, soleil) * (1.0 - reste), voile);
+		lumiere = mix(lumiere, air(d) * (1.0 - reste), voile);
 	}
 
 	// Très haut, de fins voiles de glace étirés par le vent.
@@ -129,7 +131,7 @@ void fragment() {
 		+ textureLod(formes, vec3(e.x / 34.0, e.y / 2.6, 0.91), 0.0).r * 0.15
 		+ textureLod(formes, vec3(e.x / 17.0, e.y / 0.9, 0.35), 0.0).r * 0.08;
 	float glace = smoothstep(0.40, 0.72, fil) * smoothstep(0.42, 0.74, ou) * smoothstep(0.05, 0.30, d.y) * 0.44;
-	vec3 blanc = vec3(0.96, 0.98, 1.0) * (0.92 + 0.9 * pow(max(mu, 0.0), 6.0));
+	vec3 blanc = vec3(0.96, 0.98, 1.0) * (0.92 + 0.9 * pow(max(mu, 0.0), 6.0)) * directe;
 	lumiere += blanc * glace * reste;
 	reste *= 1.0 - glace;
 

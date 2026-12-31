@@ -180,6 +180,17 @@ void fragment() {
 		m.c *= 1.0 + ca * 3.0 * smoothstep(-7.0, -0.8, monde.y) * (1.0 - smoothstep(-0.3, 0.0, monde.y));
 	}
 
+	// après la pluie : la terre sombre et luisante, des flaques dans les creux du plat
+	if (pluie.y > 0.01) {
+		float sec = max(neige, float(monde.y < 0.3));
+		sous_la_pluie(m.c, m.r, 1.0 - sec);
+		float creux = smoothstep(0.985, 0.997, N.y) * smoothstep(0.60, 0.74, bruit(p * 0.34 + 12.0) * 0.72 + bruit(p * 1.3 + 4.0) * 0.28 + (0.5 - m.h) * 0.12) * (1.0 - l.b * 0.5);
+		float flaque = creux * smoothstep(0.35, 0.95, pluie.y) * (1.0 - sec) * (1.0 - smoothstep(40.0, 90.0, loin));
+		m.c = mix(m.c, m.c * 0.42, flaque);
+		m.r = mix(m.r, 0.09, flaque);
+		m.n = mix(m.n, vec3(0.0, 0.0, 1.0), flaque);
+	}
+
 	// lumière cuite : l'ombre du relief partout, celle des arbres là où les vraies ombres s'arrêtent
 	au_soleil = l.r * mix(1.0, mix(1.0, 0.22, l.b), smoothstep(62.0, 88.0, loin));
 	ALBEDO = m.c * mix(1.0, 0.80, smoothstep(0.0, 1.0, l.b) * smoothstep(62.0, 88.0, loin));

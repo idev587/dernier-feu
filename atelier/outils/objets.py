@@ -209,6 +209,14 @@ def faucille():
     ficelle(f, .096, .128, .0175, .0175, 6); ficelle(f, -.05, .045, .0170, .0170, 11, 0, .0026); return f
 
 
+def flambeau():
+    """La torche qu'on tient : un bâton, de la fibre enroulée au bout, noircie par le feu. La flamme est à y = .40."""
+    f = Forme(17); f.rondin((0, -.15, 0), (.004, .36, 0), .0150, .0165, 12, 8, 'ecorce', .05, 1., True, .22); ficelle(f, -.05, .045, .0175, .0175, 11, 0, .0026)
+    for k, (y0, y1, r, t, w) in enumerate(((.270, .372, .0245, 9, .0062), (.282, .362, .0300, 7, .0068), (.296, .350, .0345, 5, .0070))):
+        a = np.linspace(0, 1, t * 16); an = a * t * 6.283 + k; f.tube(np.c_[np.cos(an) * r + .003, y0 + (y1 - y0) * a + .003 * np.sin(an * 2.3), np.sin(an) * r], w, 6, 'corde', (.42 - .10 * k, .34 - .09 * k, .28 - .08 * k, 1), .035)
+    return f
+
+
 def seau():
     f, _ = scan('polyhaven-models-containers-and-storage/wooden_bucket_01', .40, 'seau'); lo, hi = f.bornes(); f = Forme().pose(f, np.eye(3), (0, -hi[1], 0)); return f
 
@@ -571,7 +579,7 @@ def soupe():
 def mais_seul(): f = Forme(61); epi(f, np.array([-.085, .024, 0]), (1, 0, 0), .165, False, (19, 14)); return f
 
 
-TOUT = {'hache': hache, 'pioche': pioche, 'faucille': faucille, 'seau': seau, 'fondation': fondation, 'mur': mur, 'mur_porte': mur_porte, 'mur_fenetre': mur_fenetre, 'porte': porte, 'plancher': plancher, 'toit': toit, 'pignon': pignon, 'pignon_b': lambda: Forme().pose(pignon(), np.diag([-1., 1., 1.])), 'escalier': escalier, 'perron': perron, 'barriere': barriere, 'feu': feu, 'coffre': coffre, 'lit': lit, 'parcelle': parcelle, 'compost': compost, 'torche': torche, 'sac': sac,
+TOUT = {'hache': hache, 'pioche': pioche, 'faucille': faucille, 'flambeau': flambeau, 'seau': seau, 'fondation': fondation, 'mur': mur, 'mur_porte': mur_porte, 'mur_fenetre': mur_fenetre, 'porte': porte, 'plancher': plancher, 'toit': toit, 'pignon': pignon, 'pignon_b': lambda: Forme().pose(pignon(), np.diag([-1., 1., 1.])), 'escalier': escalier, 'perron': perron, 'barriere': barriere, 'feu': feu, 'coffre': coffre, 'lit': lit, 'parcelle': parcelle, 'compost': compost, 'torche': torche, 'sac': sac,
         'plant_ble': ble, 'plant_mais': mais, 'plant_carotte': carotte, 'plant_patate': patate, 'plant_baies': baies_du_buisson,
         'ob_baie': lambda: grappe((.9, .9, .9)), 'ob_graine_ble': lambda: tas_de_graines((.36, .21, .065)), 'ob_graine_mais': lambda: tas_de_graines((.52, .28, .030), (.0092, .0058, .0085), 20), 'ob_graine_carotte': lambda: tas_de_graines((.20, .14, .060), (.0070, .0026, .0034), 40), 'ob_graine_patate': lambda: tas_de_graines((.30, .20, .095), (.0125, .0098, .0108), 12), 'ob_graine_baie': lambda: tas_de_graines((.9, .9, .9), (.0062, .0046, .0052), 30),
         'ob_fibre': fibre, 'ob_ble': gerbe, 'ob_pierre': caillou, 'ob_silex': silex, 'ob_compost': cailloux_de_compost, 'ob_gland': gland, 'ob_carotte': carottes, 'ob_soupe': soupe, 'ob_mais': mais_seul,

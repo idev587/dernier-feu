@@ -33,6 +33,7 @@ var _yeux_vitesse := 0.0
 
 
 func _ready() -> void:
+	Options.lis()
 	frappe = Frappe.new()
 	frappe.name = "Frappe"
 	add_child(frappe)
@@ -44,8 +45,8 @@ func _ready() -> void:
 ## « _input » et non « _unhandled_input » : la caméra reçoit la souris avant l'interface, rien à l'écran ne peut la bloquer.
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Touches.en_jeu() and not (joueur.fige and Touches.essai):
-		lacet -= e.relative.x * SOURIS
-		tangage = clampf(tangage - e.relative.y * SOURIS, -LIMITE, LIMITE)
+		lacet -= e.relative.x * SOURIS * Options.souris
+		tangage = clampf(tangage - e.relative.y * SOURIS * Options.souris, -LIMITE, LIMITE)
 		souris += e.relative
 
 
@@ -79,7 +80,7 @@ func _process(delta: float) -> void:
 		tangage + choc * 0.35 + (foulee - 0.5) * pas * lerpf(0.0030, 0.0075, course),
 		0.0,
 		_penche + cos(phase) * pas * lerpf(0.0022, 0.0062, course))
-	camera.fov = lerpf(CHAMP, CHAMP_COURSE, course)
+	camera.fov = Options.champ * lerpf(1.0, CHAMP_COURSE / CHAMP, course)
 	secoue(delta)
 
 	souris = souris.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * delta))
@@ -123,7 +124,7 @@ func secoue(delta: float) -> void:
 
 	# Le corps tourne avec les épaules : un peu vers l'arrière quand le poing se charge, puis il accompagne le coup.
 	var corps := frappe.corps()
-	var f := _secousse * _secousse
+	var f := _secousse * _secousse * (1.0 if Options.secousses else 0.0)
 	var b := Vector3(sin(_temps * 53.0) + sin(_temps * 31.0 + 1.0), sin(_temps * 47.0 + 2.0) + sin(_temps * 29.0), sin(_temps * 41.0 + 4.0)) * f
 	camera.position += Vector3(-corps.x * 0.020 + b.x * 0.010, -corps.y * 0.014 + b.y * 0.012, -corps.y * 0.055)
 	camera.rotation += Vector3(_coup.y * 0.55 - corps.y * 0.012 + b.y * 0.010, _coup.x * 0.40 + corps.x * 0.021 + b.x * 0.008, -corps.x * 0.019 + b.z * 0.012)

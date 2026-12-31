@@ -68,7 +68,7 @@ void fragment() {
 	alb = mix(alb, BLANC_NEIGE, neige_posee(ici.x * 0.74, haut * 0.75 + 0.20, fract(var * 3.7)) * 0.88) * mix(0.56, 1.0, ici.y);
 	ALBEDO = alb * mix(0.56, 0.92, ao);
 	// le dos d'une feuille ne doit pas être dans l'ombre de la feuille elle-même : la lumière la traverse
-	LIGHT_VERTEX += (VIEW_MATRIX * vec4(VERS_LE_SOLEIL, 0.0)).xyz * 0.28;
+	LIGHT_VERTEX += (VIEW_MATRIX * vec4(vers_soleil, 0.0)).xyz * 0.28;
 	BACKLIGHT = alb * vec3(1.15, 1.10, 0.42) * traverse * 1.7 * ao * contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	ROUGHNESS = 0.66;
 	SPECULAR = lustre * 0.55 * ao;                 // une palme en plein soleil brille, elle ne devient pas blanche

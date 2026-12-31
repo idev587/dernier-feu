@@ -129,7 +129,7 @@ func commence() -> void:
 		_genre = (_genre + randi_range(1, 2)) % 3 if impose < 0 else impose
 		_gestes[_main] = Coup.Geste.new(Coup.prepare(_genre, distance, cote * _main * 0.65, (0.1075 - _bas) * 0.65), Coup.DUREE, Coup.CONTACT)
 	else:
-		_gestes[_main] = Coup.geste(outil, randf_range(-0.020, 0.020))
+		_gestes[_main] = Coup.geste("hache" if outil == "flambeau" else outil, randf_range(-0.020, 0.020))
 
 
 ## Un geste qui ne frappe pas : cueillir, boire et manger (main gauche), plonger le seau (main droite).
@@ -175,7 +175,7 @@ func touche() -> void:
 
 
 func use_l_outil() -> void:
-	if partie and outil != "":
+	if partie and outil != "" and outil != "flambeau":
 		partie.inventaire.use()
 
 

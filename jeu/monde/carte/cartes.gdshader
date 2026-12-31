@@ -47,7 +47,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);      // éclairées comme le sol, des deux côtés
 	ALBEDO = vert * ao;
 	// le dos d'une feuille ne doit pas être dans l'ombre de la feuille elle-même : la lumière la traverse
-	LIGHT_VERTEX += (VIEW_MATRIX * vec4(VERS_LE_SOLEIL, 0.0)).xyz * 0.14;
+	LIGHT_VERTEX += (VIEW_MATRIX * vec4(vers_soleil, 0.0)).xyz * 0.14;
 	BACKLIGHT = vert * vec3(1.15, 1.10, 0.45) * 0.80 * ao * (0.10 + contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz));
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.12;

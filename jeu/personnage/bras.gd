@@ -129,6 +129,8 @@ func prend(outil: String) -> void:
 		var modele := Modeles.en_main(outil)
 		if outil == "seau":             # on le tient par l'anse : elle est couchée dans la paume
 			modele.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)) * 0.62, Vector3(-0.004, 0, 0))
+		elif outil == "flambeau":
+			modele.add_child(Flambeau.new())
 		cotes[1].prise.get_node("Point").add_child(modele)
 		_outils[outil] = modele
 	cotes[1].place += Vector3(0.05, -0.30, 0.10)      # il arrive par le bas

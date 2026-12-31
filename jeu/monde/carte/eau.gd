@@ -31,7 +31,6 @@ func pose(nom: String, forme: Mesh, genre: int) -> MeshInstance3D:
 	m.set_shader_parameter("genre", genre)
 	m.set_shader_parameter("vagues", preload("res://monde/carte/vagues.png"))
 	m.set_shader_parameter("ecume", preload("res://monde/carte/ecume.png"))
-	m.set_shader_parameter("soleil", Nuages.vers_le_soleil())
 	var cartes := Nuages.installe(get_tree()).textures()
 	for i in 3:
 		m.set_shader_parameter("carte_%d" % i, cartes[i])

@@ -17,7 +17,6 @@ uniform sampler2D ecume : hint_default_black, filter_linear_mipmap_anisotropic, 
 uniform sampler2D carte_0 : filter_linear, repeat_disable;
 uniform sampler2D carte_1 : filter_linear, repeat_disable;
 uniform sampler2D carte_2 : filter_linear, repeat_disable;
-uniform vec3 soleil = vec3(0.0, 1.0, 0.0);
 
 varying vec3 monde;
 varying vec3 vue;
@@ -44,7 +43,7 @@ void vertex() {
 // Le ciel tel qu'on le voit dans cette direction : l'air et les vrais nuages.
 vec3 ciel(vec3 d) {
 	d = normalize(vec3(d.x, max(d.y, 0.012), d.z));
-	vec3 c = air(d, soleil);
+	vec3 c = air(d);
 	vec4 n = vec4(0.0);
 	vec3 q = d * jusqu_a(2.3, d.y);
 	if (nuages_parts.x > 0.0) n += textureLod(carte_0, vers_carte(normalize(vec3(q.x - VENT.x * (nuages_heures.w - nuages_heures.x), q.y, q.z - VENT.y * (nuages_heures.w - nuages_heures.x)))), 0.0) * nuages_parts.x;
@@ -58,7 +57,8 @@ float bruit_doux(vec2 p) { return sin(p.x + sin(p.y * 1.7)) * 0.5 + sin(p.y * 1.
 // L'image de l'écran ne contient pas encore les feuillages (ils sont dessinés plus tard) : là où ils manquent, on met un vert d'arbre.
 vec3 lis_l_ecran(vec2 uv, float flou, vec3 sinon) {
 	vec3 c = textureLod(ecran, uv, flou).rgb;
-	return mix(sinon, c, smoothstep(0.002, 0.03, max(c.r, max(c.g, c.b))));
+	float k = clarte_du_jour();
+	return mix(sinon * k, c, smoothstep(0.002 * k, 0.03 * k, max(c.r, max(c.g, c.b))));
 }
 
 vec3 relief(vec2 p, float e) { return (texture(vagues, p).xyz * 2.0 - 1.0) * vec3(e, e, 1.0); }
@@ -123,6 +123,20 @@ void fragment() {
 		float grand = genre == 0 ? 1.0 : genre == 3 ? 0.14 : 0.42;
 		n = relief(p / 23.0 + TIME * vec2(0.012, 0.008), 0.32 * grand) + relief(p / 9.0 - TIME * vec2(0.014, -0.019), 0.30 * grand) + relief(p / 3.1 + TIME * vec2(0.036, 0.024), 0.24 * grand) + relief(p.yx / 1.3 - TIME * vec2(0.05, 0.07), 0.12);
 	}
+	if (pluie.x > 0.01 && loin < 45.0) {            // la pluie : des ronds qui s'agrandissent
+		vec2 r = vec2(0.0);
+		for (int k = 0; k < 3; k++) {
+			vec2 g = p * (1.5 + float(k) * 0.55) + float(k) * 19.0;
+			vec2 i = floor(g);
+			float h0 = des(i + 0.7);
+			float t = fract(TIME * (0.9 + 0.5 * h0) + h0);
+			vec2 e = fract(g) - 0.5 - (vec2(des(i + 3.1), des(i + 8.3)) - 0.5) * 0.5;
+			float l = length(e);
+			float o = sin((l - t * 0.42) * 62.0) * smoothstep(0.09, 0.0, abs(l - t * 0.42)) * (1.0 - t) * step(h0, pluie.x * 0.9 + 0.1);
+			r += e / max(l, 0.02) * o;
+		}
+		n.xy += r * 0.55 * (1.0 - smoothstep(18.0, 45.0, loin));
+	}
 	float calme = mix(1.0, 0.30, smoothstep(30.0, 500.0, loin));
 	vec3 N = normalize(vec3(n.x * calme, n.z, n.y * calme));
 
@@ -141,9 +155,10 @@ void fragment() {
 		boit = vec3(0.95, 1.05, 1.75);
 		teinte = vec3(0.040, 0.044, 0.016);
 	}
+	float clarte = clarte_du_jour();
 	vec3 sous = lis_l_ecran(uv, clamp(epais * 0.22, 0.0, 2.5), teinte);
 	vec3 passe = exp(-epais * boit * 1.55);
-	vec3 dedans = sous * passe + teinte * (1.0 - passe) * 1.15;
+	vec3 dedans = sous * passe + teinte * clarte * (1.0 - passe) * 1.15;
 
 	// ce qu'elle reflète : d'abord ce qui est à l'écran (rives, arbres, montagne), sinon le ciel
 	vec3 Vm = normalize(monde - oeil);
@@ -191,7 +206,7 @@ void fragment() {
 	blanc = clamp(blanc + smoothstep(0.22, 0.85, brassee) * 0.72, 0.0, 1.0) * (1.0 - smoothstep(120.0, 400.0, loin));
 
 	float ombre = mix(0.45, 1.0, texture(carte_lumiere, sur_la_carte(p)).r);
-	EMISSION = mix(mix(dedans, reflet, fresnel), vec3(0.58, 0.62, 0.64) * ombre, blanc);
+	EMISSION = mix(mix(dedans, reflet, fresnel), vec3(0.58, 0.62, 0.64) * ombre * clarte, blanc);
 	// tout au bord, l'eau devient transparente : pas de ligne dure sur le sable
 	EMISSION = mix(lis_l_ecran(SCREEN_UV, 0.0, teinte), EMISSION, smoothstep(0.0, 0.10, epais));
 	ALBEDO = vec3(0.0);
@@ -205,14 +220,14 @@ void fragment() {
 		vert = mix(vert, vec3(0.230, 0.125, 0.020), step(0.90, al.y) * 0.8);          // quelques feuilles rousses
 		float al_ = al.x * smoothstep(0.02, 0.06, epais);
 		ALBEDO = vert * al_;
-		EMISSION = mix(EMISSION, vert * vec3(0.30, 0.34, 0.36) * ombre, al_);
+		EMISSION = mix(EMISSION, vert * vec3(0.30, 0.34, 0.36) * ombre * clarte, al_);
 		ROUGHNESS = mix(ROUGHNESS, 0.62, al_);
 		SPECULAR = mix(SPECULAR, 0.25, al_);
 		NORMAL = normalize((VIEW_MATRIX * vec4(mix(N, vec3(0.0, 1.0, 0.0), al_), 0.0)).xyz);
 	}
 	if (oeil.y < monde.y - 0.02) {
 		// vue d'en dessous
-		EMISSION = sous * 0.75 + teinte * 0.4;
+		EMISSION = sous * 0.75 + teinte * clarte * 0.4;
 		SPECULAR = 0.0;
 	}
 }

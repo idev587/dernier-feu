@@ -24,8 +24,16 @@ vec3 normale_du_sol(vec2 p, float e) {
 
 // La neige se pose sur ce qui regarde vers le haut. haut : la pente (1 = à plat), n : un bruit entre 0 et 1.
 float neige_posee(float neige, float haut, float n) { return smoothstep(0.42, 0.62, neige * (0.32 + 0.88 * smoothstep(0.15, 0.75, haut)) + (n - 0.5) * 0.35); }
-const vec3 VERS_LE_SOLEIL = vec3(-0.6873, 0.5592, 0.4636);      // le même que dans nuages.gd
+global uniform vec3 vers_soleil;            // vers le soleil, ou vers la lune la nuit (journee.gd)
+global uniform vec4 pluie;                  // pluie qui tombe, sol mouillé, éclair, ombres du relief encore justes
+
+// La pluie : tout devient plus sombre et luisant. haut : 1 si ça regarde vers le ciel, m : couleur, r : rugosité.
+void sous_la_pluie(inout vec3 m, inout float r, float haut) {
+	float k = pluie.y * smoothstep(-0.35, 0.45, haut);
+	m *= mix(1.0, 0.66, k);
+	r = mix(r, min(r, 0.42), k * 0.85);
+}
 
 // Une feuille ne laisse passer la lumière que si on la regarde à contre-jour. regard : du point vers les yeux, dans le monde.
-float contre_jour(vec3 regard) { return 0.46 + 0.62 * pow(max(dot(-regard, VERS_LE_SOLEIL), 0.0), 4.0); }
+float contre_jour(vec3 regard) { return 0.46 + 0.62 * pow(max(dot(-regard, vers_soleil), 0.0), 4.0); }
 const vec3 BLANC_NEIGE = vec3(0.42, 0.480, 0.565);

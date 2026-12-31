@@ -53,6 +53,7 @@ func _ready() -> void:
 			if quoi == "torche":
 				foyer.bois = INF
 			add_child(foyer)
+			foyer.a_l_abri = quoi == "torche"
 		"jeune":
 			montre_l_arbre()
 	set_process(quoi in ["jeune", "sac"])
@@ -69,7 +70,7 @@ func texte(_partie: Partie) -> String:
 		"porte": return "Fermer" if ouverte else "Ouvrir"
 		"coffre": return "Ouvrir le coffre"
 		"feu": return "Cuisiner" if foyer.brule() else "Rallumer le feu"
-		"lit": return "Dormir ici" if partie.lit != self else "Ton lit"
+		"lit": return "Dormir jusqu'au matin" if tard() else "Dormir ici" if partie.lit != self else "Ton lit"
 		"parcelle": return culture.texte(partie)
 		"compost": return "Faire du compost"
 		"sac": return "Fouiller le sac"
@@ -81,8 +82,8 @@ func deuxieme_ligne() -> String:
 	match quoi:
 		"parcelle": return culture.etat()
 		"jeune": return "%d %%  ·  encore %d min" % [int(age * 100.0), ceili((1.0 - age) * DUREE_ARBRE / 60.0)]
-		"feu": return "encore %d s de feu" % int(foyer.bois) if foyer.brule() else "éteint"
-		"lit": return "tu te réveilleras ici" if partie.lit == self else ""
+		"feu": return "sous la pluie : il lui faut un toit" if foyer.noye else "encore %d s de feu" % int(foyer.bois) if foyer.brule() else "éteint"
+		"lit": return "" if tard() else "on peut dormir quand le soir tombe" if partie.lit == self else "tu reviendras ici si tu meurs"
 	return ""
 
 
@@ -93,6 +94,10 @@ func agit(_partie: Partie) -> void:
 		"coffre", "sac", "compost", "feu":
 			partie.fenetre.ouvre(self)
 		"lit":
+			if tard():
+				partie.a_fait("dormir")
+				partie.dort(self)
+				return
 			partie.lit = self
 			partie.tableau.dit("Si tu meurs, tu te réveilleras dans ce lit.")
 			partie.a_fait("dormir")
@@ -106,6 +111,10 @@ func agit(_partie: Partie) -> void:
 				partie.sert_le_seau()
 			else:
 				partie.fenetre.ouvre(self)
+
+
+func tard() -> bool:
+	return Journee.heure > 18.8 or Journee.heure < Journee.LEVER
 
 
 func ouvre(oui: bool, vite := false) -> void:

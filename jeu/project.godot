@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Dernier Feu"
-config/version="12.2"
+config/version="13"
 run/main_scene="res://interface/chargement.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://interface/icone.png"
@@ -80,4 +80,24 @@ nuages_heures={
 nuages_parts={
 "type": "vec4",
 "value": Vector4(1, 0, 0, 0)
+}
+vers_soleil={
+"type": "vec3",
+"value": Vector3(-0.6873, 0.5592, 0.4636)
+}
+soleil_vrai={
+"type": "vec3",
+"value": Vector3(-0.6873, 0.5592, 0.4636)
+}
+lune={
+"type": "vec3",
+"value": Vector3(0.6873, -0.5592, -0.4636)
+}
+jour={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
+pluie={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
 }

@@ -4,12 +4,14 @@ extends CanvasLayer
 
 const FOND := Color(0.02, 0.025, 0.03, 0.62)
 
-const TOUCHES := [["E", "cueillir, ramasser, boire, ouvrir"], ["Tab", "ton sac et la fabrication"], ["B", "construire"], ["F", "manger"], ["P", "voler (Espace monte, Ctrl descend, Maj va vite)"], ["1 à 9", "prendre un outil"], ["Molette", "changer d'outil"], ["Clic", "frapper"], ["X", "garder enfoncé pour démonter"]]
+const TOUCHES := [["E", "cueillir, ramasser, boire, ouvrir"], ["Tab", "ton sac et la fabrication"], ["B", "construire"], ["F", "manger"], ["P", "voler (Espace monte, Ctrl descend, Maj va vite)"], ["1 à 9", "prendre un outil"], ["Molette", "changer d'outil"], ["Clic", "frapper"], ["X", "garder enfoncé pour démonter"], ["M", "la carte de l'île"]]
 
 var fond: ColorRect
 var partie: Partie
 
 var _nouvelle: Button
+var _menu: VBoxContainer
+var _reglages: VBoxContainer
 
 
 func _ready() -> void:
@@ -30,7 +32,12 @@ func _ready() -> void:
 	var liste := VBoxContainer.new()
 	liste.add_theme_constant_override("separation", 14)
 	centre.add_child(liste)
+	_menu = liste
+	_reglages = page_des_reglages()
+	_reglages.visible = false
+	centre.add_child(_reglages)
 	liste.add_child(bouton("Reprendre", reprend))
+	liste.add_child(bouton("Réglages", func() -> void: change_de_page(true)))
 	_nouvelle = bouton("Nouvelle partie", recommence)
 	liste.add_child(_nouvelle)
 	liste.add_child(bouton("Quitter", quitte))
@@ -60,6 +67,83 @@ func _ready() -> void:
 	fond.add_child(version)
 
 
+# ---------------------------------------------------------------- les réglages
+func page_des_reglages() -> VBoxContainer:
+	Options.lis()
+	var p := VBoxContainer.new()
+	p.add_theme_constant_override("separation", 20)
+	p.custom_minimum_size.x = 720
+	p.add_child(Style.texte("Réglages", 34))
+	curseur(p, "Vitesse de la souris", 0.2, 3.0, Options.souris, func(v: float) -> String:
+		Options.souris = v
+		return "%d %%" % roundi(v * 100.0))
+	curseur(p, "Largeur de la vue", 60.0, 95.0, Options.champ, func(v: float) -> String:
+		Options.champ = v
+		return "%d°" % roundi(v))
+	curseur(p, "Volume", 0.0, 1.0, Options.volume, func(v: float) -> String:
+		Options.volume = v
+		Options.applique()
+		return "%d %%" % roundi(v * 100.0))
+	choix(p, "Qualité de l'image", ["Automatique", "Très belle", "Belle", "Légère", "Très légère"], Options.qualite + 1, func(i: int) -> void:
+		Options.qualite = i - 1
+		var f := get_parent().get_node_or_null("Fluidite") as Fluidite
+		if f:
+			f.niveau = maxi(Options.qualite, 0)
+			f.applique())
+	choix(p, "Secousses de la caméra", ["Oui", "Non"], 0 if Options.secousses else 1, func(i: int) -> void: Options.secousses = i == 0)
+	choix(p, "Images par seconde", ["Cachées", "Affichées"], 1 if Options.compteur else 0, func(i: int) -> void: Options.compteur = i == 1)
+	p.add_child(bouton("Retour", func() -> void: change_de_page(false)))
+	return p
+
+
+func change_de_page(oui: bool) -> void:
+	_reglages.visible = oui
+	_menu.visible = not oui
+	if not oui:
+		Options.garde()
+
+
+func curseur(ou: Container, nom: String, bas: float, haut: float, valeur: float, action: Callable) -> void:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 20)
+	ou.add_child(r)
+	var l := Style.texte(nom, 23)
+	l.custom_minimum_size.x = 300
+	r.add_child(l)
+	var s := HSlider.new()
+	s.min_value = bas
+	s.max_value = haut
+	s.step = (haut - bas) / 100.0
+	s.value = valeur
+	s.custom_minimum_size = Vector2(300, 34)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.focus_mode = Control.FOCUS_NONE
+	s.add_theme_stylebox_override("slider", Style.boite(Color(1, 1, 1, 0.16), 4, 4))
+	s.add_theme_stylebox_override("grabber_area", Style.boite(Style.AMBRE, 4, 4))
+	s.add_theme_stylebox_override("grabber_area_highlight", Style.boite(Style.AMBRE, 4, 4))
+	r.add_child(s)
+	var n := Style.texte(action.call(valeur), 21, Style.GRIS)
+	r.add_child(n)
+	s.value_changed.connect(func(v: float) -> void: n.text = action.call(v))
+
+
+func choix(ou: Container, nom: String, liste: Array, ici: int, action: Callable) -> void:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 20)
+	ou.add_child(r)
+	var l := Style.texte(nom, 23)
+	l.custom_minimum_size.x = 300
+	r.add_child(l)
+	var ou_on_est := [ici]
+	var b := Style.bouton(liste[ici], func() -> void: pass, 21)
+	b.custom_minimum_size.x = 300
+	b.pressed.connect(func() -> void:
+		ou_on_est[0] = (ou_on_est[0] + 1) % liste.size()
+		b.text = liste[ou_on_est[0]]
+		action.call(ou_on_est[0]))
+	r.add_child(b)
+
+
 func bouton(texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
@@ -84,10 +168,14 @@ func boite(couleur: Color) -> StyleBoxFlat:
 
 func _input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):
-		if fond.visible:
+		if fond.visible and _reglages.visible:
+			change_de_page(false)
+		elif fond.visible:
 			reprend()
 		elif partie and partie.fenetre.ouverte:         # Échap ferme d'abord ce qui est ouvert
 			partie.fenetre.ferme()
+		elif partie and partie.plan.ouvert:
+			partie.plan.ferme()
 		elif partie and partie.batir.ouvert:
 			partie.batir.ouvre(false)
 		else:
@@ -106,6 +194,7 @@ func _notification(quoi: int) -> void:
 
 func arrete() -> void:
 	fond.visible = true
+	change_de_page(false)
 	_nouvelle.text = "Nouvelle partie"
 	if partie:
 		partie.enregistre()
@@ -116,7 +205,7 @@ func arrete() -> void:
 func reprend() -> void:
 	fond.visible = false
 	get_tree().paused = false
-	if partie == null or partie.vie.vivant and not partie.fenetre.ouverte:      # une fenêtre ouverte garde la souris
+	if partie == null or partie.vie.vivant and not partie.fenetre.ouverte and not partie.plan.ouvert:      # une fenêtre ouverte garde la souris
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

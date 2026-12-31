@@ -8,6 +8,7 @@ const LISTE := [
 	{"quoi": "pioche", "cout": {"planche": 4, "pierre": 3, "fibre": 8}, "ou": "main", "duree": 2.0},
 	{"quoi": "hache", "cout": {"planche": 4, "pierre": 2, "silex": 2, "fibre": 8}, "ou": "main", "duree": 2.0},
 	{"quoi": "faucille", "cout": {"planche": 3, "silex": 3, "fibre": 8}, "ou": "main", "duree": 2.0},
+	{"quoi": "flambeau", "cout": {"planche": 1, "fibre": 6}, "ou": "main", "duree": 1.5},
 	{"quoi": "seau", "cout": {"planche": 10, "fibre": 6}, "ou": "main", "duree": 2.5},
 
 	{"quoi": "pain", "cout": {"ble": 3}, "ou": "feu", "duree": 6.0},

@@ -24,6 +24,7 @@ func _initialize() -> void:
 		await clavier()
 		await confort()
 		await vol()
+		await le_ciel()
 	await corps()
 	await sauvegarde()
 	print("=== ", "TOUT EST BON" if rates == 0 else "%d PROBLÈMES" % rates)
@@ -115,8 +116,8 @@ func arbre_et_rocher() -> void:
 	print("--- outils")
 	for q in {"planche": 60, "fibre": 60, "pierre": 20, "silex": 12}: partie.inventaire.ajoute(q, {"planche": 60, "fibre": 60, "pierre": 20, "silex": 12}[q])
 	for r in Recettes.de("main"): verifie("fabrique " + r.quoi, partie.inventaire.fabrique(r))
-	await attends(10.0)
-	verifie("les quatre outils sont là", n("hache") == 1 and n("pioche") == 1 and n("faucille") == 1 and n("seau") == 1, etat())
+	await attends(14.0)
+	verifie("les outils sont là", n("hache") == 1 and n("pioche") == 1 and n("faucille") == 1 and n("seau") == 1, etat())
 	for quoi in ["hache", "pioche"]:
 		for i in 45:
 			if partie.inventaire.sac.cases[i] != null and partie.inventaire.sac.cases[i].quoi == quoi:
@@ -564,3 +565,75 @@ func vol() -> void:
 	partie.vie.sante = 100.0; partie.va(p.global_position + Vector3.UP * 14.0); await attends(3.0)
 	verifie("une vraie chute fait toujours mal", partie.vie.sante < 95.0, partie.vie.sante)
 	partie.vie.sante = 100.0
+
+
+func le_ciel() -> void:
+	print("--- jour, nuit, pluie, carte, sommeil")
+	Partie.sauve = true
+	var j: Journee = monde.journee
+	verifie("une nouvelle partie commence le matin", Journee.heure > 8.5 and Journee.heure < 12.0, Journee.l_heure())
+	for h in 48:                                       # toutes les heures donnent une lumière correcte
+		var d := Journee.lumieres(h * 0.5, fmod(h * 0.37, 1.0))
+		if d.astre.y < 0.04 or d.force < 0.0 or is_nan(d.exposition) or is_nan(d.astre.x) or d.exposition < 0.5:
+			verifie("lumière à %s h" % (h * 0.5), false, d)
+	var t := Journee.secondes_jusqu_a(20.0)
+	verifie("le jour dure bien 21 minutes en tout", absf(t - (20.0 - Journee.heure) * 90.0) < 4.0, t)
+	Journee.heure = 19.95; await attends(8.0)
+	verifie("la nuit tombe toute seule", Journee.heure > 20.0, Journee.heure)
+	Journee.heure = 23.5; await attends(0.6)
+	verifie("la nuit, le soleil n'éclaire plus et la lune oui", monde.get_node("Soleil").light_color.b > monde.get_node("Soleil").light_color.r and monde.get_node("Soleil").light_energy > 0.1, monde.get_node("Soleil").light_energy)
+	# la pluie
+	var ici := plat(p.global_position.x + 40, p.global_position.z)
+	partie.va(ici + Vector3.UP * 0.1); await attends(0.3)
+	var c := Batiments.Choix.new(); c.place = Transform3D(Basis.IDENTITY, Vector3(ici.x + 4, Carte.hauteur(ici.x + 4, ici.z), ici.z));
+	var champ := partie.batiments.pose("parcelle", c)
+	var c2 := Batiments.Choix.new(); c2.place = Transform3D(Basis.IDENTITY, Vector3(ici.x - 4, Carte.hauteur(ici.x - 4, ici.z), ici.z));
+	var feu := partie.batiments.pose("feu", c2)
+	await attends(0.3)
+	verifie("le feu brûle quand il fait beau", feu.foyer.brule())
+	champ.culture.pres_de_l_eau = false; champ.culture.eau = 0.0
+	Meteo.change(true); Journee.gris = 0.98; await attends(9.0)
+	verifie("il pleut", Journee.pluie > 0.9 and Journee.mouille > 0.1, [Journee.pluie, Journee.mouille])
+	verifie("la pluie arrose la parcelle", champ.culture.eau > 10.0, champ.culture.eau)
+	verifie("la pluie éteint un feu sans toit, qui garde son bois", not feu.foyer.brule() and feu.foyer.bois > 100.0, feu.foyer.bois)
+	monde.meteo.eclate(); await attends(0.2)
+	Meteo.change(false); Journee.gris = 0.0; await attends(3.0)
+	verifie("après la pluie, le feu reprend", feu.foyer.brule() and Journee.pluie < 0.01)
+	# la carte
+	await touche("carte"); verifie("M ouvre la carte", partie.plan.ouvert and p.fige)
+	partie.plan.marque(Vector2(300, 400)); verifie("un clic pose un repère", partie.exploration.repere != Vector3.INF and partie.reperes().any(func(r: Array) -> bool: return r[0] == "repere"))
+	partie.plan._zoom = 3.0; partie.plan.regle(); partie.plan.marque(partie.plan.sur_le_cadre(partie.exploration.repere)); verifie("un clic dessus l'enlève, même zoomé", partie.exploration.repere == Vector3.INF)
+	partie.plan.marque(Vector2(100, 100))
+	await touche("carte"); verifie("M la referme", not partie.plan.ouvert and not p.fige)
+	partie.va(Vector3(281, 30, 45)); await attends(1.0)
+	verifie("le lac est découvert", partie.exploration.vus.has("lac"), partie.exploration.vus.keys())
+	verifie("la carte se dévoile", partie.exploration.vu_ici(281, 45) and not partie.exploration.vu_ici(-700, -600))
+	# la torche
+	partie.va(ici + Vector3.UP * 0.1); partie.inventaire.ajoute("flambeau", 1); await attends(0.2)
+	var k: int = partie.inventaire.sac.cases.find_custom(func(o: Variant) -> bool: return o != null and o.quoi == "flambeau")
+	partie.utilise(k); await attends(2.6)
+	verifie("la torche se consume dans la main", partie.inventaire.outil() == "flambeau" and int(partie.inventaire.case_en_main().etat) < 899, partie.inventaire.case_en_main())
+	partie.inventaire.case_en_main().etat = 1; await attends(1.5)
+	verifie("à la fin, elle s'éteint", partie.inventaire.outil() == "")
+	# dormir
+	var c3 := Batiments.Choix.new(); c3.place = Transform3D(Basis.IDENTITY, Vector3(ici.x, Carte.hauteur(ici.x, ici.z + 4), ici.z + 4));
+	var lit := partie.batiments.pose("lit", c3)
+	Journee.heure = 12.0; verifie("à midi, on ne dort pas", lit.texte(partie) == "Dormir ici", lit.texte(partie))
+	Journee.heure = 21.0; verifie("le soir, on peut dormir", lit.texte(partie) == "Dormir jusqu'au matin")
+	partie.inventaire.ajoute("graine_ble", 1); champ.culture.seme("graine_ble"); champ.culture.eau = 100.0; champ.culture.age = 0.0
+	var jour_avant := Journee.jours; var faim := partie.vie.faim; partie.vie.sante = 40.0
+	lit.agit(partie); await attends(1.0)
+	for i in 20000:
+		if not p.fige: break
+		await process_frame
+	verifie("on se réveille le matin", Journee.heure > 6.4 and Journee.heure < 7.5 and Journee.jours == jour_avant + 1 and not p.fige, [Journee.l_heure(), Journee.jours])
+	verifie("on a guéri et un peu faim", partie.vie.sante > 95.0 and partie.vie.faim < faim, [partie.vie.sante, partie.vie.faim])
+	verifie("le blé a poussé pendant la nuit", champ.culture.age > 0.4, champ.culture.age)
+	# tout est gardé
+	Journee.heure = 15.5; partie.enregistre(); var d := partie.lis()
+	verifie("l'heure et la carte sont gardées", absf(d.ciel.heure - 15.5) < 0.05 and "lac" in d.exploration.vus and d.exploration.repere != Vector3.INF, [d.ciel, d.exploration.vus])
+	var e := Exploration.new(); e.partie = partie; root.add_child(e); e.reprend(d.exploration)
+	verifie("la carte relue est la même", e.vu_ici(281, 45) and not e.vu_ici(-700, -600) and e.vus.has("lac")); e.queue_free()
+	for q in [champ, feu, lit]: partie.batiments.enleve(q)
+	partie.exploration.repere = Vector3.INF; Journee.heure = 10.0
+	partie.vie.sante = 100.0; partie.vie.faim = 90.0; partie.vie.soif = 90.0

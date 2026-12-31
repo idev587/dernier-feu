@@ -4,7 +4,7 @@ varying float au_soleil;                    // 0 : dans l'ombre du relief, 1 : e
 
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float s = LIGHT_IS_DIRECTIONAL && LIGHT_COLOR.r > LIGHT_COLOR.b && LIGHT_COLOR.r > 1.0 ? au_soleil : 1.0;      // seulement le soleil, pas la clarté du ciel
+	float s = LIGHT_IS_DIRECTIONAL && LIGHT_COLOR.r > LIGHT_COLOR.b ? mix(1.0, au_soleil, smoothstep(0.45, 1.3, LIGHT_COLOR.r) * mix(0.35, 1.0, pluie.w)) : 1.0;      // seulement le soleil, pas la clarté du ciel
 	vec3 recu = LIGHT_COLOR * ATTENUATION * s;
 	DIFFUSE_LIGHT += recu * clamp(nl, 0.0, 1.0) / PI;
 	// un reflet discret, comme sur une pierre ou une terre un peu humide

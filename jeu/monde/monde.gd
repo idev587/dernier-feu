@@ -15,6 +15,8 @@ var flocons: Flocons
 var ambiance: Ambiance
 var volcan: Volcan
 var partie: Partie
+var journee: Journee
+var meteo: Meteo
 
 @onready var personnage: Personnage = $Personnage
 
@@ -61,6 +63,15 @@ func _ready() -> void:
 	Sons.prepare()
 	Effets.prepare(self, vue.camera.global_position - vue.camera.global_basis.z * 12.0 + Vector3.DOWN * 4.0)
 
+	journee = Journee.new()
+	add_child(journee)
+	journee.installe(self)
+	meteo = Meteo.new()
+	meteo.journee = journee
+	meteo.partie = partie
+	add_child(meteo)
+	air_du_biome(vue.camera.global_position, 0.0)
+
 	add_child(Teintes.new())
 	var pause := Pause.new()
 	pause.partie = partie
@@ -79,13 +90,15 @@ func _process(delta: float) -> void:
 	flocons.suis(yeux, delta)
 	ambiance.suis(yeux, delta)
 	volcan.surveille(personnage)
-	air_du_biome(yeux, delta)
+	if journee:
+		air_du_biome(yeux, delta)
 
 
 ## L'air est clair dans la plaine, et chargé d'humidité dans la jungle, sous les séquoias et dans le marais.
 func air_du_biome(yeux: Vector3, delta: float) -> void:
 	var voulu := lerpf(0.0004, 0.0044, Carte.sous_bois(yeux.x, yeux.z))
 	voulu = lerpf(voulu, 0.0105, Carte.lieu(yeux.x, yeux.z, 0))          # le marais fume
+	voulu += 0.0022 * Journee.pluie
 	var reglages: Environment = $Ciel.environment
 	var k := 1.0 if delta <= 0.0 else 1.0 - exp(-0.6 * delta)
 	reglages.volumetric_fog_density = lerpf(reglages.volumetric_fog_density, voulu, k)
@@ -101,7 +114,11 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 	var clarte := lerpf(1.0, lerpf(2.7, 3.7, touffu), dedans)
 	if partie and partie.batiments.a_l_abri(yeux):          # dans une maison, l'œil s'ouvre encore plus
 		ouverture = 2.15
-		clarte = 4.6
+		clarte = lerpf(3.0, 4.6, journee._dernier.jour)
+	if Journee.nuit():                                     # la nuit, l'ombre des arbres ne compte plus
+		ouverture = lerpf(ouverture, 1.0, 0.6)
+	ouverture *= journee.exposition
+	clarte *= journee.ambiante
 	if delta > 0.0 and EXPOSITION * ouverture < reglages.tonemap_exposure:      # en sortant au soleil, l'œil se referme vite
 		k = 1.0 - exp(-2.4 * delta)
 	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * ouverture, k)
@@ -148,7 +165,6 @@ func remplissage(nom: String, angles: Vector3, couleur: Color, force: float) -> 
 func une_lumiere(nom: String) -> DirectionalLight3D:
 	var l := DirectionalLight3D.new()
 	l.name = nom
-	l.rotation_degrees = Nuages.SOLEIL
 	l.light_color = Color(1.0, 0.915, 0.79)
 	l.light_energy = 1.75
 	l.shadow_enabled = true

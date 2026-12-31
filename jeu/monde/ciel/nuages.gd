@@ -5,7 +5,6 @@ extends Node
 ## Le ciel entier tient dans une carte carrée. La dessiner d'un coup serait lourd : on en fait un petit carreau par image.
 ## Il y a trois cartes. On en voit deux, qui se fondent l'une dans l'autre, pendant que la troisième se dessine.
 
-const SOLEIL := Vector3(-34, -56, 0)    # angles de la lumière du soleil, en degrés
 const COTE := 2048                      # taille d'une carte, en pixels
 const CARREAU := 256                    # en jeu : un carreau par image
 const DUREE := 7.0                      # secondes entre deux cartes
@@ -34,16 +33,12 @@ static func installe(arbre: SceneTree, taille := COTE) -> Nuages:
 		_unique = Nuages.new()
 		_unique.name = "Nuages"
 		_unique.cote = taille
-		_unique.prepare(vers_le_soleil())
+		_unique.prepare()
 		arbre.root.add_child.call_deferred(_unique)
 	return _unique
 
 
-static func vers_le_soleil() -> Vector3:
-	return Basis.from_euler(SOLEIL * PI / 180.0) * Vector3.BACK
-
-
-func prepare(soleil: Vector3) -> void:
+func prepare() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var shader := preload("res://monde/ciel/nuages.gdshader")
 	var formes := volume(preload("res://monde/ciel/formes.res"))
@@ -53,7 +48,6 @@ func prepare(soleil: Vector3) -> void:
 		m.shader = shader
 		m.set_shader_parameter("formes", formes)
 		m.set_shader_parameter("details", details)
-		m.set_shader_parameter("soleil", soleil)
 		m.set_shader_parameter("cote", float(cote))
 		var peintre := ColorRect.new()
 		peintre.material = m
@@ -115,6 +109,13 @@ func _process(delta: float) -> void:
 ## Demande un morceau de la carte en cours. Pendant le chargement, de grandes bandes ; en jeu, un petit carreau.
 func peins() -> void:
 	var p := _peintres[_en_cours]
+	if _morceau == 0:                    # la lumière de l'heure qu'il est, la même pour toute la carte
+		var d := Journee.lumieres()
+		var m: ShaderMaterial = p.material
+		m.set_shader_parameter("soleil", d.astre)
+		m.set_shader_parameter("directe", d.nuage_direct)
+		m.set_shader_parameter("fond", d.nuage_fond)
+		m.set_shader_parameter("couverture", lerpf(0.50, 0.90, d.gris))
 	if fini:
 		var par_rang := cote / CARREAU
 		p.position = Vector2(_morceau % par_rang, _morceau / par_rang) * CARREAU
@@ -142,10 +143,20 @@ func _image_dessinee() -> void:
 			_en_cours = 1
 		else:
 			# les deux premières cartes sont là : le ciel peut s'ouvrir, et la troisième se prépare
-			_heures[2] = DUREE * 2.0
+			_heures[2] = _heures[1] + DUREE
 			_en_cours = 2
 			fini = true
 			pret.emit()
+
+
+## Tout redessiner tout de suite : on a dormi, ou commencé une autre partie.
+func refais() -> void:
+	fini = false
+	_ici = 0
+	_heures = [temps, temps + DUREE, 0.0]
+	_en_cours = 0
+	_morceau = 0
+	_dessine = true
 
 
 func annonce() -> void:

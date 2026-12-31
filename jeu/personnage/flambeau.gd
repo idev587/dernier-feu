@@ -1,0 +1,60 @@
+class_name Flambeau
+extends Node3D
+## Le feu au bout de la torche qu'on tient : une flamme, et une lumière chaude qui vacille autour de nous.
+
+const PORTEE := 22.0
+
+var _flamme: MeshInstance3D
+var _lumiere: OmniLight3D
+var _pour_les_bras: OmniLight3D         # les mains sont tout près du feu : elles ont leur propre lumière, plus douce
+var _t := randf() * 10.0
+var _force := 0.0
+
+
+func _ready() -> void:
+	name = "Flambeau"
+	position = Vector3(0.003, 0.335, 0)
+	_flamme = MeshInstance3D.new()
+	_flamme.mesh = Foyer.forme()
+	_flamme.layers = 2
+	_flamme.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flamme.extra_cull_margin = 2.0
+	var m := Foyer._matiere.duplicate() as ShaderMaterial
+	m.set_shader_parameter("champ", Bras.CHAMP_DES_BRAS)
+	m.set_shader_parameter("force", 0.85)
+	m.render_priority = 20
+	_flamme.material_override = m
+	add_child(_flamme)
+	_lumiere = OmniLight3D.new()
+	_lumiere.light_color = Color(1.0, 0.72, 0.44)
+	_lumiere.omni_range = PORTEE
+	_lumiere.omni_attenuation = 1.0
+	_lumiere.light_specular = 0.35
+	_lumiere.top_level = true
+	_lumiere.light_cull_mask = 1
+	add_child(_lumiere)
+	_pour_les_bras = OmniLight3D.new()
+	_pour_les_bras.light_color = Color(1.0, 0.62, 0.32)
+	_pour_les_bras.omni_range = 1.6
+	_pour_les_bras.light_cull_mask = 2
+	_pour_les_bras.top_level = true
+	add_child(_pour_les_bras)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	var montre := is_visible_in_tree()
+	_force = move_toward(_force, 1.0 if montre else 0.0, delta * 3.0)
+	_lumiere.visible = _force > 0.01
+	_pour_les_bras.visible = _lumiere.visible
+	_flamme.visible = montre
+	if not _lumiere.visible:
+		return
+	var camera := get_viewport().get_camera_3d()
+	_flamme.global_basis = Basis.from_scale(Vector3(0.115, 0.215, 0.115))        # la flamme monte toujours droit vers le ciel
+	# la lumière part d'un peu plus haut que la main : le sol devant nous est éclairé, pas seulement le bras
+	_lumiere.global_position = camera.global_position + camera.global_basis * Vector3(0.30, 0.30, -0.95)
+	var vacille := 1.0 + 0.08 * sin(_t * 11.0) + 0.07 * sin(_t * 17.3 + 1.0) + 0.06 * sin(_t * 5.1)
+	_lumiere.light_energy = _force * 8.5 * vacille * lerpf(1.0, 0.25, Journee.lumieres().jour)
+	_pour_les_bras.global_position = global_position + camera.global_basis * Vector3(-0.05, 0.10, 0.10)
+	_pour_les_bras.light_energy = _force * 0.55 * vacille * lerpf(1.0, 0.4, Journee.lumieres().jour)

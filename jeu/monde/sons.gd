@@ -4,7 +4,7 @@ class_name Sons
 
 const NOMS := ["coup_1", "coup_2", "coup_3", "coup_4", "coup_5", "craque", "chute", "impact", "geste_1", "geste_2", "geste_3", "planche_1", "planche_2", "planche_3",
 	"cueille_1", "cueille_2", "cueille_3", "pierre_1", "pierre_2", "pioche_1", "pioche_2", "pioche_3", "eboule", "eau", "boire", "mange_1", "mange_2",
-	"pose_1", "pose_2", "demonte", "porte", "feu", "fabrique", "fini", "casse", "clic", "non", "ouvre"]
+	"pose_1", "pose_2", "demonte", "porte", "feu", "fabrique", "fini", "casse", "clic", "non", "ouvre", "pluie", "tonnerre_1", "tonnerre_2"]
 
 static var _fichiers := {}
 

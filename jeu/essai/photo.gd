@@ -9,6 +9,12 @@ func joue() -> void:
 	allege_les_shaders('res://survie')
 	Partie.sauve = false
 	# Le ciel d'abord (il a besoin d'être vraiment dessiné), puis on le fige. CIEL=2048 pour la vraie finesse.
+	# HEURE=21.5 GRIS=1 : l'heure et la pluie de la photo
+	Journee.arrete = true
+	if OS.get_environment('HEURE') != '': Journee.heure = float(OS.get_environment('HEURE'))
+	if OS.get_environment('GRIS') != '':
+		Journee.gris = float(OS.get_environment('GRIS'))
+		Journee.mouille = 1.0 if Journee.gris > 0.7 else 0.0
 	var ciel := Nuages.installe(self, 1024 if OS.get_environment('SANS').contains('fin') else 2048)
 	ciel.fige = true
 	await ciel.pret
@@ -253,6 +259,27 @@ func joue() -> void:
 				var de: Vector3 = ou + Vector3.UP * 0.25 - (p.global_position + Vector3.UP * 1.65)
 				vue.lacet = atan2(-de.x, -de.z); vue.tangage = atan2(de.y, Vector2(de.x, de.z).length())
 				vue._process(0.0)
+			"q":                                    # l'heure et le temps qu'il fait : q21.5 ou q14:1 (pluie)
+				var hg := r.split(":")
+				Journee.heure = float(hg[0]); Journee.gris = float(hg[1]) if hg.size() > 1 else 0.0; Journee.mouille = 1.0 if Journee.gris > 0.7 else 0.0
+				root.disable_3d = true
+				RenderingServer.render_loop_enabled = true
+				monde.journee.regle(true)
+				await process_frame
+				ciel.refais()
+				await ciel.pret
+				ciel._en_cours = -1
+				RenderingServer.render_loop_enabled = false
+				root.disable_3d = false
+				monde.journee.regle(true)
+				for i in 2: await process_frame
+				monde.air_du_biome(vue.camera.global_position, 0.0)
+			"R":                                    # RM ouvre la carte, Rr les réglages, R- ferme
+				if r == "M": monde.partie.plan.ouvre()
+				elif r == "r":
+					for n in monde.get_children():
+						if n is Pause: n.fond.visible = true; n.change_de_page(true)
+				else: monde.partie.plan.ferme()
 			"Y": monde.partie.avis.visible = false       # pas de liste des gains sur la photo
 			"X":                                    # les objectifs avancent jusqu'à ce numéro : X4
 				monde.partie._etape = int(r)

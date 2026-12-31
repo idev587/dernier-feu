@@ -43,6 +43,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	eau = EAU_MAX if pres_de_l_eau else maxf(eau - EAU_MAX / DUREE_EAU * delta, 0.0)
+	if Journee.pluie > 0.3 and not sous_un_toit():
+		eau = minf(eau + 2.0 * Journee.pluie * delta, EAU_MAX)       # la pluie arrose toute seule
 	piece.modele.set_instance_shader_parameter("mouille", smoothstep(0.0, 35.0, eau) * 0.75)
 	if graine == "":
 		return
@@ -54,6 +56,27 @@ func _process(delta: float) -> void:
 	for n: GeometryInstance3D in [_plants, _baies]:
 		if n:
 			n.set_instance_shader_parameter("soif", 1.0 if eau <= 0.0 and age < 1.0 else 0.0)
+
+
+## Beaucoup de temps passe d'un coup (on a dormi).
+func avance(secondes: float) -> void:
+	var arrose_ := secondes if pres_de_l_eau else minf(secondes, eau / EAU_MAX * DUREE_EAU)
+	if graine != "" and age < 1.0:
+		var vite := minf(compost * 60.0, arrose_)
+		age = minf(age + (arrose_ + vite) / (PLANTES[graine].duree * 60.0), 1.0)
+		compost = maxf(compost - vite / 60.0, 0.0)
+	eau = EAU_MAX if pres_de_l_eau else maxf(eau - EAU_MAX / DUREE_EAU * secondes, 0.0)
+	montre()
+
+
+var _toit := false
+var _regarde_le_toit := 0.0
+
+func sous_un_toit() -> bool:
+	if Time.get_ticks_msec() * 0.001 > _regarde_le_toit:
+		_regarde_le_toit = Time.get_ticks_msec() * 0.001 + 5.0
+		_toit = piece.partie != null and piece.partie.batiments.a_l_abri(piece.global_position + Vector3.UP * 0.8)
+	return _toit
 
 
 func mure() -> bool:

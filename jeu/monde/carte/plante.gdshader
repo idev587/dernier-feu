@@ -42,7 +42,7 @@ void fragment() {
 	// les feuilles sont éclairées un peu comme le sol qui les porte : pas de feuilles toutes noires
 	NORMAL = normalize(NORMAL * (FRONT_FACING ? 1.0 : 1.0) + (VIEW_MATRIX * vec4(0.0, 0.60, 0.0, 0.0)).xyz);
 	// le dos d'une feuille ne doit pas être dans l'ombre de la feuille elle-même : la lumière la traverse
-	LIGHT_VERTEX += (VIEW_MATRIX * vec4(VERS_LE_SOLEIL, 0.0)).xyz * 0.10;
+	LIGHT_VERTEX += (VIEW_MATRIX * vec4(vers_soleil, 0.0)).xyz * 0.10;
 	BACKLIGHT = vert * vec3(1.15, 1.10, 0.45) * 0.95 * ao * (0.10 + contre_jour((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz));
 	ROUGHNESS = clamp(r.b * 0.88, 0.40, 0.92);
 	SPECULAR = 0.32 * ao;

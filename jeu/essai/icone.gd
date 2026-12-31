@@ -6,7 +6,7 @@ var v: SubViewport
 var c: Camera3D
 
 # objet → [tourne (degrés), penche, zoom]
-const POSES := {"hache": [Vector3(0, 118, -44), 0.86, -42.0], "pioche": [Vector3(0, 118, -44), 0.94, -42.0], "faucille": [Vector3(0, 118, -34), 1.0, -38.0], "seau": [Vector3(0, 25, 0), 1.05],
+const POSES := {"hache": [Vector3(0, 118, -44), 0.86, -42.0], "pioche": [Vector3(0, 118, -44), 0.94, -42.0], "faucille": [Vector3(0, 118, -34), 1.0, -38.0], "seau": [Vector3(0, 25, 0), 1.05], "flambeau": [Vector3(0, 30, -30), 0.94, -34.0],
 	"ble": [Vector3(0, 35, 35), 1.0], "fibre": [Vector3(0, 30, 22), 1.0], "patate": [Vector3(0, 20, 62), 1.0], "patate_cuite": [Vector3(0, 20, 62), 1.0], "mais": [Vector3(0, 25, 25), 1.0], "mais_grille": [Vector3(0, 25, 25), 1.0], "carotte": [Vector3(0, 30, 20), 1.0],
 	"porte": [Vector3(0, -20, 0), 1.0], "coffre": [Vector3(0, 15, 0), 1.0]}
 
@@ -43,7 +43,7 @@ func image(nom: String, forme: Mesh, pose: String) -> void:
 	var vers := c.global_basis.inverse() * m.basis
 	for i in forme.get_surface_count():
 		for q: Vector3 in forme.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-			if nom in ["hache", "pioche"] and q.y < 0.05: continue      # le bas du manche sort de l'image : la tête est plus grosse
+			if nom in ["hache", "pioche", "flambeau"] and q.y < 0.05: continue      # le bas du manche sort de l'image : la tête est plus grosse
 			if nom == "piece_fondation" and q.y < -1.1 or nom in ["piece_barriere", "piece_torche", "piece_parcelle", "piece_compost"] and q.y < -0.35: continue
 			var r: Vector3 = vers * q; lo = lo.min(Vector2(r.x, r.y)); hi = hi.max(Vector2(r.x, r.y))
 	var milieu := (lo + hi) / 2.0

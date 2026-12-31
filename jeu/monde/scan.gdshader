@@ -60,4 +60,5 @@ void fragment() {
 	NORMAL_MAP_DEPTH = mix(1.45, 0.5, blanc);
 	ROUGHNESS = mix(clamp(r.b * 0.88, 0.40, 1.0), 0.75, blanc);
 	SPECULAR = 0.36;
+	sous_la_pluie(ALBEDO, ROUGHNESS, haut - blanc);
 }

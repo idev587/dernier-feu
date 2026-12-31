@@ -33,6 +33,8 @@ func _ready() -> void:
 	var c := ConfigFile.new()
 	if c.load("user://fluidite.cfg") == OK and c.get_value("jeu", "version", "") == version():
 		niveau = c.get_value("jeu", "niveau", 0)
+	if Options.qualite >= 0:
+		niveau = Options.qualite
 	applique()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	if not actif:
@@ -72,6 +74,8 @@ func _process(_delta: float) -> void:
 	if get_parent().personnage.vol:                       # vu du ciel, c'est plus lourd : ça ne compte pas pour la partie à pied
 		_lentes = 0
 		return
+	if Options.qualite >= 0:                                 # le joueur a choisi lui-même
+		return
 	_lentes = _lentes + 1 if par_seconde < TROP_LENT else 0
 	if _lentes >= 2 and niveau < 3:
 		_lentes = 0
@@ -92,9 +96,11 @@ func applique() -> void:
 		var air := ciel()
 		if air:
 			air.volumetric_fog_enabled = false        # plus de rayons de soleil dans la forêt
-		var soleil := get_parent().get_node_or_null("Soleil") as DirectionalLight3D
-		if soleil:
-			soleil.directional_shadow_max_distance = 65.0
+	elif ciel():
+		ciel().volumetric_fog_enabled = true
+	var soleil := get_parent().get_node_or_null("Soleil") as DirectionalLight3D
+	if soleil:
+		soleil.directional_shadow_max_distance = 65.0 if niveau >= 2 else 85.0
 
 
 func ciel() -> Environment:

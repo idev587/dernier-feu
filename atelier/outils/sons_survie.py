@@ -53,3 +53,22 @@ d = 9.; n = int(d * F); k = int(1.2 * F); b = filtre(r.normal(size=n + k), 55, 4
 for _ in range(95):
     i = r.integers(0, n - 4000); m = r.integers(500, 2600); c = filtre(r.normal(size=m + 400), 350, r.uniform(1300, 3000))[400:] * np.exp(-np.arange(m) / (m * .16)) * np.minimum(np.arange(m) / 40, 1); y[i:i + m] += c / np.abs(c).max() * r.uniform(.08, .55) ** 1.5
 w = np.linspace(0, 1, k); y[:k] = y[:k] * np.sqrt(w) + y[n:] * np.sqrt(1 - w); ecrit('feu', [(y[:n], 0, 1.)], d, .5, 0)
+
+
+# ---- V13 : la pluie et le tonnerre, faits de bruit filtré (rien de sec, rien d'aigu)
+def boucle(y, n, k): w = np.linspace(0, 1, k); y[:k] = y[:k] * np.sqrt(w) + y[n:n + k] * np.sqrt(1 - w); return y[:n]
+
+
+d = 11.; n = int(d * F); k = int(1.5 * F); t = np.arange(n + k) / F
+y = filtre(r.normal(size=n + k), 300, 2600, 1); y /= np.abs(y).max(); y *= .85 + .15 * np.sin(t * .9) * np.sin(t * .37 + 1)
+g = filtre(r.normal(size=n + k), 90, 380, 2); y = y * .75 + g / np.abs(g).max() * .5
+for _ in range(900):                                             # des gouttes rondes sur les feuilles, toutes proches
+    i = r.integers(0, n + k - 3000); m = r.integers(260, 1500); f0 = r.uniform(380, 1500); q = np.arange(m) / F
+    y[i:i + m] += np.sin(2 * np.pi * f0 * q * (1 + q * 6)) * np.exp(-q * r.uniform(60, 160)) * np.minimum(np.arange(m) / 50, 1) * r.uniform(.03, .22)
+ecrit('pluie', [(boucle(y, n, k), 0, 1.)], d, .5, 0)
+for j, (d, a) in enumerate(((6.5, 1.), (8., .7))):               # un grondement lointain qui roule, sans claquement
+    n = int(d * F); t = np.arange(n) / F; y = filtre(r.normal(size=n), 28, 150, 3)
+    e = np.zeros(n)
+    for _ in range(9): c = r.uniform(.4, d * .62); e += np.exp(-((t - c) / r.uniform(.35, 1.1)) ** 2) * r.uniform(.3, 1.)
+    y = y * e * np.minimum(t / .5, 1) * np.exp(-t * .28 * a); z = filtre(r.normal(size=n), 150, 420, 1) * e * np.exp(-t * .9); y = y / np.abs(y).max() + z / np.abs(z).max() * .10
+    ecrit(f'tonnerre_{j + 1}', [(y, 0, 1.)], d, .6, 1.2)

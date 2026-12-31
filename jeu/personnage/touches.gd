@@ -41,6 +41,7 @@ static func prepare() -> void:
 	ajoute("demonter", [KEY_X])
 	ajoute("manger", [KEY_F])
 	ajoute("voler", [KEY_P])
+	ajoute("carte", [KEY_M])
 	ajoute("descendre", [KEY_CTRL, KEY_C])
 	for i in 9:
 		ajoute("barre_%d" % (i + 1), [KEY_1 + i])

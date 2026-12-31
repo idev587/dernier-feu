@@ -13,7 +13,6 @@ uniform vec4 formats[28];                    // centre et rayon de chaque espèc
 uniform vec2 debut = vec2(48.0, 55.0);       // il apparaît petit à petit entre ces distances
 uniform float plus_loin[28];                 // les plus hauts arbres deviennent une photo plus loin que les autres
 uniform vec2 fin = vec2(100000.0, 100001.0);
-uniform vec3 soleil = vec3(0.0, 1.0, 0.0);
 
 const float COTE = 8.0;
 
@@ -59,7 +58,7 @@ void vertex() {
 
 	float loin = distance(oeil, pied);
 	float v = smoothstep(debut.x * plus_loin[e], debut.y * plus_loin[e], loin) * (1.0 - smoothstep(fin.x, fin.y, loin));
-	vec3 vers = IN_SHADOW_PASS ? soleil : normalize(oeil - centre);
+	vec3 vers = IN_SHADOW_PASS ? vers_soleil : normalize(oeil - centre);
 	vec3 x;
 	vec3 y;
 	cadre(vers, x, y);
@@ -69,7 +68,7 @@ void vertex() {
 	// tout ramener dans le repère de l'arbre
 	mat3 vers_arbre = transpose(mat3(MODEL_MATRIX)) / (taille * taille);
 	vec3 o = vers_arbre * (point - centre) / f.w;
-	vec3 r = normalize(vers_arbre * (IN_SHADOW_PASS ? -soleil : point - oeil));
+	vec3 r = normalize(vers_arbre * (IN_SHADOW_PASS ? -vers_soleil : point - oeil));
 	vec3 d = normalize(vers_arbre * vers);
 	d = normalize(vec3(d.x, max(d.y, 0.0), d.z));
 	vec2 p = d.xz / (abs(d.x) + d.y + abs(d.z));

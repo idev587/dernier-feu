@@ -50,7 +50,6 @@ func matiere(formats: Array[Vector4], debut: Vector2, fin: Vector2) -> ShaderMat
 		plus_loin.append(Vegetation.PLUS_LOIN.get(e, 1.0))
 	m.set_shader_parameter("plus_loin", plus_loin)
 	m.set_shader_parameter("fin", fin)
-	m.set_shader_parameter("soleil", Nuages.vers_le_soleil())
 	return m
 
 

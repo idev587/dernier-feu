@@ -41,6 +41,8 @@ var tableau: Tableau
 var avis: Avis
 var fenetre: Fenetre
 var ecran_de_mort: EcranDeMort
+var exploration: Exploration
+var plan: Plan
 
 var lit: Piece = null
 var fait := {}                          # objectif → combien de fois
@@ -48,6 +50,7 @@ var fait := {}                          # objectif → combien de fois
 var _prochaine := CHAQUE
 var _etape := 0
 var _molette := 0.0
+var _soir := 0                          # on prévient une fois par jour que la nuit arrive
 var _prevenu := {}                      # faim, soif : on prévient une fois, quand ça devient bas
 var _joue_ici := false                  # vrai une fois la partie vraiment commencée
 
@@ -85,6 +88,15 @@ func installe(monde_: Node3D) -> void:
 	vue.add_child(batir)
 	vue.frappe.partie = self
 
+	exploration = Exploration.new()
+	exploration.partie = self
+	monde.add_child(exploration)
+	exploration.decouvert.connect(func(nom: String) -> void:
+		if nom != "depart":
+			tableau.annonce(Exploration.LIEUX[nom][0], "Nouveau lieu découvert  ·  %d sur %d" % [exploration.vus.size(), Exploration.LIEUX.size()])
+			Sons.joue_ici(self, "fini", -12.0, 0.9)
+			a_fait("lieu"))
+
 	avis = Avis.new()
 	avis.name = "Avis"
 	monde.add_child(avis)
@@ -96,6 +108,10 @@ func installe(monde_: Node3D) -> void:
 	fenetre.name = "Fenetre"
 	fenetre.partie = self
 	monde.add_child(fenetre)
+	plan = Plan.new()
+	plan.name = "Plan"
+	plan.partie = self
+	monde.add_child(plan)
 	ecran_de_mort = EcranDeMort.new()
 	ecran_de_mort.partie = self
 	monde.add_child(ecran_de_mort)
@@ -115,7 +131,7 @@ func installe(monde_: Node3D) -> void:
 			tableau.dit("%s : touche %d" % [Objets.nom(quoi), ou + 1]))
 	inventaire.plein.connect(func() -> void: tableau.dit("Ton sac est plein"))
 	inventaire.casse.connect(func(quoi: String) -> void:
-		tableau.dit("%s s'est cassé%s" % [Objets.nom(quoi), "e" if quoi in ["hache", "pioche", "faucille"] else ""])
+		tableau.dit("%s s'est cassé%s" % [Objets.nom(quoi), "e" if quoi in ["hache", "pioche", "faucille"] else ""] if quoi != "flambeau" else "Ta torche s'est éteinte")
 		Sons.joue_ici(self, "casse", -10.0))
 	inventaire.en_main.connect(func(quoi: String) -> void:
 		vue.frappe.outil = quoi
@@ -136,6 +152,7 @@ func _process(delta: float) -> void:
 	temps += delta
 	ble.suis(joueur.global_position)
 	previens()
+	brule_la_torche(delta)
 	_prochaine -= delta
 	if _prochaine <= 0.0:
 		_prochaine = CHAQUE
@@ -230,7 +247,22 @@ func mange_un_peu() -> void:
 		tableau.dit("Tu n'as rien à manger : cherche des baies ou des bananes")
 
 
+var _brule := 0.0
+
+## La torche qu'on tient se consume, une seconde à la fois.
+func brule_la_torche(delta: float) -> void:
+	if inventaire.outil() != "flambeau":
+		return
+	_brule += delta
+	if _brule >= 1.0:
+		_brule -= 1.0
+		inventaire.use()
+
+
 func previens() -> void:
+	if Journee.heure > 18.9 and Journee.heure < 19.4 and _soir != Journee.jours:
+		_soir = Journee.jours
+		tableau.dit("La nuit tombe bientôt : rentre dormir, ou prends une torche")
 	for l: Array in [["faim", "Tu as faim  (F pour manger)"], ["soif", "Tu as soif : trouve de l'eau douce"]]:
 		var v: float = vie.get(l[0])
 		if v < 25.0 and not _prevenu.get(l[0], false):
@@ -334,6 +366,7 @@ func meurt(cause: String) -> void:
 	joueur.vol = false
 	joueur.fige = true
 	fenetre.ferme()
+	plan.ferme()
 	batir.ouvre(false)
 	joueur.fige = true
 	var garde := inventaire.sac.cases.filter(func(c: Variant) -> bool: return c != null)
@@ -357,7 +390,69 @@ func reperes() -> Array:
 	for p in batiments.libres:
 		if p.quoi == "sac" and is_instance_valid(p) and p.sac != null and not p.sac.est_vide():
 			l.append(["sac", p.global_position, Color(1.0, 0.55, 0.45)])
+	if exploration.repere != Vector3.INF:
+		l.append(["repere", exploration.repere, Color(0.55, 0.85, 1.0)])
 	return l
+
+
+# ---------------------------------------------------------------- dormir
+## On s'endort jusqu'au matin : les cultures poussent, on guérit, on a un peu faim en se levant.
+func dort(p: Piece) -> void:
+	lit = p
+	joueur.fige = true
+	var noir := CanvasLayer.new()
+	noir.layer = 8
+	var fond := ColorRect.new()
+	fond.color = Color(0, 0, 0, 0)
+	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	noir.add_child(fond)
+	monde.add_child(noir)
+	var t := create_tween()
+	t.tween_property(fond, "color:a", 1.0, 0.8)
+	await t.finished
+	passe_le_temps(Journee.secondes_jusqu_a(Journee.LEVER + 0.7), true)
+	monde.journee.saute()
+	var debut := Time.get_ticks_msec()
+	while not Nuages.installe(get_tree()).fini and Time.get_ticks_msec() - debut < 4000:
+		await get_tree().process_frame
+	joueur.fige = false
+	enregistre()
+	Sons.joue_ici(self, "cueille_1", -14.0, 0.7)
+	t = create_tween()
+	t.tween_interval(0.3)
+	t.tween_property(fond, "color:a", 0.0, 1.6)
+	t.tween_callback(noir.queue_free)
+	tableau.annonce("Jour %d" % Journee.jours, "Tu as bien dormi")
+	a_fait("nuit")
+
+
+## Fait avancer le monde d'un coup : l'heure, la pluie, ce qui pousse, le feu, la faim.
+func passe_le_temps(secondes: float, en_dormant := false) -> void:
+	temps += secondes
+	Journee.avance(secondes) if secondes < 5.0 else avance_l_heure(secondes)
+	Meteo.reste -= secondes
+	if Meteo.reste <= 0.0:
+		Meteo.change(false)
+		Journee.gris = 0.0
+	for p in batiments.toutes():
+		if p.culture:
+			p.culture.avance(secondes)
+		if p.foyer and p.foyer.bois < INF:
+			p.foyer.bois = maxf(p.foyer.bois - secondes, 0.0)
+		if p.quoi == "jeune":
+			p.age = minf(p.age + secondes / Piece.DUREE_ARBRE, 0.999)
+			p.montre_l_arbre()
+	if en_dormant:
+		vie.sante = minf(vie.sante + 60.0, 100.0)
+		vie.endurance = 100.0
+		vie.faim = maxf(vie.faim - 100.0 * secondes / Vie.DUREE_FAIM * 0.5, minf(vie.faim, 15.0))
+		vie.soif = maxf(vie.soif - 100.0 * secondes / Vie.DUREE_SOIF * 0.5, minf(vie.soif, 15.0))
+
+
+func avance_l_heure(secondes: float) -> void:
+	while secondes > 0.0:
+		Journee.avance(minf(secondes, 4.0))
+		secondes -= 4.0
 
 
 ## Pose un sac par terre, avec ces objets dedans (à nos pieds, ou à l'endroit donné).
@@ -430,6 +525,7 @@ func enregistre() -> void:
 		"place": joueur.global_position if vie.vivant else Carte.arrivee, "lacet": (joueur.get_node("Vue") as Vue).lacet, "vol": joueur.vol, "vivant": vie.vivant,
 		"vie": vie.donnees(), "sac": inventaire.sac.donnees(), "choisi": inventaire.choisi,
 		"batiments": batiments.donnees(), "coupes": coupes, "rocs": rocs, "fait": fait,
+		"ciel": Meteo.donnees(), "exploration": exploration.donnees(),
 		"plantes": plantes.filter(func(p: Vegetation.Plant) -> bool: return not coupes.has(Vector2(p.place.x, p.place.z))).map(func(p: Vegetation.Plant) -> Dictionary: return {"espece": p.espece, "place": p.place, "angle": p.angle, "taille": p.taille}),
 	}
 	# D'abord dans un fichier à côté : si le PC s'éteint au milieu, l'ancienne sauvegarde reste bonne.
@@ -443,7 +539,11 @@ func enregistre() -> void:
 	DirAccess.rename_absolute(FICHIER + ".neuf", FICHIER)
 
 
-func lis() -> Dictionary:
+static func lis_l_heure() -> void:
+	Meteo.reprend(lis().get("ciel", {}) if sauve else {})
+
+
+static func lis() -> Dictionary:
 	for nom: String in [FICHIER, FICHIER + ".avant"]:
 		if FileAccess.file_exists(nom):
 			var f := FileAccess.open(nom, FileAccess.READ)
@@ -460,6 +560,7 @@ func reprend() -> void:
 	temps = d.temps
 	fait = d.fait
 	a_fait("retour")
+	exploration.reprend(d.get("exploration", {}))
 	inventaire.sac.reprend(d.sac)
 	batiments.reprend(d.batiments)
 

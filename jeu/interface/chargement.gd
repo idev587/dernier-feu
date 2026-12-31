@@ -15,7 +15,11 @@ func _ready() -> void:
 	dessine()
 	await get_tree().process_frame
 	ouvre_les_gros_fichiers()
-	var nuages := Nuages.installe(get_tree())          # le ciel se dessine pendant que les arbres se chargent
+	Partie.lis_l_heure()                               # le ciel de l'heure où on s'était arrêté
+	var nuages := Nuages.installe(get_tree())
+	if nuages.fini:
+		nuages.refais()
+	# le ciel se dessine pendant que les arbres se chargent
 
 	# Tout se charge en même temps, en arrière-plan ; la barre avance à chaque fichier prêt.
 	var fichiers := {}

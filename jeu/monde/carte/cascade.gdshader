@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, blend_mix, depth_draw_never, shadows_disabled, ambient_light_disabled, unshaded;
 #include "res://monde/carte/carte.gdshaderinc"
+#include "res://monde/ciel/air.gdshaderinc"
 // La cascade : des milliers de filets d'eau qui se séparent en tombant, avec des trous entre eux.
 // UV.x : en travers (0 à 1), UV.y : mètres parcourus depuis le haut.
 uniform sampler2D ecume : filter_linear_mipmap, repeat_enable;
@@ -38,7 +39,7 @@ void fragment() {
 	float dense = smoothstep(0.34, 0.66, filets) ;
 	float pale = smoothstep(0.42, 0.74, moyen * 0.45 + fin * 0.35 + brin * 0.20 + bas * 0.10);
 	float soleil_ici = textureLod(carte_lumiere, sur_la_carte(monde.xz), 2.0).r;
-	vec3 lumiere = mix(vec3(0.34, 0.40, 0.48), vec3(1.0, 0.97, 0.90), soleil_ici);
+	vec3 lumiere = mix(vec3(0.34, 0.40, 0.48), vec3(1.0, 0.97, 0.90), soleil_ici) * clarte_du_jour();
 	ALBEDO = mix(vec3(0.20, 0.30, 0.33), vec3(0.80, 0.85, 0.87), pale) * lumiere;
 	float z = texture(fond, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);

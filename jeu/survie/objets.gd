@@ -45,6 +45,7 @@ const FICHES := {
 	"hache": {"nom": "Hache en pierre", "genre": Genre.OUTIL, "pile": 1, "usure": 160, "modele": "hache", "aide": "Abat un arbre en 5 coups et donne bien plus de bois."},
 	"pioche": {"nom": "Pioche en pierre", "genre": Genre.OUTIL, "pile": 1, "usure": 160, "modele": "pioche", "aide": "Casse les rochers : pierres et silex."},
 	"faucille": {"nom": "Faucille", "genre": Genre.OUTIL, "pile": 1, "usure": 200, "modele": "faucille", "aide": "Coupe toutes les plantes devant toi d'un seul geste."},
+	"flambeau": {"nom": "Torche", "genre": Genre.OUTIL, "pile": 1, "usure": 900, "modele": "flambeau", "aide": "Éclaire autour de toi. Elle brûle 15 minutes quand tu la tiens."},
 	"seau": {"nom": "Seau", "genre": Genre.OUTIL, "pile": 1, "eau": 5, "modele": "seau", "aide": "Se remplit dans l'eau douce. Pour boire et arroser."},
 }
 

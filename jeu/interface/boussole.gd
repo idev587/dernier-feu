@@ -13,7 +13,7 @@ var _montre := INF
 
 
 func _ready() -> void:
-	for nom: String in ["maison", "sac"]:
+	for nom: String in ["maison", "sac", "repere"]:
 		_signes[nom] = load("res://interface/signes/%s.svg" % nom)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	custom_minimum_size = Vector2(LONG, 84)
@@ -27,7 +27,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# On ne redessine que si on a tourné ou marché.
 	var p := partie.joueur.global_position
-	var ici := partie.joueur.orientation * 100.0 + p.x * 0.31 + p.z * 0.17 + partie.batiments.libres.size() + partie.batiments.groupes.size() * 7.0
+	var ici := partie.joueur.orientation * 100.0 + p.x * 0.31 + p.z * 0.17 + partie.batiments.libres.size() + partie.batiments.groupes.size() * 7.0 + int(Journee.heure * 6.0) * 3.0 + (0.0 if partie.exploration.repere == Vector3.INF else partie.exploration.repere.x)
 	if absf(ici - _montre) > 0.08:
 		_montre = ici
 		queue_redraw()
@@ -66,6 +66,8 @@ func _draw() -> void:
 			draw_line(Vector2(milieu + x, 17), Vector2(milieu + x, 31), Color(0, 0, 0, 0.35 * a), 5.0)
 			draw_line(Vector2(milieu + x, 18), Vector2(milieu + x, 30), Color(1, 1, 1, 0.70 * a), 2.5)
 
+	ecrit(police, Journee.l_heure(), Vector2(LONG + 62, 33), 19, Color(1, 1, 1, 0.80))
+
 	for r: Array in partie.reperes():
 		var vers: Vector3 = r[1] - partie.joueur.global_position
 		var loin := Vector2(vers.x, vers.z).length()
@@ -74,6 +76,8 @@ func _draw() -> void:
 		var ecart := wrapf(atan2(vers.x, -vers.z) - cap(), -PI, PI)
 		var x := clampf(ecart / VUE * LONG, -milieu + 14.0, milieu - 14.0)          # derrière nous : il reste au bord, du bon côté
 		var couleur: Color = r[2]
+		if not _signes.has(r[0]):
+			_signes[r[0]] = load("res://interface/signes/%s.svg" % r[0])
 		draw_texture_rect(_signes[r[0]], Rect2(milieu + x - 15, 43, 30, 30), false, Color(0, 0, 0, 0.55))
 		draw_texture_rect(_signes[r[0]], Rect2(milieu + x - 13, 45, 26, 26), false, couleur)
 		ecrit(police, "%d m" % roundi(loin), Vector2(milieu + x, 91), 19, Color(1, 1, 1, 0.95))

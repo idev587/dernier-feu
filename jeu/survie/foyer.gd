@@ -6,6 +6,9 @@ const PAR_PLANCHE := 90.0               # secondes de feu par planche
 
 var bois := 240.0                       # secondes de feu qui restent (INF pour une torche)
 var gros := 1.0
+var a_l_abri := false                   # une torche ne craint pas la pluie
+var noye := false                       # sous la pluie, sans toit : il s'éteint et garde son bois
+var _regarde := 0.0
 
 var _lumiere: OmniLight3D
 var _flammes: MeshInstance3D
@@ -28,8 +31,8 @@ func _ready() -> void:
 	add_child(_flammes)
 
 	_lumiere = OmniLight3D.new()
-	_lumiere.light_color = Color(1.0, 0.56, 0.22)
-	_lumiere.omni_range = 9.0 * lerpf(0.75, 1.0, gros)
+	_lumiere.light_color = Color(1.0, 0.66, 0.36)
+	_lumiere.omni_range = 15.0 * lerpf(0.75, 1.0, gros)
 	_lumiere.omni_attenuation = 1.3
 	_lumiere.position = Vector3.UP * 0.55 * gros
 	_lumiere.distance_fade_enabled = true
@@ -58,17 +61,23 @@ func _ready() -> void:
 
 
 func brule() -> bool:
-	return bois > 0.0
+	return bois > 0.0 and not noye
 
 
 func _process(delta: float) -> void:
-	bois = maxf(bois - delta, 0.0)
+	_regarde -= delta
+	if not a_l_abri and _regarde <= 0.0:
+		_regarde = 2.0
+		var p := get_parent() as Piece
+		noye = Journee.pluie > 0.45 and p != null and p.partie != null and not p.partie.batiments.a_l_abri(global_position + Vector3.UP * 0.8)
+	if not noye:
+		bois = maxf(bois - delta, 0.0)
 	_t += delta
 	_force = move_toward(_force, 1.0 if brule() else 0.0, delta * 0.8)
 	var faible := lerpf(0.55, 1.0, smoothstep(0.0, 40.0, bois))         # il baisse avant de s'éteindre
 	visible = _force > 0.01
 	_flammes.scale = Vector3(0.55, 0.85 * faible, 0.55) * gros * maxf(_force, 0.02)
-	_lumiere.light_energy = _force * faible * gros * (2.3 + 0.35 * sin(_t * 11.0) + 0.30 * sin(_t * 17.3 + 1.0) + 0.2 * sin(_t * 5.1))
+	_lumiere.light_energy = _force * faible * gros * lerpf(2.6, 1.0, Journee.lumieres().jour) * (2.3 + 0.35 * sin(_t * 11.0) + 0.30 * sin(_t * 17.3 + 1.0) + 0.2 * sin(_t * 5.1))
 	_etincelles.emitting = brule()
 	if _fumee:
 		_fumee.emitting = brule()
@@ -90,6 +99,7 @@ static func forme() -> ArrayMesh:
 		_forme = s.commit()
 		_matiere = ShaderMaterial.new()
 		_matiere.shader = preload("res://survie/flamme.gdshader")
+		_matiere.render_priority = 2                 # après l'eau : sinon une rivière derrière la flamme l'efface
 		_forme.surface_set_material(0, _matiere)
 	return _forme
 

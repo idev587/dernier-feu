@@ -51,7 +51,12 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
   - *Bugs* : escalier infranchissable en haut, coffre qui flottait quand on enlevait son plancher, joueur coincé dans la fondation posée sous ses pieds, fantôme de construction caché derrière un mur, sac ouvert par Alt+Tab, souris bloquée pendant le retour après la mort.
   - *Fluidité* : MSAA 2× (4× avant) ; `fluidite.txt` plus détaillé ; `banc.txt` : ce que coûte chaque effet sur son PC, mesuré une fois par version pendant le chargement. À lire avec `device_stage_files` (dossier connecté en lecture) avant de toucher aux graphismes.
   Avis d'Ilyass sur la V12 : jouable, il a signalé la caméra. À confirmer par lui : la fluidité, les sons (doux exprès), la difficulté.
-- **À proposer ensuite, sans l'ajouter d'office** : animaux, jour et nuit, froid, niveaux et recettes à débloquer.
+- **V13** (31 déc.) : « rajoute tout ce que tu peux rajouter, comme une mise à jour qu'un jeu ferait », **toujours sans animaux**. Publiée par morceaux. Il a d'abord demandé une baie visible dans la main, puis « non, oublie, garde comme c'était ».
+  - *Jour et nuit* (`monde/ciel/journee.gd`) : jour 21 min, nuit 8 min. Une seule lumière à ombres sert pour le soleil puis la lune. Tout passe par les valeurs globales `jour`, `soleil_vrai`, `lune`, `vers_soleil`, `pluie` ; `Journee.lumieres(heure, gris)` donne toutes les couleurs. Le soleil reste assez près de la place où les ombres du relief ont été calculées ; `pluie.w` les efface quand il s'en éloigne.
+  - *Pluie* (`meteo.gd`, `averse.gdshader`) : arrose les cultures, éteint les feux sans toit (ils gardent leur bois), flaques, orages. Dormir dans un lit dès 18 h 50 (`Partie.dort`, `passe_le_temps`).
+  - *Carte* (M, `interface/plan.gd`, `survie/exploration.gd`, image `atelier/outils/carte_jeu.py`) : se dévoile en marchant, 18 lieux nommés, un repère posé au clic, montré par la boussole.
+  - *Torche en main* (`flambeau`, `personnage/flambeau.gd`), *Réglages* (`interface/options.gd`, page dans la pause).
+- **À proposer ensuite, sans l'ajouter d'office** : animaux, froid.
 - **Décidé par Ilyass pour plus tard, ne pas l'ajouter avant qu'il le demande** :
   - des **zones plus difficiles** sur la map. (Règle qui reste : les arbres **ne repoussent pas** tout seuls, on replante leurs graines.)
 - On ne frappe pas le tronc couché : il y a pensé, puis il a dit que c'était très bien comme ça.
@@ -127,6 +132,8 @@ Déjà vérifié avec des formes simples : `joue "s0.6 Ohache s0.8 pa Ofusil s0.
 - Les essais sans fenêtre n'ont pas de souris capturée : `Touches.essai = true`. `Vie.invincible` et `Partie.sauve = false` pour les essais de marche.
 
 ## Pièges connus
+- Photos : `HEURE=22 GRIS=1 joue …`, ou dans le scénario `q22.5` et `q14:1` (pluie) pour changer d'heure sans relancer (compter 25 s) ; `RM` carte, `Rr` réglages. Dans les essais, `Journee.arrete = true` fige l'heure.
+- Une flamme (mélange additif) doit avoir `render_priority` plus grand que l'eau, sinon la rivière derrière elle l'efface.
 - Tout ce qui est seulement affiché doit laisser passer la souris (`Touches.laisse_passer(noeud)`) : un `Panel` arrête la souris par défaut, et la caméra se bloque. Ne jamais utiliser `Viewport.gui_disable_input` : il coupe aussi les touches du jeu.
 - Un nœud peut avoir plusieurs matières avec `instance uniform` : leurs `instance_index` doivent être différents (objets : voile 0, mouille 1 ; feuilles cultivées : verdeur 2, soif 3).
 - Un carré noir qui bave à l'écran = une valeur invalide dans un shader (division par zéro, `normalize` d'un vecteur nul, `pow` d'un nombre négatif). Vérifier surtout les creux profonds et la fin de vie des particules.
