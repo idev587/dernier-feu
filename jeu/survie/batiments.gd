@@ -148,7 +148,9 @@ func cherche(quoi: String, yeux: Vector3, sens: Vector3, tours: int, lacet: floa
 		return place_libre(quoi, yeux, sens, tours, lacet)
 	var genre := Pieces.genre(quoi)
 	var vu := regarde(yeux, sens)
-	var loin: float = PORTEE if vu.is_empty() else minf(yeux.distance_to(vu.position) + 2.2, PORTEE + 1.0)
+	# Rien derrière ce qu'on regarde : sinon le fantôme se cacherait à l'intérieur de la maison.
+	var derriere := 0.7 if genre in [Pieces.Genre.MUR, Pieces.Genre.PIGNON, Pieces.Genre.PORTE, Pieces.Genre.BARRIERE, Pieces.Genre.PERRON] else 2.2
+	var loin: float = PORTEE if vu.is_empty() else minf(yeux.distance_to(vu.position) + derriere, PORTEE + 1.0)
 
 	var meilleur: Choix = null
 	var moins := 1.55
@@ -492,6 +494,19 @@ func enleve(p: Piece) -> Array[Piece]:
 		if p.groupe.cases.is_empty():
 			groupes.erase(p.groupe)
 	return tombes
+
+
+## Un meuble dont le plancher vient de disparaître descend jusqu'à ce qu'il y a dessous.
+func fait_tomber(place: Vector3) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame                 # le temps que les pièces enlevées quittent la physique
+	for p in libres.duplicate():
+		if not is_instance_valid(p) or p.is_queued_for_deletion() or p.global_position.distance_to(place) > 9.0:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 0.30, p.global_position + Vector3.DOWN * 14.0, 1, [p.get_rid(), partie.joueur.get_rid()])
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if not r.is_empty() and p.global_position.y - r.position.y > 0.22:
+			p.create_tween().tween_property(p, "global_position:y", r.position.y, clampf(sqrt((p.global_position.y - r.position.y) / 5.0), 0.1, 1.2)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func oublie(p: Piece) -> void:

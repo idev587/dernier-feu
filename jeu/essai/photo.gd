@@ -241,6 +241,18 @@ func joue() -> void:
 			"$":                                    # la santé, la faim... : $faim,12
 				var l := r.split(",")
 				monde.partie.vie.set(l[0], float(l[1]))
+			"V":                                    # va devant ce plant de blé sauvage : V5 ; ou devant une plante : Vfougere
+				var ou: Vector3
+				if r.is_valid_int(): ou = monde.partie.ble.places[int(r)]
+				else:
+					for ca in monde.vegetation.flore._carreaux.values():
+						for va in ca.par:
+							if Flore.espece_de(va) == r and ou == Vector3.ZERO: ou = Vector3(ca.par[va][3], ca.par[va][7], ca.par[va][11])
+				monde.partie.va(ou + Vector3(0.9, 0.1, 0.9)); monde.vegetation.flore.finis(ou); await process_frame
+				p.reset_physics_interpolation(); vue._process(0.0)
+				var de: Vector3 = ou + Vector3.UP * 0.25 - (p.global_position + Vector3.UP * 1.65)
+				vue.lacet = atan2(-de.x, -de.z); vue.tangage = atan2(de.y, Vector2(de.x, de.z).length())
+				vue._process(0.0)
 			"Y": monde.partie.avis.visible = false       # pas de liste des gains sur la photo
 			"X":                                    # les objectifs avancent jusqu'à ce numéro : X4
 				monde.partie._etape = int(r)

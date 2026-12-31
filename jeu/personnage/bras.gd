@@ -139,8 +139,8 @@ func _process(delta: float) -> void:
 		return
 	temps += delta
 	var j := vue.joueur
-	en_l_air = lerpf(en_l_air, 0.0 if j.au_sol else 1.0, 1.0 - exp(-(9.0 if j.au_sol else 12.0) * delta))
-	monte = lerpf(monte, smoothstep(-2.5, 2.5, j.velocity.y), 1.0 - exp(-10.0 * delta))
+	en_l_air = lerpf(en_l_air, 0.0 if j.au_sol or j.vol else 1.0, 1.0 - exp(-(9.0 if j.au_sol or j.vol else 12.0) * delta))
+	monte = lerpf(monte, 0.5 if j.vol else smoothstep(-2.5, 2.5, j.velocity.y), 1.0 - exp(-10.0 * delta))
 	regard = regard.lerp((vue.souris * 0.00042).limit_length(0.05), 1.0 - exp(-11.0 * delta))
 
 	for c in cotes:

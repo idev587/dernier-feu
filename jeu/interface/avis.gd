@@ -48,6 +48,16 @@ func montre(quoi: String, de_plus: int, en_tout: int) -> void:
 	Sons.joue_ici(self, "planche_%d" % randi_range(1, 3), -14.0, randf_range(0.95, 1.08))
 
 
+## Une ligne sans gain : « Baies rouges, mangé ».
+func dit(quoi: String, mot: String) -> void:
+	if not _lignes.has(quoi):
+		_lignes[quoi] = ligne(quoi)
+	_lignes[quoi].combien = 0
+	_lignes[quoi].depuis = 0.0
+	_lignes[quoi].gain.text = "-1"
+	_lignes[quoi].total.text = mot
+
+
 func ligne(quoi: String) -> Dictionary:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE

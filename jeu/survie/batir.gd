@@ -19,6 +19,8 @@ var partie: Partie
 var _fantome: MeshInstance3D
 var _montre := ""
 var _visee: Piece = null
+var _molette := 0.0
+var _tenu := false                      # clic gardé enfoncé : on pose à la suite
 var _attente := 0.0
 
 static var _bon: ShaderMaterial
@@ -74,8 +76,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("tourner"):
 		tours += 1
 		Sons.joue_ici(self, "clic", -20.0, 1.2)
-	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and graine == "":
-		choisit(choisie + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+	elif Touches.molette(e) != 0.0 and graine == "":
+		_molette += Touches.molette(e)
+		if absf(_molette) >= 1.0:               # un pavé tactile envoie plein de petits crans : on les additionne
+			choisit(choisie + int(signf(_molette)))
+			_molette = 0.0
 	else:
 		for i in 9:
 			if e.is_action_pressed("barre_%d" % (i + 1)):
@@ -97,6 +102,11 @@ func _process(delta: float) -> void:
 	if choix.refus == "" and graine == "" and not partie.inventaire.sac.a_tout(Pieces.FICHES[quoi()].cout):
 		choix.refus = "Il manque des matériaux"
 	montre()
+
+	# Le clic gardé enfoncé pose les pièces l'une après l'autre (murs, clôtures...).
+	_tenu = _tenu and Input.is_action_pressed("frapper")
+	if _tenu and _attente <= 0.0 and choix.refus == "" and quoi() in ["fondation", "mur", "mur_fenetre", "toit", "plancher", "barriere", "pignon"]:
+		pose()
 
 
 func montre() -> void:
@@ -127,7 +137,8 @@ func pose() -> void:
 		partie.tableau.dit(choix.refus)
 		Sons.joue_ici(self, "non", -16.0)
 		return
-	_attente = 0.18
+	_attente = 0.32
+	_tenu = true
 	var nom := quoi()
 	var p: Piece
 	if graine != "":
@@ -142,6 +153,7 @@ func pose() -> void:
 		p = partie.batiments.pose(nom, choix)
 		Sons.joue(self, "pose_%d" % randi_range(1, 2), choix.place.origin, -8.0, randf_range(0.92, 1.06))
 		partie.a_fait(nom)
+	partie.monte_dessus(p)
 	Effets.poussiere_de_pose(partie.monde, p.global_position + Vector3.UP * 0.1, 0.5 if Pieces.est_libre(nom) else 2.6)
 	vue.frappe.geste("cueille")
 	surgit(p)
@@ -187,14 +199,22 @@ func demolit(p: Piece) -> void:
 	for q in partie.batiments.enleve(p):
 		var cout: Dictionary = Pieces.FICHES[q.quoi].cout
 		for m: String in cout:
-			partie.inventaire.ajoute(m, ceili(cout[m] / 2.0))
+			partie.inventaire.ajoute(m, ceili(cout[m] / 2.0), true)
 		if q.quoi == "jeune":
 			partie.inventaire.ajoute("arbre_" + q.espece, 1)
 		if q.sac:
+			var reste := []                 # ce qui ne rentre pas dans notre sac reste là, par terre
 			for c: Variant in q.sac.cases:
-				if c != null and partie.inventaire.sac.ajoute(c.quoi, c.combien, c.get("etat", -1)) > 0:
-					partie.inventaire.plein.emit()
+				if c != null:
+					var n := partie.inventaire.sac.ajoute(c.quoi, c.combien, c.get("etat", -1))
+					if n > 0:
+						c.combien = n
+						reste.append(c)
+			if not reste.is_empty():
+				partie.pose_un_sac(reste, place)
+				partie.tableau.dit("Ton sac est plein : le reste est posé par terre")
 		if q.culture and q.culture.graine != "":
 			partie.inventaire.ajoute(q.culture.graine, 1)
+	partie.batiments.fait_tomber(place)
 	Sons.joue(self, "demonte", place, -8.0, randf_range(0.9, 1.05))
 	Effets.poussiere_de_pose(partie.monde, place + Vector3.UP * 0.3, 1.5)

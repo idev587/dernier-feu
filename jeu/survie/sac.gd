@@ -101,6 +101,34 @@ func est_vide() -> bool:
 	return cases.all(func(c: Variant) -> bool: return c == null)
 
 
+## Range tout : les mêmes objets ensemble, dans l'ordre du catalogue. debut : on ne touche pas aux cases d'avant (la barre).
+func trie(debut := 0) -> void:
+	var l := cases.slice(debut).filter(func(c: Variant) -> bool: return c != null)
+	var ordre := Objets.FICHES.keys()
+	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var i: int = ordre.find(a.quoi) if a.quoi in ordre else 999
+		var j: int = ordre.find(b.quoi) if b.quoi in ordre else 999
+		return a.quoi < b.quoi if i == j and a.quoi != b.quoi else i < j)
+	for i in range(debut, cases.size()):
+		cases[i] = null
+	var barre_ := barre
+	for c: Dictionary in l:
+		if Objets.pile(c.quoi) == 1:                    # un outil garde son usure
+			cases[cases.find(null, debut)] = c
+			continue
+		barre = debut
+		var reste: int = c.combien
+		for i in range(debut, cases.size()):
+			if reste > 0 and cases[i] != null and cases[i].quoi == c.quoi:
+				var n := mini(Objets.pile(c.quoi) - cases[i].combien, reste)
+				cases[i].combien += n
+				reste -= n
+		if reste > 0:
+			cases[cases.find(null, debut)] = {"quoi": c.quoi, "combien": reste}
+	barre = barre_
+	change.emit()
+
+
 func enleve_de(i: int, combien := 1) -> void:
 	if cases[i] == null:
 		return

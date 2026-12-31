@@ -22,6 +22,8 @@ func _initialize() -> void:
 		await maison()
 		await agriculture()
 		await clavier()
+		await confort()
+		await vol()
 	await corps()
 	await sauvegarde()
 	print("=== ", "TOUT EST BON" if rates == 0 else "%d PROBLÈMES" % rates)
@@ -448,3 +450,117 @@ func clavier() -> void:
 	await touche("pause"); verifie("Échap met en pause", paused)
 	var pa: Pause = monde.get_children().filter(func(q): return q is Pause)[0]; pa.reprend(); await attends(0.05)
 	verifie("et on reprend", not paused)
+
+
+## Les améliorations de la V12.2, et des cas tordus.
+func confort() -> void:
+	print("--- confort et cas tordus")
+	# des pierres à la main sur un rocher
+	var roc: Scans.Roc = null
+	for l in partie.vegetation.scans._cases.values():
+		for r in l:
+			if not r.casse and not r.est_en_bois() and r.nom.begins_with("rond") and r.gros > 1.5 and r.gros < 4.0 and Carte.normale(r.place.origin.x, r.place.origin.z).y > 0.97 and Carte.eau(r.place.origin.x, r.place.origin.z) < -50: roc = r; break
+		if roc: break
+	var ou := roc.place.origin
+	if partie.inventaire.choisi >= 0: partie.inventaire.choisit(partie.inventaire.choisi)
+	partie.va(ou + Vector3(roc.gros * 0.5 + 0.7, 0.4, 0)); await attends(0.5); await regarde(ou + Vector3.UP * 0.5)
+	print("     « ", partie.recolte.cible.get("texte", "rien"), " » ", roc.nom)
+	var avant := n("pierre"); await touche("interagir", 4.0)
+	verifie("E sur un rocher donne des pierres", n("pierre") - avant >= 4, n("pierre") - avant)
+	# F
+	partie.vie.faim = 60.0; partie.vie.soif = 90.0; partie.inventaire.sac.ajoute("soupe", 1); partie.inventaire.sac.ajoute("baie_rouge", 5)
+	var s := n("soupe"); var baies := partie.inventaire.sac.combien_de("baies"); await touche("manger")
+	verifie("F mange ce qui convient", partie.vie.faim > 61.0, [partie.vie.faim, "soupe", s, n("soupe"), "baies", baies, partie.inventaire.sac.combien_de("baies")])
+	# une fondation posée sous ses propres pieds
+	var plat_ := plat(p.global_position.x + 60, p.global_position.z + 20)
+	partie.va(plat_ + Vector3.UP * 0.1); await attends(0.4)
+	partie.inventaire.sac.ajoute("planche", 400)
+	var f: Piece = await pose("fondation", p.global_position + Vector3(0.05, 0.0, -0.4)); partie.batir.ouvre(false); await attends(0.5)
+	verifie("une fondation sous les pieds : on est dessus", f != null and absf(p.global_position.y - f.global_position.y) < 0.12, p.global_position.y - (f.global_position.y if f else 0.0))
+	if f == null: return
+	var g: Batiments.Groupe = f.groupe; var b := g.base
+	# un coffre dessus, puis on enlève la fondation : il ne flotte pas
+	partie.va(b * Vector3(0, 0.05, 1.2)); await attends(0.2)
+	var coffre: Piece = await pose("coffre", b * Vector3(0, 0, -0.6)); partie.batir.ouvre(false)
+	coffre.sac.ajoute("pierre", 12)
+	partie.va(b * Vector3(0, 0.6, 4.0)); await attends(0.2)
+	partie.batir.demolit(f); await attends(1.5)
+	verifie("le coffre descend par terre", is_instance_valid(coffre) and absf(coffre.global_position.y - Carte.hauteur(coffre.global_position.x, coffre.global_position.z)) < 0.25, coffre.global_position.y - Carte.hauteur(coffre.global_position.x, coffre.global_position.z))
+	# monter à l'étage par l'escalier
+	partie.va(b * Vector3(0, 0.6, 3.5)); await attends(0.2)
+	f = await pose("fondation", b.origin)
+	if f == null: return
+	g = f.groupe; b = g.base
+	partie.va(b * Vector3(0, 0.1, 0)); await attends(0.2)
+	await pose("fondation", b * Vector3(3, 0, 0)); await pose("fondation", b * Vector3(-3, 0, 0))
+	partie.va(b * Vector3(0, 0.1, 1.0)); await attends(0.2)
+	await pose("mur", b * Vector3(4.5, 1.3, 0)); await pose("mur", b * Vector3(3, 1.3, -1.5))
+	await pose("plancher", b * Vector3(3, 3, 0))
+	partie.va(b * Vector3(-2.5, 0.1, 0)); vue.lacet = b.basis.get_euler().y - PI / 2; vue.tangage = 0.0; await attends(0.2)
+	var e: Piece = await pose("escalier", b * Vector3(0, 0.9, 0)); partie.batir.ouvre(false)
+	if e:
+		print("     l'escalier monte vers ", (b.basis.inverse() * -e.global_basis.z).snappedf(0.1))
+		vue.lacet = b.basis.get_euler().y - PI / 2; vue.tangage = 0.0
+		Input.action_press("avance"); await attends(1.6); Input.action_release("avance"); await attends(0.3)
+		var loc := b.affine_inverse() * p.global_position
+		verifie("on monte à l'étage en marchant", absf(loc.y - 3.0) < 0.15 and loc.x > 1.4, loc.snappedf(0.1))
+	# sac plein : rien ne se perd
+	var garde := partie.inventaire.sac.donnees(); var sacs := partie.batiments.libres.filter(func(q): return q.quoi == "sac").size()
+	for i in 45: partie.inventaire.sac.cases[i] = {"quoi": "pierre", "combien": 200}
+	partie.inventaire.ajoute("pioche", 1, true)
+	verifie("sac plein : l'objet fabriqué est posé par terre", partie.batiments.libres.filter(func(q): return q.quoi == "sac").size() == sacs + 1)
+	partie.inventaire.sac.reprend(garde)
+	# ranger
+	partie.inventaire.sac.cases[40] = {"quoi": "fibre", "combien": 7}; partie.inventaire.sac.cases[33] = {"quoi": "fibre", "combien": 5}
+	var total := {}
+	for c in partie.inventaire.sac.cases:
+		if c != null: total[c.quoi] = total.get(c.quoi, 0) + c.combien
+	partie.inventaire.sac.trie(Inventaire.BARRE)
+	var apres := {}
+	for c in partie.inventaire.sac.cases:
+		if c != null: apres[c.quoi] = apres.get(c.quoi, 0) + c.combien
+	var pareil := total.size() == apres.size()
+	for k in total:
+		if apres.get(k, 0) != total[k]: pareil = false
+	verifie("ranger ne perd rien", pareil and partie.inventaire.sac.cases[40] == null, apres)
+	verifie("la boussole connaît la maison et les sacs", partie.reperes().size() >= 2, partie.reperes().map(func(r): return r[0]))
+	partie.fenetre.ouvre(coffre); await attends(0.1); partie.fenetre.tout_deposer(); await attends(0.1)
+	verifie("tout déposer garde les outils et la nourriture", coffre.sac.combien_de("pierre") > 12 and n("hache") >= 1, [coffre.sac.combien_de("pierre"), n("hache")])
+	partie.fenetre.tout_prendre(); partie.fenetre.ferme(); await attends(0.1)
+	partie.batiments.enleve(coffre)
+
+
+func vol() -> void:
+	print("--- voler")
+	var depart := plat(p.global_position.x + 30, p.global_position.z - 30)
+	partie.va(depart + Vector3.UP * 0.1); await attends(0.4)
+	partie.vie.sante = 100.0; partie.vie.endurance = 100.0
+	await touche("voler"); verifie("P : il vole", p.vol)
+	Input.action_press("sauter"); await attends(2.0); Input.action_release("sauter"); await attends(1.0)
+	var haut := p.global_position.y - Carte.hauteur(p.global_position.x, p.global_position.z)
+	verifie("Espace monte", haut > 20.0, haut)
+	var y := p.global_position.y; await attends(1.0)
+	verifie("il reste en l'air sans rien faire", absf(p.global_position.y - y) < 0.2, p.global_position.y - y)
+	vue.tangage = 0.0; vue.lacet = 0.0
+	var la := p.global_position; Input.action_press("avance"); Input.action_press("courir"); await attends(4.0)
+	Input.action_release("avance"); Input.action_release("courir")
+	verifie("Maj va vite", p.global_position.distance_to(la) > 140.0, p.global_position.distance_to(la))
+	verifie("voler ne fatigue pas", partie.vie.endurance > 99.0, partie.vie.endurance)
+	Partie.sauve = true; partie.enregistre(); var d := partie.lis()
+	verifie("la sauvegarde sait qu'il vole", d.get("vol", false))
+	var sacs := partie.batiments.libres.size(); partie.pose_un_sac([{"quoi": "pierre", "combien": 1}])
+	var sac: Piece = partie.batiments.libres.back()
+	verifie("un objet jeté en volant tombe par terre", partie.batiments.libres.size() > sacs and sac.global_position.y < p.global_position.y - 10.0 and sac.global_position.y > Carte.hauteur(sac.global_position.x, sac.global_position.z) - 0.1, sac.global_position.y - p.global_position.y)
+	await touche("voler"); await attends(6.0)
+	verifie("P encore : il redescend sans se faire mal", not p.vol and (p.au_sol or p.nage) and partie.vie.sante > 99.0, [p.vol, p.au_sol, partie.vie.sante])
+	verifie("et il est bien sur le sol", p.global_position.y > Carte.hauteur(p.global_position.x, p.global_position.z) - 0.3, p.global_position.y - Carte.hauteur(p.global_position.x, p.global_position.z))
+	# en piqué vers le sol, puis au ras de l'eau
+	await touche("voler"); Input.action_press("sauter"); await attends(1.5); Input.action_release("sauter")
+	vue.tangage = -1.4; Input.action_press("avance"); Input.action_press("courir"); await attends(2.5)
+	Input.action_release("avance"); Input.action_release("courir")
+	verifie("en piqué, il ne passe pas sous la terre", p.global_position.y > Carte.hauteur(p.global_position.x, p.global_position.z) - 0.3, p.global_position.y - Carte.hauteur(p.global_position.x, p.global_position.z))
+	await touche("voler"); await attends(1.5)
+	# après ça, une vraie chute fait toujours mal
+	partie.vie.sante = 100.0; partie.va(p.global_position + Vector3.UP * 14.0); await attends(3.0)
+	verifie("une vraie chute fait toujours mal", partie.vie.sante < 95.0, partie.vie.sante)
+	partie.vie.sante = 100.0

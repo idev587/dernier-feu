@@ -18,6 +18,8 @@ var _aide_nom: Label
 var _aide: Label
 var _refaire := false
 var _barre_feu: Label
+var _atelier: Label                     # ce qui est en train d'être fabriqué
+var _avance: ProgressBar
 
 
 func _ready() -> void:
@@ -37,7 +39,13 @@ func _ready() -> void:
 	_corps.add_theme_constant_override("separation", 18)
 	centre.add_child(_corps)
 
-	var gauche := panneau("Ton sac")
+	var gauche := panneau("")
+	var tete := HBoxContainer.new()
+	gauche.add_child(tete)
+	var titre := Style.texte("Ton sac", 30)
+	titre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tete.add_child(titre)
+	tete.add_child(Style.bouton("Ranger", func() -> void: partie.inventaire.sac.trie(Inventaire.BARRE), 18))
 	var grille := GridContainer.new()
 	grille.columns = COLONNES
 	grille.add_theme_constant_override("h_separation", 7)
@@ -62,6 +70,16 @@ func _ready() -> void:
 
 	_droite = panneau("")
 	_droite.custom_minimum_size.x = 540
+	_atelier = Style.texte(" ", 18, Style.AMBRE)
+	gauche.add_child(_atelier)
+	_avance = ProgressBar.new()
+	_avance.show_percentage = false
+	_avance.max_value = 1.0
+	_avance.step = 0.0
+	_avance.custom_minimum_size.y = 6
+	_avance.add_theme_stylebox_override("background", Style.boite(Color(1, 1, 1, 0.07), 3))
+	_avance.add_theme_stylebox_override("fill", Style.boite(Style.AMBRE, 3))
+	gauche.add_child(_avance)
 	partie.inventaire.sac.change.connect(func() -> void: _refaire = true)
 	partie.inventaire.change.connect(func(_a: String, _b: int, _c: int) -> void: _refaire = true)
 
@@ -99,7 +117,7 @@ func ouvre(p: Piece = null) -> void:
 	if p and p.sac:
 		p.sac.change.connect(_marque)
 	_aide_nom.text = " "
-	_aide.text = "Glisse un objet pour le déplacer.  Clic droit : utiliser.  Maj + clic : envoyer de l'autre côté."
+	_aide.text = "Glisse un objet pour le déplacer (Ctrl : la moitié ; hors du sac : par terre).  Clic droit : utiliser.  Maj + clic : envoyer de l'autre côté."
 	montre_la_droite()
 	montre()
 
@@ -129,6 +147,8 @@ func regarde(p: Piece) -> bool:
 func _input(e: InputEvent) -> void:
 	if partie == null or not partie.vie.vivant or get_tree().paused:
 		return
+	if e is InputEventKey and (e.alt_pressed or e.meta_pressed):         # Alt + Tab change de fenêtre, il n'ouvre pas le sac
+		return
 	if ouverte and (e.is_action_pressed("inventaire") or e.is_action_pressed("interagir")):
 		ferme()
 		get_viewport().set_input_as_handled()
@@ -147,6 +167,12 @@ func _process(_delta: float) -> void:
 		_refaire = false
 		montre()
 		montre_la_droite()
+	var file := partie.inventaire.file
+	_avance.visible = not file.is_empty()
+	_atelier.text = " "
+	if not file.is_empty():
+		_avance.value = 1.0 - file[0].reste / file[0].recette.duree
+		_atelier.text = "En cours : %s%s" % [Objets.nom(file[0].recette.quoi), "   (encore %d après)" % (file.size() - 1) if file.size() > 1 else ""]
 	if _barre_feu and piece and piece.quoi == "feu":
 		_barre_feu.text = "Le feu brûle encore %d s" % int(piece.foyer.bois) if piece.foyer.brule() else "Le feu est éteint : ajoute une planche."
 
@@ -176,7 +202,13 @@ func montre_la_droite() -> void:
 			for i in piece.sac.cases.size():
 				if quoi == "coffre" or i < 45 and (piece.sac.cases[i] != null or i < 24):
 					g.add_child(nouvelle_case(piece.sac, i, _autres))
-			_droite.add_child(Style.bouton("Tout prendre", tout_prendre))
+			var boutons := HBoxContainer.new()
+			boutons.add_theme_constant_override("separation", 10)
+			_droite.add_child(boutons)
+			boutons.add_child(Style.bouton("Tout prendre", tout_prendre))
+			if quoi == "coffre":
+				boutons.add_child(Style.bouton("Tout déposer", tout_deposer))
+				boutons.add_child(Style.bouton("Ranger", func() -> void: piece.sac.trie()))
 			montre()
 		"feu":
 			_droite.add_child(Style.texte("Feu de camp", 30))
@@ -333,6 +365,14 @@ func envoie(c: Case) -> void:
 func tout_prendre() -> void:
 	for i in piece.sac.cases.size():
 		piece.sac.envoie(i, partie.inventaire.sac)
+
+
+## Vide le sac dans le coffre, sauf la barre du bas (les outils) et la nourriture.
+func tout_deposer() -> void:
+	var notre := partie.inventaire.sac
+	for i in range(Inventaire.BARRE, Inventaire.CASES):
+		if notre.cases[i] != null and Objets.genre(notre.cases[i].quoi) != Objets.Genre.NOURRITURE:
+			notre.envoie(i, piece.sac)
 
 
 ## Lâché en dehors de la fenêtre : posé par terre, dans un sac.

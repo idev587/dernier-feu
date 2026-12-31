@@ -7,6 +7,8 @@ extends Node
 const PORTEE := 2.6
 const PORTEE_EAU := 3.0
 const CADENCE := 0.40                   # en gardant E enfoncé, on ramasse à cette allure
+const CADENCE_PIERRE := 0.75            # détacher des pierres à la main, c'est plus long
+const CONTINUE := ["plante", "buisson", "ble", "eau", "roc"]
 
 # Ce que donne chaque plante : [objet, minimum, maximum, chance]. « baie » et « graine_baie » : la couleur dépend de l'endroit.
 const GAINS := {
@@ -55,7 +57,24 @@ var _repete := 0.0
 
 var partie: Partie
 
+var _repere: MeshInstance3D            # un cercle clair autour de la plante visée
+var _visible := 0.0
+
 @onready var vue: Vue = get_parent()
+
+
+func _ready() -> void:
+	_repere = MeshInstance3D.new()
+	_repere.name = "Repere"
+	_repere.mesh = PlaneMesh.new()
+	_repere.mesh.size = Vector2.ONE * 2.0
+	_repere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://survie/repere.gdshader")
+	_repere.material_override = m
+	_repere.top_level = true
+	_repere.visible = false
+	add_child(_repere)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -65,12 +84,13 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func libre() -> bool:
-	return actif and partie != null and not partie.joueur.fige and Touches.en_jeu()
+	return actif and partie != null and not partie.joueur.fige and not partie.batir.ouvert and Touches.en_jeu()
 
 
 func _process(delta: float) -> void:
 	_prochain -= delta
 	_repete -= delta
+	montre_le_repere(delta)
 	if not libre():
 		cible = {}
 		return
@@ -80,7 +100,7 @@ func _process(delta: float) -> void:
 	# E gardé enfoncé : on continue à cueillir ou à boire, sans avoir à marteler la touche ni à viser juste.
 	if Input.is_action_pressed("interagir") and _repete <= 0.0:
 		cherche(0.80)
-		if cible.get("quoi", "") in ["plante", "buisson", "ble", "eau"]:
+		if cible.get("quoi", "") in CONTINUE:
 			agit()
 		else:
 			_repete = 0.15
@@ -120,6 +140,28 @@ func cherche(tolere := 0.12) -> void:
 	if not choix.is_empty():
 		choix.texte = NOMS.get(choix.espece, "Cueillir des baies" if choix.espece in A_BAIES else "Arracher des fibres")
 		cible = choix
+		return
+
+	# Un rocher ou du bois mort : à la main, on en tire un peu, sans aucun outil.
+	if not r.is_empty() and loin < PORTEE:
+		var roc := vue.frappe.roc_de(r)
+		if roc != null and roc.est_en_bois():
+			cible = {"quoi": "roc", "roc": roc, "place": r.position, "normale": r.normal, "texte": "Ramasser du bois"}
+		elif roc != null or r.collider != null and r.collider.has_node("Pierre"):
+			cible = {"quoi": "roc", "roc": roc, "place": r.position, "normale": r.normal, "texte": "Détacher des pierres"}
+
+
+## Le cercle suit la plante visée, posé sur la pente ; il apparaît et disparaît en douceur.
+func montre_le_repere(delta: float) -> void:
+	var montre: bool = libre() and cible.get("quoi", "") in ["plante", "buisson", "ble"]
+	_visible = move_toward(_visible, 1.0 if montre else 0.0, delta * (9.0 if montre else 6.0))
+	_repere.visible = _visible > 0.01
+	if montre:
+		var n := Carte.normale(cible.place.x, cible.place.z)
+		var x := n.cross(Vector3.BACK).normalized()
+		var rayon := 0.85 if cible.quoi == "buisson" else 0.45 if cible.quoi == "ble" else clampf(0.22 * float(cible.taille), 0.24, 0.60)
+		_repere.global_transform = Transform3D(Basis(x, n, x.cross(n)) * rayon, Vector3(cible.place.x, Carte.hauteur(cible.place.x, cible.place.z), cible.place.z) + n * 0.05)
+	(_repere.material_override as ShaderMaterial).set_shader_parameter("force", _visible)
 
 
 ## On suit le regard jusqu'à la surface de l'eau.
@@ -162,7 +204,31 @@ func agit() -> void:
 				vue.frappe.geste("plonge")
 				Sons.joue_ici(self, "eau", -8.0)
 			Effets.gouttes(partie.monde, cible.place, 10)
+		"roc":
+			_repete = CADENCE_PIERRE
+			vue.frappe.geste("cueille")
+			var c := cible
+			get_tree().create_timer(0.16, false).timeout.connect(func() -> void: detache(c))
 	_prochain = 0.0
+
+
+## À mains nues : une pierre à la fois, parfois un silex. La pioche fait ça trois fois plus vite.
+func detache(c: Dictionary) -> void:
+	var en_bois: bool = c.roc != null and c.roc.est_en_bois()
+	if c.roc != null and c.roc.casse:
+		return
+	if en_bois:
+		partie.inventaire.ajoute("planche", 2)
+		PlancheVolante.lance(partie.monde, c.place, c.normale, 0.0)
+		Sons.joue(self, "cueille_%d" % randi_range(1, 3), c.place, -13.0, 0.8)
+		vue.frappe.use_un_roc(c.roc, c.place, 1)
+		return
+	partie.inventaire.ajoute("pierre", 1)
+	PlancheVolante.lance(partie.monde, c.place, c.normale, 0.0, "pierre")
+	if randf() < 0.35:
+		partie.inventaire.ajoute("silex", 1)
+		PlancheVolante.lance(partie.monde, c.place, c.normale, 0.06, "silex")
+	Sons.joue(self, "pierre_%d" % randi_range(1, 2), c.place, -12.0, randf_range(0.9, 1.05))
 
 
 ## Une plante entière va dans le sac.

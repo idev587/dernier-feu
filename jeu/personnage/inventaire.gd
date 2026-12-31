@@ -6,6 +6,8 @@ signal change(quoi: String, de_plus: int, total: int)       # on vient de gagner
 signal en_main(quoi: String)                                # l'outil tenu n'est plus le même
 signal casse(quoi: String)                                  # l'outil s'est usé jusqu'au bout
 signal plein
+signal fabriquee(quoi: String)
+signal deborde(quoi: String, combien: int)                  # pas de place pour quelque chose qu'on a payé ou récolté
 
 const BARRE := 9
 const CASES := 45
@@ -23,12 +25,15 @@ func _ready() -> void:
 
 
 # ---------------------------------------------------------------- gagner et dépenser
-func ajoute(quoi: String, combien: int) -> void:
+## garde : ce qui ne rentre pas n'est pas perdu, on le pose par terre.
+func ajoute(quoi: String, combien: int, garde := false) -> void:
 	var reste := sac.ajoute(quoi, combien)
 	if reste < combien:
 		change.emit(quoi, combien - reste, combien_de(quoi))
 	if reste > 0:
 		plein.emit()
+		if garde:
+			deborde.emit(quoi, reste)
 
 
 func combien_de(quoi: String) -> int:
@@ -96,4 +101,5 @@ func _process(delta: float) -> void:
 	if file[0].reste <= 0.0:
 		var r: Dictionary = file.pop_front().recette
 		Sons.joue_ici(self, "fini", -10.0)
-		ajoute(r.quoi, 1)
+		ajoute(r.quoi, 1, true)
+		fabriquee.emit(r.quoi)

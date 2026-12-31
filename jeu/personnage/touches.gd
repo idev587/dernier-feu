@@ -18,6 +18,13 @@ static func laisse_passer(n: Node) -> void:
 		laisse_passer(e)
 
 
+## De combien la molette a tourné (+ : vers le bas). Un vrai cran vaut 1, un pavé tactile envoie des bouts de cran.
+static func molette(e: InputEvent) -> float:
+	if not e is InputEventMouseButton or not e.pressed or not e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		return 0.0
+	return (e.factor if e.factor > 0.0 else 1.0) * (1.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1.0)
+
+
 static func prepare() -> void:
 	ajoute("avance", [KEY_W, KEY_UP])
 	ajoute("recule", [KEY_S, KEY_DOWN])
@@ -32,6 +39,9 @@ static func prepare() -> void:
 	ajoute("construire", [KEY_B])
 	ajoute("tourner", [KEY_R])
 	ajoute("demonter", [KEY_X])
+	ajoute("manger", [KEY_F])
+	ajoute("voler", [KEY_P])
+	ajoute("descendre", [KEY_CTRL, KEY_C])
 	for i in 9:
 		ajoute("barre_%d" % (i + 1), [KEY_1 + i])
 	ajoute_souris("frapper", MOUSE_BUTTON_LEFT)

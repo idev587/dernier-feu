@@ -115,7 +115,8 @@ static func fabrique(quoi: String) -> Array:
 			var s := 1.0 if quoi == "pignon" else -1.0
 			return [bloc([Vector3(-1.5 * s, 0, -0.08), Vector3(1.5 * s, 0, -0.08), Vector3(1.5 * s, 2, -0.08), Vector3(-1.5 * s, 0, 0.08), Vector3(1.5 * s, 0, 0.08), Vector3(1.5 * s, 2, 0.08)])]
 		"escalier":
-			return [bloc([Vector3(-0.77, 3, -1.5), Vector3(0.77, 3, -1.5), Vector3(-0.77, 0, 1.5), Vector3(0.77, 0, 1.5),
+			# Le haut dépasse un tout petit peu : sinon on buterait sur l'épaisseur du mur ou de l'étage.
+			return [bloc([Vector3(-0.77, 3.03, -1.5), Vector3(0.77, 3.03, -1.5), Vector3(-0.77, 3.03, -1.30), Vector3(0.77, 3.03, -1.30), Vector3(-0.77, 0, 1.5), Vector3(0.77, 0, 1.5),
 				Vector3(-0.77, 2.6, -1.5), Vector3(0.77, 2.6, -1.5), Vector3(-0.77, -0.3, 1.4), Vector3(0.77, -0.3, 1.4)])]
 		"perron":
 			return [bloc([Vector3(-0.72, 0, 0), Vector3(0.72, 0, 0), Vector3(-0.72, -2.1, 2.8), Vector3(0.72, -2.1, 2.8),

@@ -29,6 +29,8 @@ var _demonte: ProgressBar
 var _nom_outil: Label
 var _depuis_outil := 99.0
 var _fabrique: Label
+var _solidite: ProgressBar              # ce qui reste à un arbre ou à un rocher qu'on frappe
+var _depuis_coup := 99.0
 
 
 func _ready() -> void:
@@ -39,6 +41,9 @@ func _ready() -> void:
 	dessine_l_invite()
 	dessine_l_objectif()
 	dessine_le_chantier()
+	var boussole := Boussole.new()
+	boussole.partie = partie
+	add_child(boussole)
 
 	partie.inventaire.sac.change.connect(montre_la_barre)
 	partie.inventaire.en_main.connect(func(quoi: String) -> void:
@@ -165,17 +170,26 @@ func dessine_l_invite() -> void:
 	_message.offset_top = 150
 	add_child(_message)
 
-	_demonte = ProgressBar.new()
-	_demonte.show_percentage = false
-	_demonte.max_value = 1.0
-	_demonte.custom_minimum_size = Vector2(150, 8)
-	_demonte.add_theme_stylebox_override("background", Style.boite(Color(0, 0, 0, 0.5), 4))
-	_demonte.add_theme_stylebox_override("fill", Style.boite(Style.ROUGE, 4))
-	_demonte.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_demonte.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_demonte.offset_top = 40
-	_demonte.offset_bottom = 48
-	add_child(_demonte)
+	_demonte = petite_barre(Style.ROUGE, 150, 8)
+	_solidite = petite_barre(Color(0.96, 0.96, 0.94, 0.90), 110, 6)
+
+
+## Une petite barre sous le milieu de l'écran.
+func petite_barre(couleur: Color, large: float, haut: float) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.step = 0.0
+	b.custom_minimum_size = Vector2(large, haut)
+	b.add_theme_stylebox_override("background", Style.boite(Color(0, 0, 0, 0.5), 4))
+	b.add_theme_stylebox_override("fill", Style.boite(couleur, 4))
+	b.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	b.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	b.offset_top = 40
+	b.offset_bottom = 40 + haut
+	b.visible = false
+	add_child(b)
+	return b
 
 
 func dessine_l_objectif() -> void:
@@ -264,8 +278,15 @@ func dessine_le_chantier() -> void:
 # ---------------------------------------------------------------- mise à jour
 func dit(message: String) -> void:
 	_message.text = message
-	_message.reset_size()
+	_message.offset_left = 0.0              # reste centré, quelle que soit la longueur du texte
+	_message.offset_right = 0.0
 	_depuis_message = 0.0
+
+
+## Après un coup sur un arbre ou un rocher : ce qui lui reste, de 1 à 0.
+func montre_la_solidite(part: float) -> void:
+	_depuis_coup = 0.0
+	create_tween().tween_property(_solidite, "value", clampf(part, 0.0, 1.0), 0.12)
 
 
 func montre_la_barre() -> void:
@@ -338,6 +359,10 @@ func _process(delta: float) -> void:
 
 	_demonte.visible = partie.batir.demonte > 0.02
 	_demonte.value = partie.batir.demonte
+
+	_depuis_coup += delta
+	_solidite.visible = _depuis_coup < 2.2 and not _demonte.visible
+	_solidite.modulate.a = 1.0 - smoothstep(1.6, 2.2, _depuis_coup)
 
 	_depuis_message += delta
 	_message.modulate.a = 1.0 - smoothstep(2.6, 3.2, _depuis_message)

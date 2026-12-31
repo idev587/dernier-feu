@@ -4,6 +4,7 @@ extends CharacterBody3D
 
 signal atterri(vitesse: float)
 signal saute
+signal decolle(vole: bool)
 
 # Les mêmes vitesses que dans ARK (marche 4,93, sprint 8,92, nage 3,0).
 const MARCHE := 4.93
@@ -20,6 +21,10 @@ const SAUT := 5.9             # environ 95 cm de haut
 const NAGE := 3.0             # vitesse dans l'eau profonde
 const FLOTTE := 1.30          # quand il nage, ses pieds sont à cette profondeur : la tête reste dehors
 const BORD_DU_MONDE := 1345.0 # au large, on ne va pas plus loin
+const VOL := 14.0             # en volant : on va où on regarde
+const VOL_VITE := 48.0        # avec Maj : la map d'un bout à l'autre en une minute
+const PLAFOND := 520.0        # plus haut que le plus haut des pics
+const CHUTE_DOUCE := 26.0     # quand on arrête de voler, on ne tombe pas plus vite que ça
 const REPIT := 0.10           # petit délai pour sauter juste après avoir quitté le sol
 
 var en_course := false
@@ -29,6 +34,9 @@ var nage := false
 var orientation := 0.0        # vers où le joueur regarde (donné par la vue)
 var fige := false             # une fenêtre est ouverte, ou il est mort : il ne bouge plus tout seul
 var vie: Vie
+var vol := false              # touche P : il vole
+var tangage := 0.0            # regarde-t-il en haut ou en bas (donné par la vue)
+var en_douceur := false       # la prochaine chute ne fait pas mal (il volait juste avant)
 
 var glisse := Vector3.ZERO    # petit déplacement à faire tout seul (se rapprocher d'un arbre pour frapper)
 
@@ -49,6 +57,12 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var touches := Vector2.ZERO if fige else Input.get_vector("gauche", "droite", "avance", "recule")
+	if Input.is_action_just_pressed("voler") and not fige and vie.vivant:
+		vole(not vol)
+	if vol:
+		avance_en_volant(touches, delta)
+		return
+
 	var avant := Basis(Vector3.UP, orientation)
 	var direction := avant * Vector3(touches.x, 0, touches.y)
 
@@ -71,6 +85,8 @@ func _physics_process(delta: float) -> void:
 		flotte(delta)
 	else:
 		gere_le_saut(delta)
+	if en_douceur:
+		velocity.y = maxf(velocity.y, -CHUTE_DOUCE)
 	_vitesse_chute = velocity.y
 
 	var pas := glisse * (1.0 - exp(-13.0 * delta))
@@ -91,8 +107,45 @@ func _physics_process(delta: float) -> void:
 
 	var touche := is_on_floor() or _coince > 0.15
 	if touche and not au_sol and _vitesse_chute < -1.0:
-		atterri.emit(-_vitesse_chute)
+		atterri.emit(minf(-_vitesse_chute, 6.0) if en_douceur else -_vitesse_chute)
+	if touche or nage:
+		en_douceur = false
 	au_sol = touche
+
+
+# ---------------------------------------------------------------- voler
+func vole(oui: bool) -> void:
+	if vol == oui:
+		return
+	vol = oui
+	en_douceur = not oui
+	_coince = 0.0
+	_saut_demande = 0.0
+	if oui:
+		velocity.y = maxf(velocity.y, 3.0)       # un petit élan pour quitter le sol
+	decolle.emit(oui)
+
+
+## On avance dans la direction du regard ; Espace monte, Ctrl descend. Les rochers et les murs arrêtent toujours.
+func avance_en_volant(touches: Vector2, delta: float) -> void:
+	var regard := Basis(Vector3.UP, orientation) * Basis(Vector3.RIGHT, tangage)
+	var sens := regard * Vector3(touches.x, 0, touches.y)
+	if not fige:
+		sens.y += Input.get_axis("descendre", "sauter")
+	var voulue := sens.limit_length(1.0) * (VOL_VITE if Input.is_action_pressed("courir") else VOL)
+	velocity = velocity.lerp(voulue, 1.0 - exp(-(5.0 if voulue.length() > 0.1 else 8.0) * delta))
+	glisse = Vector3.ZERO
+	move_and_slide()
+
+	regarde_l_eau()
+	nage = false
+	en_course = false
+	au_sol = false
+	var p := global_position
+	var bas := maxf(Carte.hauteur(p.x, p.z), Carte.eau(p.x, p.z) - 0.9)      # ni sous la terre, ni la tête sous l'eau
+	if p.y < bas or p.y > PLAFOND:
+		global_position.y = clampf(p.y, bas, PLAFOND)
+		velocity.y = 0.0
 
 
 ## Le corps a un poids : il prend de la vitesse, tourne et freine en un court instant, jamais d'un coup.

@@ -165,6 +165,10 @@ func touche() -> void:
 		frappe_un_rocher(roc, r.position, r.normal)
 	elif outil == "pioche" and not r.collider is Piece and Carte.hauteurs.size() > 0 and r.normal.y < 0.80:
 		frappe_un_rocher(null, r.position, r.normal)         # une paroi de la montagne : c'est aussi de la pierre
+	elif partie and outil != "pioche" and (roc != null or r.collider != null and r.collider.has_node("Pierre")):
+		Sons.joue(self, "pierre_%d" % randi_range(1, 2), r.position, -8.0, 0.85)
+		vue.tremble(0.14)
+		partie.tableau.dit("Un rocher se casse à la pioche. À la main : E pour détacher des pierres.")
 	else:
 		Sons.joue(self, "coup_%d" % randi_range(1, 5), ici, -8.0, 0.8)
 		vue.tremble(0.12)
@@ -187,6 +191,10 @@ func frappe_un_arbre(arbre: Arbre, ici: Vector3, sens: Vector3, normale: Vector3
 		gagne.emit("planche", planches)
 	if dernier:
 		attend_la_chute(arbre, hache)
+	if partie and not arbre.has_meta("incassable"):
+		partie.tableau.montre_la_solidite(float(arbre.coups_restants) / Arbre.COUPS)
+	elif partie and not hache:
+		partie.tableau.dit("Un séquoia géant est trop gros pour tes poings : il faut une hache.")
 
 
 ## Troncs couchés, branches et souches : un peu de bois à chaque coup, jusqu'à ce qu'il n'en reste rien.
@@ -219,6 +227,7 @@ func frappe_un_rocher(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void:
 
 func use_un_roc(roc: Scans.Roc, ici: Vector3, force: int) -> void:
 	roc.coups += force
+	partie.tableau.montre_la_solidite(1.0 - float(roc.coups) / roc.solidite())
 	if roc.coups >= roc.solidite():
 		partie.vegetation.scans.brise(roc)
 		var large := minf(roc.gros, 4.0)

@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const FOND := Color(0.02, 0.025, 0.03, 0.62)
 
-const TOUCHES := [["E", "cueillir, ramasser, boire, ouvrir"], ["Tab", "ton sac et la fabrication"], ["B", "construire"], ["1 à 9", "prendre un outil, manger"], ["Molette", "changer d'outil"], ["Clic", "frapper"], ["X", "garder enfoncé pour démonter"]]
+const TOUCHES := [["E", "cueillir, ramasser, boire, ouvrir"], ["Tab", "ton sac et la fabrication"], ["B", "construire"], ["F", "manger"], ["P", "voler (Espace monte, Ctrl descend, Maj va vite)"], ["1 à 9", "prendre un outil"], ["Molette", "changer d'outil"], ["Clic", "frapper"], ["X", "garder enfoncé pour démonter"]]
 
 var fond: ColorRect
 var partie: Partie
@@ -54,7 +54,9 @@ func _ready() -> void:
 	version.text = "Version %s" % ProjectSettings.get_setting("application/config/version")
 	version.modulate = Color(1, 1, 1, 0.55)
 	version.add_theme_font_size_override("font_size", 20)
-	version.position = Vector2(28, 22)
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	fond.add_child(version)
 
 

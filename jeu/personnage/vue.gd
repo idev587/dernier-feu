@@ -51,6 +51,7 @@ func _input(e: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	joueur.orientation = lacet
+	joueur.tangage = tangage
 	avance_la_foulee(delta)
 
 	# Ressort du choc : ça descend vite et ça remonte en douceur.
@@ -88,7 +89,7 @@ func _process(delta: float) -> void:
 ## au-dessus au lieu de sauter à chacune. Rend l'écart à ajouter à la hauteur des yeux.
 func suit_le_sol(corps_y: float, delta: float) -> float:
 	var ecart := corps_y - _yeux_y
-	if absf(ecart) > 1.0 or delta <= 0.0:                 # téléporté : on repart de zéro
+	if absf(ecart) > 1.0 or delta <= 0.0 or joueur.vol:   # téléporté, ou il vole : on repart de zéro
 		_yeux_y = corps_y
 		_yeux_vitesse = 0.0
 		return 0.0

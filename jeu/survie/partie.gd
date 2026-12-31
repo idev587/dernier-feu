@@ -8,12 +8,15 @@ const CHAQUE := 45.0                    # sauvegarde automatique, en secondes
 
 # Les premiers pas, l'un après l'autre : [ce qu'on lit, ce qu'il faut faire, combien de fois]
 const OBJECTIFS := [
-	["Frappe un arbre pour avoir du bois  (clic gauche)", "bois", 1],
-	["Cueille des plantes et ramasse des pierres  (E)", "cueillir", 8],
+	["Frappe un arbre pour avoir du bois  (clic gauche)", "bois", 5],
+	["Arrache des plantes pour avoir des fibres  (E)", "fibre", 16],
+	["Ramasse des pierres, par terre ou sur un rocher  (E)", "pierre", 5],
+	["Trouve du silex dans les pierres  (E)", "silex", 2],
 	["Fabrique une hache et une pioche  (Tab)", "outils", 2],
 	["Bois dans l'eau douce : la rivière, le lac ou un étang  (E)", "boire", 1],
+	["Mange des baies ou des bananes  (F)", "manger", 1],
 	["Pose ta première fondation  (B)", "fondation", 1],
-	["Monte quatre murs et un toit", "murs", 5],
+	["Monte des murs et un toit", "murs", 5],
 	["Fais un feu de camp", "feu", 1],
 	["Pose une parcelle et sème des graines", "semer", 1],
 	["Fabrique un seau et arrose tes cultures", "arroser", 1],
@@ -44,6 +47,8 @@ var fait := {}                          # objectif → combien de fois
 
 var _prochaine := CHAQUE
 var _etape := 0
+var _molette := 0.0
+var _prevenu := {}                      # faim, soif : on prévient une fois, quand ça devient bas
 var _joue_ici := false                  # vrai une fois la partie vraiment commencée
 
 
@@ -102,7 +107,12 @@ func installe(monde_: Node3D) -> void:
 	inventaire.change.connect(avis.montre)
 	inventaire.change.connect(func(quoi: String, n: int, _t: int) -> void:
 		if n > 0 and quoi in ["pierre", "fibre", "silex"]:
-			a_fait("cueillir"))
+			a_fait(quoi, n))
+	inventaire.deborde.connect(func(quoi: String, n: int) -> void: pose_un_sac([{"quoi": quoi, "combien": n}]))
+	inventaire.fabriquee.connect(func(quoi: String) -> void:
+		var ou := inventaire.sac.cases.slice(0, Inventaire.BARRE).find_custom(func(c: Variant) -> bool: return c != null and c.quoi == quoi)
+		if Objets.genre(quoi) == Objets.Genre.OUTIL and ou >= 0:
+			tableau.dit("%s : touche %d" % [Objets.nom(quoi), ou + 1]))
 	inventaire.plein.connect(func() -> void: tableau.dit("Ton sac est plein"))
 	inventaire.casse.connect(func(quoi: String) -> void:
 		tableau.dit("%s s'est cassé%s" % [Objets.nom(quoi), "e" if quoi in ["hache", "pioche", "faucille"] else ""])
@@ -111,6 +121,8 @@ func installe(monde_: Node3D) -> void:
 		vue.frappe.outil = quoi
 		(vue.get_node("Camera/Bras") as Bras).prend(quoi))
 	vie.mort.connect(meurt)
+	joueur.decolle.connect(func(oui: bool) -> void:
+		tableau.dit("Tu voles : Espace monte, Ctrl descend, Maj va vite  (P pour arrêter)" if oui else "Tu ne voles plus"))
 	vie.blesse.connect(func(combien: float, cause: String) -> void:
 		if cause == "chute":
 			vue.tremble(clampf(combien / 40.0, 0.3, 1.0))
@@ -123,6 +135,7 @@ func installe(monde_: Node3D) -> void:
 func _process(delta: float) -> void:
 	temps += delta
 	ble.suis(joueur.global_position)
+	previens()
 	_prochaine -= delta
 	if _prochaine <= 0.0:
 		_prochaine = CHAQUE
@@ -135,8 +148,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	for i in Inventaire.BARRE:
 		if e.is_action_pressed("barre_%d" % (i + 1)):
 			utilise(i)
-	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		change_d_outil(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+	if e.is_action_pressed("manger"):
+		mange_un_peu()
+	if Touches.molette(e) != 0.0:
+		_molette += Touches.molette(e)
+		if absf(_molette) >= 1.0:
+			change_d_outil(int(signf(_molette)))
+			_molette = 0.0
 
 
 # ---------------------------------------------------------------- se servir des objets
@@ -182,6 +200,55 @@ func mange(i: int) -> void:
 	a_fait("manger")
 	(joueur.get_node("Vue") as Vue).frappe.geste("mange")
 	Sons.joue_ici(self, "boire" if quoi == "soupe" else "mange_%d" % randi_range(1, 2), -13.0, randf_range(0.94, 1.08))
+
+
+## Touche F : mange ce qui convient le mieux, sans gaspiller la soupe pour un petit creux.
+func mange_un_peu() -> void:
+	var meilleur := -1
+	var note := 0.0
+	for i in inventaire.sac.cases.size():
+		var c = inventaire.sac.cases[i]
+		if c == null or Objets.genre(c.quoi) != Objets.Genre.NOURRITURE:
+			continue
+		var f := Objets.fiche(c.quoi)
+		var utile := 0.0
+		var perdu := 0.0
+		for quoi: String in ["faim", "soif"]:
+			var manque: float = 100.0 - vie.get(quoi)
+			utile += minf(f.get(quoi, 0.0), manque)
+			perdu += maxf(f.get(quoi, 0.0) - manque, 0.0)
+		if utile > 0.5 and utile - perdu * 1.5 > note:
+			note = utile - perdu * 1.5
+			meilleur = i
+	if meilleur >= 0:
+		var quoi: String = inventaire.sac.cases[meilleur].quoi
+		mange(meilleur)
+		avis.dit(quoi, "mangé")
+	elif vie.faim > 96.0:
+		tableau.dit("Tu n'as pas faim")
+	else:
+		tableau.dit("Tu n'as rien à manger : cherche des baies ou des bananes")
+
+
+func previens() -> void:
+	for l: Array in [["faim", "Tu as faim  (F pour manger)"], ["soif", "Tu as soif : trouve de l'eau douce"]]:
+		var v: float = vie.get(l[0])
+		if v < 25.0 and not _prevenu.get(l[0], false):
+			_prevenu[l[0]] = true
+			tableau.dit(l[1])
+		elif v > 45.0:
+			_prevenu[l[0]] = false
+
+
+## Une fondation ou un étage posé sous nos pieds : on se retrouve dessus, jamais coincé dedans.
+func monte_dessus(p: Piece) -> void:
+	if not Pieces.genre(p.quoi) in [Pieces.Genre.FONDATION, Pieces.Genre.PLANCHER]:
+		return
+	var ici := p.global_transform.affine_inverse() * joueur.global_position
+	if absf(ici.x) < 1.95 and absf(ici.z) < 1.95 and ici.y < 0.02 and ici.y > -1.3:
+		joueur.global_position.y = p.global_position.y + 0.03
+		joueur.velocity.y = 0.0
+		joueur.reset_physics_interpolation()
 
 
 ## La molette passe d'un outil à l'autre (et par les mains vides).
@@ -243,12 +310,12 @@ var plantes: Array[Vegetation.Plant] = []       # les arbres plantés par le jou
 
 
 # ---------------------------------------------------------------- objectifs
-func a_fait(quoi: String) -> void:
+func a_fait(quoi: String, combien := 1) -> void:
 	if quoi in ["fabriquer_hache", "fabriquer_pioche"]:
 		quoi = "outils"
 	elif quoi in ["mur", "mur_porte", "mur_fenetre", "toit"]:
 		quoi = "murs"
-	fait[quoi] = fait.get(quoi, 0) + 1
+	fait[quoi] = fait.get(quoi, 0) + combien
 	while _etape < OBJECTIFS.size() and fait.get(OBJECTIFS[_etape][1], 0) >= OBJECTIFS[_etape][2]:
 		_etape += 1
 		if _joue_ici:
@@ -256,11 +323,15 @@ func a_fait(quoi: String) -> void:
 
 
 func objectif() -> String:
-	return OBJECTIFS[_etape][0] if _etape < OBJECTIFS.size() else ""
+	if _etape >= OBJECTIFS.size():
+		return ""
+	var o: Array = OBJECTIFS[_etape]
+	return o[0] if o[2] == 1 else "%s   %d/%d" % [o[0], mini(fait.get(o[1], 0), o[2]), o[2]]
 
 
 # ---------------------------------------------------------------- mourir et revenir
 func meurt(cause: String) -> void:
+	joueur.vol = false
 	joueur.fige = true
 	fenetre.ferme()
 	batir.ouvre(false)
@@ -276,11 +347,27 @@ func meurt(cause: String) -> void:
 	enregistre()
 
 
-## Pose un sac par terre, avec ces objets dedans.
-func pose_un_sac(objets: Array) -> void:
-	var place := joueur.global_position
+## Ce que montre la boussole : [signe, où, couleur].
+func reperes() -> Array:
+	var l := []
+	if is_instance_valid(lit):
+		l.append(["maison", lit.global_position, Style.AMBRE])
+	elif not batiments.groupes.is_empty():
+		l.append(["maison", batiments.groupes[0].base.origin, Style.AMBRE])
+	for p in batiments.libres:
+		if p.quoi == "sac" and is_instance_valid(p) and p.sac != null and not p.sac.est_vide():
+			l.append(["sac", p.global_position, Color(1.0, 0.55, 0.45)])
+	return l
+
+
+## Pose un sac par terre, avec ces objets dedans (à nos pieds, ou à l'endroit donné).
+func pose_un_sac(objets: Array, place := joueur.global_position) -> void:
 	if not Carte.hauteurs.is_empty():
 		var h := Carte.hauteur(place.x, place.z)
+		if place.y > h + 0.6 and not Carte.eau(place.x, place.z) > place.y:      # en l'air : il tombe sur ce qu'il y a dessous
+			var rayon := PhysicsRayQueryParameters3D.create(place + Vector3.UP * 0.4, Vector3(place.x, h - 0.5, place.z), 1, [joueur.get_rid()])
+			var vu := joueur.get_world_3d().direct_space_state.intersect_ray(rayon)
+			place.y = maxf(vu.position.y if not vu.is_empty() else h, h)
 		if cause_perdue(place):
 			place = monde.volcan._sur if monde.volcan._sur != Vector3.ZERO else Carte.arrivee
 		elif Carte.eau(place.x, place.z) > h + 1.2:
@@ -340,7 +427,7 @@ func enregistre() -> void:
 		rocs.append([r.place.origin.x, r.place.origin.z, r.retour])
 	var d := {
 		"format": FORMAT, "version": ProjectSettings.get_setting("application/config/version"), "temps": temps,
-		"place": joueur.global_position if vie.vivant else Carte.arrivee, "lacet": (joueur.get_node("Vue") as Vue).lacet, "vivant": vie.vivant,
+		"place": joueur.global_position if vie.vivant else Carte.arrivee, "lacet": (joueur.get_node("Vue") as Vue).lacet, "vol": joueur.vol, "vivant": vie.vivant,
 		"vie": vie.donnees(), "sac": inventaire.sac.donnees(), "choisi": inventaire.choisi,
 		"batiments": batiments.donnees(), "coupes": coupes, "rocs": rocs, "fait": fait,
 		"plantes": plantes.filter(func(p: Vegetation.Plant) -> bool: return not coupes.has(Vector2(p.place.x, p.place.z))).map(func(p: Vegetation.Plant) -> Dictionary: return {"espece": p.espece, "place": p.place, "angle": p.angle, "taille": p.taille}),
@@ -392,6 +479,8 @@ func reprend() -> void:
 	if d.vivant:
 		vie.reprend(d.vie)
 		va(d.place + Vector3.UP * 0.05)
+		joueur.vol = d.get("vol", false)
+		joueur.en_douceur = true                   # il s'était arrêté en l'air : pas de mauvaise surprise
 		(joueur.get_node("Vue") as Vue).lacet = d.lacet
 	else:
 		revient()
