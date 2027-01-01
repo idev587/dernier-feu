@@ -54,12 +54,12 @@ func _ready() -> void:
 		_fumee.process_material.set_shader_parameter("gravite", -0.35)
 		_son = AudioStreamPlayer3D.new()
 		_son.stream = Sons.fichier("feu")
-		_son.stream.loop = true
-		_son.volume_db = -17.0
+		_son.volume_db = 0.0
+		_son.max_db = 0.0
 		_son.unit_size = 4.0
 		_son.max_distance = 26.0
 		add_child(_son)
-		_son.play()
+		_son.play(randf() * 20.0)
 
 
 func brule() -> bool:

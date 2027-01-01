@@ -122,13 +122,13 @@ func installe(monde_: Node3D) -> void:
 	progres.monte.connect(func(n: int) -> void:
 		var neuf := Progres.nouveautes(n)
 		tableau.annonce("Niveau %d" % n, "+1 compétence   ·   +%d points de schéma" % Schemas.points_du_niveau(n) + ("   ·   Nouveau : " + ", ".join(neuf) if not neuf.is_empty() else ""), true)
-		Sons.joue_ici(self, "niveau", -9.0))
+		Sons.joue_ici(self, "niveau"))
 	progres.apprend.connect(func(cle: String) -> void:
 		a_fait("schema")
 		a_fait("schema_" + cle))
 	progres.defi.connect(func(nom: String, n: int) -> void:
 		tableau.dit("Défi réussi : %s %s   ·   +%d d'expérience" % [nom, ["I", "II", "III"][n - 1], int(Progres.PRIX[n - 1])])
-		Sons.joue_ici(self, "fini", -11.0, 1.0))
+		Sons.joue_ici(self, "ecrit"))
 	gisements = Gisements.new()
 	monde.add_child(gisements)
 	carnets = Carnets.new()
@@ -155,7 +155,7 @@ func installe(monde_: Node3D) -> void:
 	exploration.decouvert.connect(func(nom: String) -> void:
 		if nom != "depart":
 			tableau.annonce(Exploration.LIEUX[nom][0], "Nouveau lieu découvert  ·  %d sur %d" % [exploration.vus.size(), Exploration.LIEUX.size()])
-			Sons.joue_ici(self, "fini", -12.0, 0.9)
+			Sons.joue_ici(self, "page", -2.0)
 			a_fait("lieu"))
 
 	avis = Avis.new()
@@ -189,19 +189,19 @@ func installe(monde_: Node3D) -> void:
 	inventaire.plein.connect(func() -> void: tableau.dit("Ton sac est plein"))
 	inventaire.casse.connect(func(quoi: String) -> void:
 		tableau.dit("%s s'est cassé%s" % [Objets.nom(quoi), "e" if Objets.famille(quoi) in ["hache", "pioche", "faucille"] else ""] if quoi != "flambeau" else "Ta torche s'est éteinte")
-		Sons.joue_ici(self, "casse", -10.0))
+		Sons.joue_ici(self, "casse"))
 	inventaire.en_main.connect(func(quoi: String) -> void:
 		vue.frappe.outil = quoi
 		(vue.get_node("Camera/Bras") as Bras).prend(quoi))
 	vie.mort.connect(meurt)
 	vie.s_endort.connect(s_endort)
-	joueur.plonge_dans.connect(func(vitesse: float) -> void: Sons.joue_ici(self, "plouf", clampf(-20.0 + vitesse * 1.6, -20.0, -7.0), randf_range(0.92, 1.06)))
+	joueur.plonge_dans.connect(func(vitesse: float) -> void: Sons.joue_ici(self, "plouf", clampf(-13.0 + vitesse * 1.6, -13.0, 2.0)))
 	joueur.decolle.connect(func(oui: bool) -> void:
 		tableau.dit("Tu voles : Espace monte, Ctrl descend, Maj va vite  (P pour arrêter)" if oui else "Tu ne voles plus"))
 	vie.blesse.connect(func(combien: float, cause: String) -> void:
 		if cause == "chute":
 			vue.tremble(clampf(combien / 40.0, 0.3, 1.0))
-			Sons.joue_ici(self, "coup_1", -8.0, 0.6))
+			Sons.joue_ici(self, "retombe", 5.0, 0.85))
 
 	reprend()
 	_joue_ici = true
@@ -271,7 +271,6 @@ func fabriquee(quoi: String, qualite: int) -> void:
 		a_fait("outil_en_fer")
 	if qualite > 0:
 		chiffres.trouvaille(quoi, "Qualité : " + Objets.QUALITES[qualite][0], Objets.QUALITES[qualite][2])
-		Sons.joue_ici(self, "trouvaille", -11.0, 0.9 + 0.08 * qualite)
 	var ou := inventaire.sac.cases.slice(0, Inventaire.BARRE).find_custom(func(c: Variant) -> bool: return c != null and c.quoi == quoi)
 	if Objets.genre(quoi) == Objets.Genre.OUTIL and ou >= 0:
 		tableau.dit("%s : touche %d" % [Objets.nom(quoi), ou + 1])
@@ -326,7 +325,7 @@ func utilise(i: int) -> void:
 			if i >= Inventaire.BARRE:
 				i = met_dans_la_barre(i)
 			inventaire.choisit(i)
-			Sons.joue_ici(self, "geste_1", -14.0)
+			Sons.joue_ici(self, "grimpe", -3.0)
 		Objets.Genre.NOURRITURE:
 			mange(i)
 		Objets.Genre.ARBRE:
@@ -348,7 +347,7 @@ func lis_un_plan(i: int) -> void:
 	inventaire.sac.enleve_de(i)
 	progres.apprends(cle, true)
 	tableau.annonce(Schemas.fiche(cle).nom, "Nouveau schéma, appris dans un vieux plan")
-	Sons.joue_ici(self, "schema", -9.0)
+	Sons.joue_ici(self, "page")
 
 
 ## Un outil rangé au fond du sac passe dans la barre : une case vide, sinon à la place de la dernière. Rend sa nouvelle case.
@@ -367,7 +366,7 @@ func mange(i: int) -> void:
 		progres.oublie()
 		fenetre.ferme()
 		tableau.annonce("Tu as tout oublié", "Tes points sont revenus : replace-les comme tu veux  (Tab)")
-		Sons.joue_ici(self, "boire", -9.0, 0.8)
+		Sons.joue_ici(self, "boire", 0.0, 0.9)
 		return
 	if not vie.avale(quoi):
 		tableau.dit("Tu n'as pas faim")
@@ -376,7 +375,7 @@ func mange(i: int) -> void:
 	inventaire.sac.enleve_de(i)
 	a_fait("manger")
 	(joueur.get_node("Vue") as Vue).frappe.geste("mange")
-	Sons.joue_ici(self, "boire" if quoi == "soupe" or quoi in Recettes.REMEDES else "mange_%d" % randi_range(1, 2), -13.0, randf_range(0.94, 1.08))
+	Sons.joue_ici(self, Objets.bouchee(quoi))
 
 
 ## Touche F : mange ce qui convient le mieux, sans gaspiller la soupe pour un petit creux.
@@ -485,7 +484,7 @@ func sert_le_seau() -> void:
 		seau.etat -= 1
 		inventaire.sac.change.emit()
 		vue.frappe.geste("verse")
-		Sons.joue(self, "eau", c.piece.global_position, -10.0, 1.15)
+		Sons.joue(self, "verse", c.piece.global_position)
 		Effets.gouttes(monde, c.piece.global_position + Vector3.UP * 0.7, 26)
 		a_fait("arroser")
 		return
@@ -494,7 +493,7 @@ func sert_le_seau() -> void:
 		inventaire.sac.change.emit()
 		vie.boit(20.0)
 		vue.frappe.geste("boit")
-		Sons.joue_ici(self, "boire", -9.0)
+		Sons.joue_ici(self, "boire")
 		a_fait("boire")
 
 
@@ -515,7 +514,7 @@ func arrose_autour(seau: Dictionary) -> bool:
 		return false
 	inventaire.sac.change.emit()
 	vue.frappe.geste("verse")
-	Sons.joue(self, "eau", milieu, -12.0, 1.3)
+	Sons.joue(self, "verse", milieu)
 	a_fait("arroser", n)
 	return true
 
@@ -572,7 +571,7 @@ func a_fait(quoi: String, combien := 1, valeur := 0.0) -> void:
 	while _etape < OBJECTIFS.size() and fait.get(OBJECTIFS[_etape][1], 0) >= OBJECTIFS[_etape][2]:
 		_etape += 1
 		if _joue_ici:
-			Sons.joue_ici(self, "fini", -13.0, 1.12)
+			Sons.joue_ici(self, "ecrit")
 
 
 func objectif() -> String:
@@ -658,7 +657,7 @@ func dort(p: Piece) -> void:
 	joueur.fige = false
 	vie.torpeur = 0.0
 	enregistre()
-	Sons.joue_ici(self, "cueille_1", -14.0, 0.7)
+	Sons.joue_ici(self, "pose_douce", -3.0)
 	t = create_tween()
 	t.tween_interval(0.3)
 	t.tween_property(fond, "color:a", 0.0, 1.6)

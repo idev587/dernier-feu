@@ -30,8 +30,9 @@ func _ready() -> void:
 	_gouttes.visible = false
 	add_child(_gouttes)
 	_bruit = AudioStreamPlayer.new()
-	_bruit.stream = Sons.fichier("pluie")
-	_bruit.stream.loop = true
+	_bruit.stream = Sons.fichier("air_pluie")
+	Sons.pistes()
+	_bruit.bus = Sons.NATURE
 	_bruit.volume_db = -60.0
 	add_child(_bruit)
 
@@ -77,10 +78,10 @@ func _process(delta: float) -> void:
 	var dedans := partie != null and partie.batiments.a_l_abri(yeux)
 	_abri = move_toward(_abri, 1.0 if dedans else 0.0, delta * 2.5)
 	if ici > 0.01 and not _bruit.playing:
-		_bruit.play(randf() * 5.0)
+		_bruit.play(randf() * 60.0)
 	elif ici <= 0.01 and _bruit.playing:
 		_bruit.stop()
-	_bruit.volume_db = linear_to_db(maxf(ici, 0.001) * lerpf(0.16, 0.055, _abri))
+	_bruit.volume_db = linear_to_db(maxf(ici, 0.001) * lerpf(1.0, 0.55, _abri))
 	if orage and tombe > 0.6 and journee:
 		_prochain_eclair -= delta
 		if _prochain_eclair <= 0.0:
@@ -93,7 +94,7 @@ func eclate() -> void:
 	await get_tree().create_timer(0.16).timeout
 	journee.eclair = maxf(journee.eclair, randf_range(0.2, 0.7))
 	await get_tree().create_timer(randf_range(1.2, 4.0)).timeout
-	Sons.joue_ici(self, "tonnerre_%d" % randi_range(1, 2), randf_range(-17.0, -12.0), randf_range(0.85, 1.1))
+	Sons.joue_ici(self, "tonnerre", randf_range(-6.0, 2.0), randf_range(0.88, 1.06))
 
 
 static func change(pluie: bool) -> void:

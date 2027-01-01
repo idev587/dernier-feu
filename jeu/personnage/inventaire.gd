@@ -150,7 +150,7 @@ func _process(delta: float) -> void:
 	file[0].reste -= delta
 	if file[0].reste <= 0.0:
 		var r: Dictionary = file.pop_front().recette
-		Sons.joue_ici(self, "fini", -10.0)
+		Sons.joue_ici(self, "pop_" + Objets.matiere(r.quoi), 5.0)
 		var n: int = r.get("combien", 1)
 		var q := 0
 		if Objets.fiche(r.quoi).has("usure") and r.quoi != "flambeau":

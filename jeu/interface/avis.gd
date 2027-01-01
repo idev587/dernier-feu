@@ -46,7 +46,7 @@ func montre(quoi: String, de_plus: int, en_tout: int, bruit := true) -> void:
 	l.gain.text = "+%d" % l.combien
 	l.total.text = "%d" % en_tout
 	if bruit:
-		Sons.joue_ici(self, "planche_%d" % randi_range(1, 3), -14.0, randf_range(0.95, 1.08))
+		Sons.joue_ici(self, "pop_" + Objets.matiere(quoi), 1.0)
 
 
 ## Une ligne sans gain : « Baies rouges, mangé ».

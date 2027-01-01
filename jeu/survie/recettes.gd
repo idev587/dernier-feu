@@ -47,6 +47,18 @@ const LISTE := [
 const REMEDES := ["baume", "narcotique", "stimulant", "potion_souffle", "elixir", "potion_oubli"]
 
 
+## Ce qu'on entend en le fabriquant : le travail de la matière.
+static func bruit(r: Dictionary) -> String:
+	if r.ou in ["mortier", "feu", "marmite", "four", "compost"]:
+		return {"mortier": "pilon", "feu": "fabrique_cuisine", "marmite": "fabrique_cuisine", "four": "fabrique_metal", "compost": "cueille"}[r.ou]
+	if r.cout.has("lingot"):
+		return "fabrique_metal"
+	var lourd: int = r.cout.get("planche", 0) + r.cout.get("pierre", 0) * 2 + r.cout.get("silex", 0)
+	if r.cout.get("fibre", 0) > lourd * 2:
+		return "fabrique_tissu"
+	return "fabrique_pierre" if r.cout.get("pierre", 0) * 2 + r.cout.get("silex", 0) > r.cout.get("planche", 0) else "fabrique_bois"
+
+
 static func de(ou: String) -> Array:
 	return LISTE.filter(func(r: Dictionary) -> bool: return r.ou == ou)
 

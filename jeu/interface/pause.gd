@@ -84,6 +84,10 @@ func page_des_reglages() -> VBoxContainer:
 		Options.volume = v
 		Options.applique()
 		return "%d %%" % roundi(v * 100.0))
+	curseur(p, "Bruits de la nature", 0.0, 2.0, Options.nature, func(v: float) -> String:
+		Options.nature = v
+		Options.applique()
+		return "%d %%" % roundi(v * 100.0))
 	choix(p, "Qualité de l'image", ["Automatique", "Très belle", "Belle", "Légère", "Très légère"], Options.qualite + 1, func(i: int) -> void:
 		Options.qualite = i - 1
 		var f := get_parent().get_node_or_null("Fluidite") as Fluidite

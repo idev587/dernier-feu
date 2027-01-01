@@ -100,7 +100,6 @@ func _process(delta: float) -> void:
 			_vue = true
 			partie.a_fait("meteorite")
 			partie.tableau.annonce("Météorite", "Du métal d'étoile  ·  il faut une pioche en fer")
-			Sons.joue_ici(self, "trouvaille", -9.0, 0.8)
 		if reste <= 0.0 or pierre.reste <= 0:
 			enleve()
 	elif Journee.nuit():
@@ -128,7 +127,7 @@ func tombe(ou := Vector3.INF) -> void:
 	_trainee.restart()
 	_trainee.emitting = true
 	partie.tableau.dit("Une étoile filante ! Regarde vers %s" % cap(vers))
-	Sons.joue_ici(self, "meteore", -10.0)
+	Sons.joue_ici(self, "meteore")
 
 
 ## « le nord-est » : pour dire de quel côté regarder.
@@ -148,7 +147,7 @@ func vole(delta: float) -> void:
 		var loin := partie.joueur.global_position.distance_to(place)
 		var vue := partie.joueur.get_node("Vue") as Vue
 		vue.tremble(clampf(60.0 / maxf(loin, 20.0), 0.12, 1.0))
-		Sons.joue_ici(self, "explosion", lerpf(-8.0, -20.0, clampf(loin / 350.0, 0.0, 1.0)), 0.75)
+		Sons.joue_ici(self, "explosion", lerpf(-2.0, -16.0, clampf(loin / 350.0, 0.0, 1.0)), 0.75)
 		Effets.nuage(partie.monde, place + Vector3.UP * 0.5, 40, 6.0, Vector2(1.2, 2.6), 3.2, Vector3(2.0, 0.3, 2.0), Vector3.UP, Vector2(1.0, 5.0), Color(0.45, 0.44, 0.46, 0.30))
 		Effets.etincelles(partie.monde, place + Vector3.UP, Vector3.UP, 60, BLEU)
 		partie.monde.journee.eclair = 0.35

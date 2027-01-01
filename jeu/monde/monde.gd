@@ -17,6 +17,7 @@ var volcan: Volcan
 var partie: Partie
 var journee: Journee
 var meteo: Meteo
+var oreilles: Oreilles
 
 @onready var personnage: Personnage = $Personnage
 
@@ -70,6 +71,9 @@ func _ready() -> void:
 	meteo.journee = journee
 	meteo.partie = partie
 	add_child(meteo)
+	oreilles = Oreilles.new()
+	add_child(oreilles)
+	oreilles.installe(self)
 	air_du_biome(vue.camera.global_position, 0.0)
 
 	_teintes = Teintes.new()
@@ -127,7 +131,7 @@ func sous_la_surface(yeux: Vector3, delta: float) -> void:
 			_souffle = randf_range(2.6, 4.2)
 			var camera: Camera3D = personnage.get_node("Vue").camera
 			partie.fonds.bulles(camera.global_transform * Vector3(randf_range(-0.08, 0.08), -0.20, -0.42), 12)
-			Sons.joue_ici(self, "bulles", -17.0, randf_range(0.9, 1.1))
+			Sons.joue_ici(self, "bulles")
 
 
 ## Fait le travail, et note le temps qu'il a pris (voir Fluidite).

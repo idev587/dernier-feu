@@ -69,7 +69,7 @@ func ouvre() -> void:
 	partie.joueur.fige = true
 	partie.batir.ouvre(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Sons.joue_ici(self, "ouvre", -16.0, 1.15)
+	Sons.joue_ici(self, "carte_ouvre")
 	partie.exploration.montre()
 	(_ile.material as ShaderMaterial).set_shader_parameter("vu", partie.exploration.texture)
 	var p := partie.joueur.global_position
@@ -87,7 +87,7 @@ func ferme() -> void:
 	partie.joueur.fige = false
 	partie.recolte._repete = 0.4
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	Sons.joue_ici(self, "ouvre", -18.0, 1.0)
+	Sons.joue_ici(self, "carte_ferme")
 
 
 func _input(e: InputEvent) -> void:
@@ -159,7 +159,7 @@ func marque(ou: Vector2) -> void:
 		e.repere = Vector3.INF
 	else:
 		e.repere = Vector3(x, maxf(Carte.hauteur(x, z), 0.0), z)
-	Sons.joue_ici(self, "clic", -18.0)
+	Sons.joue_ici(self, "clic")
 
 
 func regle() -> void:

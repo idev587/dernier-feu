@@ -102,10 +102,27 @@ const POIDS := {"planche": 0.25, "fibre": 0.02, "pierre": 0.35, "silex": 0.10, "
 	"cristal": 0.30, "coquille": 0.12, "perle": 0.02, "poudre_feu": 0.06, "poudre_noire": 0.06, "ciment": 0.15, "etoile": 0.80, "champignon": 0.05,
 	"hache": 2.0, "pioche": 2.5, "hache_fer": 3.0, "pioche_fer": 3.5, "hache_etoile": 2.5, "pioche_etoile": 3.0, "faucille": 1.2, "seau": 1.5, "arrosoir": 2.0, "flambeau": 0.8, "longue_vue": 0.8}
 
+const MATIERES := {"planche": "bois", "charbon": "bois", "pierre": "pierre", "silex": "pierre", "minerai": "pierre", "cristal": "pierre", "coquille": "pierre", "perle": "pierre", "etoile": "pierre", "lingot": "metal"}
+
 # Un outil fabriqué peut être mieux que prévu : [nom, combien il récolte et dure en plus, couleur].
 const QUALITES := [["", 1.0, Color(1, 1, 1, 0)], ["Solide", 1.25, Color(0.47, 0.82, 0.38)], ["Rare", 1.55, Color(0.34, 0.62, 1.0)], ["Épique", 1.95, Color(0.76, 0.42, 1.0)], ["Légendaire", 2.6, Color(1.0, 0.70, 0.22)]]
 
 static var _images := {}
+
+
+## De quoi c'est fait, pour l'oreille : « bois », « pierre », « metal » ou « doux ».
+static func matiere(quoi: String) -> String:
+	if MATIERES.has(quoi):
+		return MATIERES[quoi]
+	return "metal" if quoi.ends_with("_fer") or quoi.ends_with("_etoile") else "bois" if genre(quoi) == Genre.OUTIL else "doux"
+
+
+## Le bruit d'une bouchée : ça croque, ça se mâche ou ça se boit.
+static func bouchee(quoi: String) -> String:
+	var f := fiche(quoi)
+	if f.get("modele", "") in ["ob_fiole", "ob_soupe", "ob_gourde"]:
+		return "boire"
+	return "mange" if quoi in ["carotte", "mais", "mais_grille", "pain", "biscuit", "tarte"] else "mache"
 
 
 static func poids(quoi: String) -> float:

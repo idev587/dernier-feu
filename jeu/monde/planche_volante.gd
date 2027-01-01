@@ -1,7 +1,7 @@
 class_name PlancheVolante
 extends MeshInstance3D
 ## Une petite planche (ou une pierre, des baies...) qui jaillit, reste un instant en l'air, puis file dans le sac.
-## Quand elle arrive : un petit « toc », et le compte monte en bas à droite.
+## Quand elle arrive : on entend à peine l'objet tomber dans le sac, et le compte monte en bas à droite.
 
 const JAILLIT := 0.30                   # secondes en l'air avant d'être aspirée
 const ASPIRE := 0.34
@@ -11,7 +11,7 @@ signal arrivee
 var elan: Vector3
 var tour: Vector3
 var temps := 0.0
-var rang := 0                           # la énième du même coup : chaque « toc » est un peu plus haut
+var rang := 0                           # la énième du même coup : les suivantes s'entendent de moins en moins
 var son := "doux"
 var _place: Vector3
 
@@ -24,7 +24,7 @@ static func lance(parent: Node, place: Vector3, dehors: Vector3, retard: float, 
 	var f := Objets.fiche(objet)
 	p.mesh = Modeles.forme(f.modele, f.get("teinte", Color.WHITE)) if f.has("modele") else forme()
 	p.rang = rang_
-	p.son = "bois" if objet == "planche" else "pierre" if objet in ["pierre", "silex", "minerai", "cristal", "etoile", "coquille", "lingot", "charbon"] else "doux"
+	p.son = Objets.matiere(objet)
 	var cote := dehors.cross(Vector3.UP).normalized()
 	p.elan = dehors * randf_range(0.9, 1.9) + Vector3.UP * randf_range(1.5, 2.7) + cote * randf_range(-1.5, 1.5)
 	p.tour = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-12, 12))
@@ -121,7 +121,8 @@ func _process(delta: float) -> void:
 	var f := clampf((temps - JAILLIT) / ASPIRE, 0.0, 1.0)
 	var camera := get_viewport().get_camera_3d()
 	if f >= 1.0 or camera == null:
-		Sons.joue_ici(self, "pop_%s_%d" % [son, randi_range(1, 3)], -17.0, minf(0.92 + 0.055 * rang, 1.6) * randf_range(0.98, 1.02))
+		if rang < 4:
+			Sons.joue_ici(self, "pop_" + son, -2.5 * rang, randf_range(0.94, 1.06))
 		arrivee.emit()
 		queue_free()
 		return

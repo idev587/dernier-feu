@@ -236,12 +236,12 @@ func agit() -> void:
 				vue.frappe.geste("boit")
 				partie.vie.boit(13.0)
 				partie.a_fait("boire")
-				Sons.joue_ici(self, "boire", -9.0, randf_range(0.92, 1.08))
+				Sons.joue_ici(self, "boire")
 			else:
 				partie.inventaire.case_en_main().etat = Objets.fiche(partie.inventaire.outil()).eau
 				partie.inventaire.sac.change.emit()
 				vue.frappe.geste("plonge")
-				Sons.joue_ici(self, "eau", -8.0)
+				Sons.joue_ici(self, "eau")
 			Effets.gouttes(partie.monde, cible.place, 10)
 		"roc":
 			_repete = CADENCE_PIERRE
@@ -258,14 +258,14 @@ func detache(c: Dictionary) -> void:
 		return
 	if en_bois:
 		partie.gagne("planche", 2, c.place, c.normale)
-		Sons.joue(self, "cueille_%d" % randi_range(1, 3), c.place, -13.0, 0.8)
+		Sons.joue(self, "planche", c.place)
 		vue.frappe.use_un_roc(c.roc, c.place, 1)
 		return
 	partie.gagne("pierre", 1, c.place, c.normale)
 	if randf() < 0.35:
 		partie.gagne("silex", 1, c.place, c.normale)
 	Effets.eclats_de_pierre(partie.monde, c.place, c.normale)
-	Sons.joue(self, "pierre_%d" % randi_range(1, 2), c.place, -12.0, randf_range(0.9, 1.05))
+	Sons.joue(self, "pierre", c.place)
 
 
 ## Une plante entière va dans le sac.
@@ -282,19 +282,18 @@ func prend(c: Dictionary, facteur := 1.0) -> void:
 		"ble":
 			if not partie.ble.coupe(c.numero):
 				return
-	# De temps en temps, une belle touffe : trois fois plus, et une petite note.
+	# De temps en temps, une belle touffe : trois fois plus.
 	var belle: bool = _panier == null and randf() < 0.075 * partie.progres.chance()
 	donne(c.espece, c.place, facteur * (3.0 if belle else 1.0), belle)
 	if belle:
-		Effets.etincelles(partie.monde, c.place + Vector3.UP * 0.3, Vector3.UP, 16)
-		Sons.joue_ici(self, "note", -13.0, 1.26)
+		Effets.etincelles(partie.monde, c.place + Vector3.UP * 0.3, Vector3.UP, 10)
 	if _panier == null and c.quoi != "ble" and c.espece not in ["cailloux", "branches"]:
 		partie.serie.reussi = false
 		partie.serie.cherche_un_tresor("plante", c.place + Vector3.UP * 0.3, Vector3.UP)
 	if c.espece == "cailloux":
-		Sons.joue(self, "pierre_%d" % randi_range(1, 2), c.place, -14.0, randf_range(0.95, 1.1))
+		Sons.joue(self, "pierre", c.place, -2.0)
 	else:
-		Sons.joue(self, "cueille_%d" % randi_range(1, 3), c.place, -13.0, randf_range(0.9, 1.1))
+		Sons.joue(self, "cueille", c.place, 0.0, randf_range(0.92, 1.06))
 		var gros := 0.45 if c.quoi == "buisson" else 0.25
 		Effets.feuilles(partie.monde, c.place + Vector3.UP * gros, Vector3(gros, gros * 0.6, gros), "hetre" if c.quoi != "ble" else "saule", 14 if c.quoi == "buisson" else 7, 1.7)
 
@@ -359,6 +358,6 @@ func fauche() -> int:
 	for quoi: String in gerbe:
 		partie.gagne(quoi, gerbe[quoi] * partie.inventaire.rendement(), milieu + Vector3(randf_range(-0.5, 0.5), -1.0, randf_range(-0.5, 0.5)), Vector3.UP)
 	if n > 0:
-		Sons.joue(self, "cueille_%d" % randi_range(1, 3), milieu, -9.0, randf_range(0.8, 0.95))
+		Sons.joue(self, "cueille", milieu, 4.0, 0.88)
 		Effets.feuilles(partie.monde, milieu + Vector3.DOWN * 1.2, Vector3(0.7, 0.2, 0.7), "saule", 12, 1.4)
 	return n

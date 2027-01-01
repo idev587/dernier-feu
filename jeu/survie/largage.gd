@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 			if _descend >= 1.0:
 				caisse.position = place
 				Effets.poussiere_de_pose(partie.monde, place + Vector3.UP * 0.1, 2.0)
-				Sons.joue(self, "pose_1", place, -6.0, 0.8, 20.0)
+				Sons.joue(self, "pose", place, 4.0, 0.85, 20.0)
 		_duree += delta
 		if _duree > RESTE and not partie.fenetre.regarde(caisse):
 			retire()
@@ -114,7 +114,6 @@ func envoie(quelle := -1, ou := Vector3.INF) -> void:
 	(_colonne.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("couleur", r[1])
 	var d := place - partie.joueur.global_position
 	partie.tableau.dit("%s tombe du ciel, à %d m : suis la lumière" % [r[0], roundi(Vector2(d.x, d.z).length() / 10.0) * 10])
-	Sons.joue_ici(self, "fini", -14.0, 0.62)
 
 
 ## Un endroit plat et sec, pas trop loin, et pas sur une maison.

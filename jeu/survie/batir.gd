@@ -61,7 +61,7 @@ func choisit(i: int) -> void:
 	_derniere[Pieces.famille(quoi_de(choisie))] = quoi_de(choisie)
 	graine = ""
 	tours = 0
-	Sons.joue_ici(self, "clic", -20.0)
+	Sons.joue_ici(self, "clic")
 	change.emit()
 
 
@@ -95,7 +95,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		ouvre(false)
 	elif e.is_action_pressed("tourner"):
 		tours += 1
-		Sons.joue_ici(self, "clic", -20.0, 1.2)
+		Sons.joue_ici(self, "clic")
 	elif Touches.molette(e) != 0.0 and graine == "":
 		_molette += Touches.molette(e)
 		if absf(_molette) >= 1.0:               # un pavé tactile envoie plein de petits crans : on les additionne
@@ -162,7 +162,7 @@ func pose() -> void:
 		return
 	if choix.refus != "":
 		partie.tableau.dit(choix.refus)
-		Sons.joue_ici(self, "non", -16.0)
+		Sons.joue_ici(self, "non")
 		return
 	_attente = 0.32
 	_tenu = true
@@ -171,14 +171,14 @@ func pose() -> void:
 	if graine != "":
 		p = partie.batiments.pose("jeune", choix, {"espece": graine.trim_prefix("arbre_"), "age": 0.0})
 		partie.inventaire.retire(graine, 1)
-		Sons.joue(self, "cueille_3", choix.place.origin, -10.0, 0.8)
+		Sons.joue(self, "cueille", choix.place.origin, -2.0, 0.9)
 		partie.a_fait("planter")
 		if partie.inventaire.combien_de(graine) <= 0:
 			ouvre(false)
 	else:
 		partie.inventaire.paie(Pieces.FICHES[nom].cout)
 		p = partie.batiments.pose(nom, choix)
-		Sons.joue(self, "pose_%d" % randi_range(1, 2), choix.place.origin, -8.0, randf_range(0.92, 1.06))
+		Sons.joue(self, Pieces.bruit(nom), choix.place.origin)
 		partie.a_fait(nom)
 		partie.a_fait("construire", 1, Partie.prix(Pieces.FICHES[nom].cout))
 	partie.monte_dessus(p)
@@ -244,5 +244,5 @@ func demolit(p: Piece) -> void:
 		if q.culture and q.culture.graine != "":
 			partie.inventaire.ajoute(q.culture.graine, 1)
 	partie.batiments.fait_tomber(place)
-	Sons.joue(self, "demonte", place, -8.0, randf_range(0.9, 1.05))
+	Sons.joue(self, "demonte", place)
 	Effets.poussiere_de_pose(partie.monde, place + Vector3.UP * 0.3, 1.5)

@@ -46,10 +46,10 @@ func _ready() -> void:
 	joueur.saute.connect(_saute)
 	joueur.se_hisse.connect(func(duree: float) -> void:
 		frappe.geste("grimpe")
-		Sons.joue_ici(self, "cueille_1", -17.0, 0.62)
+		Sons.joue_ici(self, "grimpe")
 		_choc_vitesse -= 0.35)
 	joueur.glissade.connect(func() -> void:
-		Sons.joue_ici(self, "cueille_%d" % randi_range(1, 3), -9.0, 0.55)
+		Sons.joue_ici(self, "glissade")
 		_choc_vitesse -= 0.9)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

@@ -82,6 +82,10 @@ func _ready() -> void:
 	set_process(quoi in ["jeune", "sac", "tonneau", "caisse", "lampe_etoile"])
 
 
+func est_en_pierre() -> bool:
+	return Pieces.matiere(quoi) == "pierre"
+
+
 func nom_du_modele() -> String:
 	return quoi + "_b" if mirroir and Pieces.genre(quoi) == Pieces.Genre.PIGNON else quoi
 
@@ -178,7 +182,7 @@ func puise() -> void:
 			i.case_en_main().etat = 0
 			i.sac.change.emit()
 			vue.frappe.geste("plonge")
-			Sons.joue(self, "eau", global_position, -10.0)
+			Sons.joue(self, "verse", global_position)
 		return
 	if a_remplir():
 		var manque := int(Objets.fiche(i.outil()).eau) - int(i.case_en_main().etat)
@@ -188,14 +192,14 @@ func puise() -> void:
 		if quoi == "tonneau":
 			eau = maxf(eau - 9.0 * pris, 0.0)
 		vue.frappe.geste("plonge")
-		Sons.joue(self, "eau", global_position, -10.0)
+		Sons.joue(self, "eau", global_position)
 	else:
 		partie.vie.boit(16.0)
 		if quoi == "tonneau":
 			eau = maxf(eau - 6.0, 0.0)
 		vue.frappe.geste("boit")
 		partie.a_fait("boire")
-		Sons.joue_ici(self, "boire", -9.0, randf_range(0.92, 1.08))
+		Sons.joue_ici(self, "boire")
 	montre_l_eau()
 
 
@@ -225,12 +229,12 @@ func agit(_partie: Partie) -> void:
 			partie.lit = self
 			partie.tableau.dit("Si tu meurs, tu te réveilleras dans ce lit.")
 			partie.a_fait("dormir")
-			Sons.joue_ici(self, "cueille_1", -12.0, 0.7)
+			Sons.joue_ici(self, "pose_douce")
 		"parcelle":
 			if culture.mure():
 				partie.joueur.get_node("Vue").frappe.geste("cueille")
 				culture.recolte(partie)
-				Sons.joue(self, "cueille_2", global_position, -10.0)
+				Sons.joue(self, "cueille", global_position, 2.0)
 			elif culture.texte(partie) == "Arroser":
 				partie.sert_le_seau()
 			else:
@@ -249,7 +253,7 @@ func ouvre(oui: bool, vite := false) -> void:
 		tourne_la_porte(angle)
 		return
 	forme.disabled = true                   # pendant qu'elle tourne, elle ne pousse personne
-	Sons.joue(self, "porte", global_position, -10.0, 1.0 if oui else 0.88)
+	Sons.joue(self, "porte_ouvre" if oui else "porte_ferme", global_position)
 	var t := create_tween()
 	t.tween_method(tourne_la_porte, modele.rotation.y, angle, 0.42).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func() -> void: forme.disabled = false)
@@ -297,7 +301,7 @@ func allume(secondes: float) -> void:
 		return
 	meche = secondes
 	set_process(true)
-	Sons.joue(self, "meche", global_position, -8.0)
+	Sons.joue(self, "meche", global_position)
 	var g := Effets.grains(self, global_position + Vector3.UP * 0.99, 40, 0.5, Foyer.etincelle())
 	g.finished.disconnect(g.queue_free)
 	g.one_shot = false

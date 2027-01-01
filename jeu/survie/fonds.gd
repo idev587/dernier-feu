@@ -102,7 +102,7 @@ func ouvre(t: Trouvable) -> void:
 	t.retour = Partie.temps + (RETOUR_COFFRE if t.coffre else RETOUR)
 	t.montre()
 	var place := t.global_position + t.global_basis.y * 0.35
-	Sons.joue(self, "coquille" if not t.coffre else "ouvre", place, -6.0, randf_range(0.92, 1.06))
+	Sons.joue(self, "coquille" if not t.coffre else "coffre_ouvre", place, 3.0)
 	bulles(place)
 	if t.coffre:
 		for l: Array in TRESOR:
@@ -110,13 +110,11 @@ func ouvre(t: Trouvable) -> void:
 				partie.gagne(l[0], randi_range(l[1], l[2]), place, Vector3.UP, true, true)
 		partie.a_fait("tresor", 3)
 		partie.tableau.annonce("Coffre englouti", "Il était là depuis longtemps")
-		Sons.joue_ici(self, "trouvaille", -9.0)
 		return
 	partie.gagne("coquille", randi_range(2, 4), place, Vector3.UP)
 	if randf() < 0.30 * partie.progres.chance():
 		partie.gagne("perle", 1, place, Vector3.UP, true, true)
 		partie.chiffres.trouvaille("perle")
-		Sons.joue_ici(self, "trouvaille", -10.0)
 	partie.a_fait("coquillage")
 
 

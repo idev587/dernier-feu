@@ -80,6 +80,16 @@ static func est_libre(quoi: String) -> bool:
 	return genre(quoi) == Genre.LIBRE
 
 
+## « bois » ou « pierre » : ce qui compte le plus dans son prix. Sert aux bruits (la poser, marcher dessus).
+static func matiere(quoi: String) -> String:
+	var c: Dictionary = FICHES[quoi].cout
+	return "pierre" if c.get("pierre", 0) + c.get("brique", 0) > c.get("planche", 0) else "bois"
+
+
+static func bruit(quoi: String) -> String:
+	return "pose_douce" if quoi in ["lit", "torche", "epouvantail"] else "pose_pierre" if matiere(quoi) == "pierre" else "pose"
+
+
 static func famille(quoi: String) -> int:
 	for i in FAMILLES.size():
 		if quoi in FAMILLES[i][1]:

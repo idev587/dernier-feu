@@ -85,7 +85,7 @@ func agit() -> void:
 			donne[quoi] += n
 			mis = true
 	if mis:
-		Sons.joue(self, "pose_1", global_position, -6.0, 0.8)
+		Sons.joue(self, "pose", global_position)
 		partie.joueur.get_node("Vue").frappe.geste("cueille")
 	else:
 		partie.tableau.dit("Il faut %d planches et %d lingots de fer" % [VEUT.planche - donne.planche, VEUT.lingot - donne.lingot])
@@ -96,7 +96,7 @@ func enflamme() -> void:
 	allume = true
 	montre()
 	partie.tableau.annonce("Le dernier feu brûle", "Tu es le nouveau gardien de l'île")
-	Sons.joue(self, "impact", global_position, -8.0, 0.6, 30.0)
+	Sons.joue(self, "allume", global_position, 8.0, 0.6, 30.0)
 	partie.a_fait("dernier_feu")
 	partie.progres.gagne(2500.0)
 	partie.enregistre()

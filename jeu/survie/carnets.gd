@@ -109,7 +109,7 @@ func montre(i: int) -> void:
 	p.create_tween().tween_property(p, "modulate:a", 1.0, 0.25)
 	_page = p
 	_depuis = 0.0
-	Sons.joue_ici(self, "cueille_2", -14.0, 0.75)
+	Sons.joue_ici(self, "page")
 
 
 func ferme() -> void:

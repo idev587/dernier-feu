@@ -101,4 +101,4 @@ func _can_drop_data(_ou: Vector2, d: Variant) -> bool:
 
 func _drop_data(_ou: Vector2, d: Variant) -> void:
 	d.sac.deplace(d.numero, sac, numero, Input.is_key_pressed(KEY_CTRL))
-	Sons.joue_ici(self, "clic", -20.0)
+	Sons.joue_ici(self, "clic")

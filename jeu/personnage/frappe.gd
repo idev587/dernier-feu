@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 		if _abat <= 0.0 and outil != "" and bras.maniement.outil == outil:      # l'élan est fini : l'outil part vers la cible
 			var r := vise()
 			bras.maniement.vise_encore(r.is_empty(), trop_pres(r))
-			Sons.joue_ici(self, "geste_%d" % randi_range(1, 3), -9.0, randf_range(0.9, 1.1) * 0.8)
+			Sons.joue_ici(self, "geste", 2.0, 0.84)
 	if _attrape > 0.0:
 		_attrape -= delta
 		if _attrape <= 0.0:
@@ -137,7 +137,7 @@ func commence() -> void:
 	_attente = CADENCE
 	_touche = false
 	if outil == "":
-		Sons.joue_ici(self, "geste_%d" % randi_range(1, 3), -9.0, randf_range(0.9, 1.1))
+		Sons.joue_ici(self, "geste")
 
 	var r := vise()
 	var bonne := BONNE_DISTANCE if outil == "" else DISTANCE_OUTIL
@@ -231,11 +231,11 @@ func touche() -> void:
 	elif Objets.famille(outil) == "pioche" and not r.collider is Piece and Carte.hauteurs.size() > 0 and r.normal.y < 0.80:
 		frappe_un_rocher(null, r.position, r.normal)         # une paroi de la montagne : c'est aussi de la pierre
 	elif partie and Objets.famille(outil) != "pioche" and (roc != null or r.collider != null and r.collider.has_node("Pierre")):
-		Sons.joue(self, "pierre_%d" % randi_range(1, 2), r.position, -8.0, 0.85)
+		Sons.joue(self, "pierre", r.position, 3.0, 0.85)
 		vue.tremble(0.14)
 		partie.tableau.dit("Un rocher se casse à la pioche. À la main : E pour détacher des pierres.")
 	else:
-		Sons.joue(self, "coup_%d" % randi_range(1, 5), ici, -8.0, 0.8)
+		Sons.joue(self, "coup", ici, -3.0, 0.9)
 		vue.tremble(0.12)
 	if recolte:
 		partie.a_fait("coup")
@@ -284,7 +284,7 @@ func use_l_outil() -> void:
 func frappe_un_arbre(arbre: Arbre, ici: Vector3, sens: Vector3, normale: Vector3) -> void:
 	var hache := Objets.famille(outil) == "hache"
 	var force := (Arbre.FORCE_HACHE * puissance() if hache else 1) + (1 if partie and partie.serie.reussi else 0)
-	var planches := arbre.recoit_un_coup(ici, sens, force, Arbre.PLANCHES_HACHE * puissance() if hache else Arbre.PLANCHES_PAR_COUP, "hache" if hache else "coup")
+	var planches := arbre.recoit_un_coup(ici, sens, force, Arbre.PLANCHES_HACHE * puissance() if hache else Arbre.PLANCHES_PAR_COUP, bruit_du_bois(hache))
 	var dernier := arbre.coups_restants == 0
 	vue.tremble(0.42 if dernier else 0.28 if hache else 0.24)
 	use_l_outil()
@@ -301,11 +301,16 @@ func frappe_un_arbre(arbre: Arbre, ici: Vector3, sens: Vector3, normale: Vector3
 		partie.tableau.dit("Un séquoia géant est trop gros pour tes poings : il faut une hache.")
 
 
+## Sur le point faible, la lame entre vraiment : on entend les fibres céder.
+func bruit_du_bois(hache: bool) -> String:
+	return "coup" if not hache else "entaille" if partie and partie.serie.reussi else "hache"
+
+
 ## Troncs couchés, branches et souches : un peu de bois à chaque coup, jusqu'à ce qu'il n'en reste rien.
 func frappe_du_bois_mort(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void:
 	var hache := Objets.famille(outil) == "hache"
 	Effets.eclats(partie.monde, ici, normale, "")
-	Sons.joue(self, "hache_%d" % randi_range(1, 4) if hache else "coup_%d" % randi_range(1, 5), ici, -5.0 if hache else -3.0, randf_range(0.90, 1.02))
+	Sons.joue(self, bruit_du_bois(hache), ici)
 	vue.tremble(0.24)
 	use_l_outil()
 	donne("planche", 5 * puissance() if hache else 1, ici, normale)
@@ -315,7 +320,7 @@ func frappe_du_bois_mort(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void
 
 func frappe_un_rocher(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void:
 	Effets.eclats_de_pierre(partie.monde, ici, normale)
-	Sons.joue(self, "pic_%d" % randi_range(1, 4), ici, -6.0, randf_range(0.94, 1.06))
+	Sons.joue(self, "pic", ici, 1.5 if partie.serie.reussi else 0.0)
 	vue.tremble(0.30)
 	use_l_outil()
 	donne("pierre", randi_range(3, 5) * puissance(), ici, normale)
@@ -329,17 +334,17 @@ func frappe_un_rocher(roc: Scans.Roc, ici: Vector3, normale: Vector3) -> void:
 ## Un filon de fer : il faut une pioche. Il revient au bout d'un moment.
 func frappe_un_gisement(g: Gisement, ici: Vector3, normale: Vector3) -> void:
 	if Objets.famille(outil) != "pioche":
-		Sons.joue(self, "pierre_%d" % randi_range(1, 2), ici, -8.0, 0.85)
+		Sons.joue(self, "pierre", ici, 3.0, 0.85)
 		vue.tremble(0.14)
 		partie.tableau.dit("Du minerai de fer ! Il faut une pioche.")
 		return
 	if g.etoile and outil in ["pioche"]:
-		Sons.joue(self, "pic_1", ici, -10.0, 1.3)
+		Sons.joue(self, "pic", ici, -3.0, 1.2)
 		vue.tremble(0.16)
 		partie.tableau.dit("Trop dur pour la pierre : il faut une pioche en fer.")
 		return
 	Effets.eclats_de_pierre(partie.monde, ici, normale)
-	Sons.joue(self, "pic_%d" % randi_range(1, 4), ici, -6.0, randf_range(1.04, 1.18))
+	Sons.joue(self, "pic", ici, 0.0, 1.10)
 	vue.tremble(0.30)
 	use_l_outil()
 	if g.etoile:
@@ -354,7 +359,7 @@ func frappe_un_gisement(g: Gisement, ici: Vector3, normale: Vector3) -> void:
 	partie.tableau.montre_la_solidite(float(g.reste) / g.solide)
 	if g.reste <= 0:
 		Effets.nuage(partie.monde, ici, 16, 1.4, Vector2(0.4, 0.9), 1.8, Vector3.ONE * 0.5, Vector3.UP, Vector2(0.4, 1.4), Color(0.60, 0.58, 0.54, 0.22))
-		Sons.joue(self, "eboule", ici, -8.0)
+		Sons.joue(self, "eboule", ici)
 		partie.a_fait("roc")
 
 
@@ -369,7 +374,7 @@ func use_un_roc(roc: Scans.Roc, ici: Vector3, force: int) -> void:
 		Effets.nuage(partie.monde, ici, 16, 1.4, Vector2(0.4, 0.9), 1.8, Vector3.ONE * large * 0.25, Vector3.UP, Vector2(0.4, 1.4), Color(0.60, 0.58, 0.54, 0.22))
 		if not roc.est_en_bois():
 			Effets.eclats_de_pierre(partie.monde, roc.place.origin + Vector3.UP * 0.3, Vector3.UP)
-			Sons.joue(self, "eboule", ici, -8.0)
+			Sons.joue(self, "eboule", ici)
 		vue.tremble(0.35)
 
 

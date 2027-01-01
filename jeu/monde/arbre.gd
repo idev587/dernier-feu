@@ -41,7 +41,7 @@ func recoit_un_coup(point: Vector3, direction: Vector3, force := 1, planches := 
 	# Un séquoia géant ne tombe jamais. À mains nues : quelques éclats d'écorce, et c'est tout (comme dans ARK) ; à la hache, un peu de bois.
 	if has_meta("incassable"):
 		Effets.eclats(get_parent(), point, -Vector3(direction.x, 0, direction.z).normalized(), espece())
-		Sons.joue(self, "coup_%d" % randi_range(1, 5), point, -4.0, randf_range(0.74, 0.82))
+		Sons.joue(self, "coup", point, 0.0, 0.84)
 		return 3 if force > 1 else 0
 	coups_restants = maxi(coups_restants - force, 0)
 
@@ -52,7 +52,7 @@ func recoit_un_coup(point: Vector3, direction: Vector3, force := 1, planches := 
 	var ici := to_global(place)
 	Effets.eclats(get_parent(), ici, dehors, espece())
 	Effets.feuilles_du_houppier(self, 7)
-	Sons.joue(self, "%s_%d" % [son, randi_range(1, 4)], ici, -4.0 if son == "hache" else -2.0, randf_range(0.95, 1.05))
+	Sons.joue(self, son, ici)
 
 	# L'arbre encaisse : il plie dans le sens du coup.
 	var plat := Vector3(direction.x, 0, direction.z).normalized()

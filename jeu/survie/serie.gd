@@ -3,11 +3,11 @@ extends Node3D
 ## Ce qui donne envie de continuer à récolter.
 ##
 ## Dès le premier coup, un point faible brille sur l'arbre ou le rocher. Viser dessus rapporte beaucoup plus, et les bons
-## coups s'enchaînent : la série monte jusqu'à 8, les coups vont plus vite, la note est plus haute, on trouve plus de choses rares.
+## coups s'enchaînent : la série monte jusqu'à 8, les coups vont plus vite, la matière cède mieux, on trouve plus de choses rares.
 
 const DUREE := 6.0                      # secondes sans bon coup avant que la série retombe
 const MAXI := 8
-const GAMME := [0, 2, 4, 7, 9, 12, 14, 16]        # les notes d'une série : elles vont toujours bien ensemble
+const PRECIEUX := ["perle", "vieux_plan", "etoile"]        # les seules trouvailles qui s'annoncent à l'écran
 const VISEE := 6.5                      # degrés : à quel point il faut viser juste
 const TAILLE := 0.26
 
@@ -57,7 +57,6 @@ func coup(r: Dictionary, camera: Camera3D) -> float:
 		combien = mini(combien + 1, MAXI)
 		reste = DUREE
 		_eclate = 0.0
-		Sons.joue_ici(self, "note", -11.0, pow(2.0, GAMME[combien - 1] / 12.0))
 		Effets.etincelles(partie.monde, _point.global_position, _point.global_basis.z, 12)
 		partie.a_fait("bon_coup")
 	elif _sur != r.rid or not _point.visible:
@@ -129,9 +128,9 @@ func cherche_un_tresor(source: String, place: Vector3, dehors: Vector3) -> void:
 
 func trouve(quoi: String, n: int, place: Vector3, dehors: Vector3) -> void:
 	partie.gagne(quoi, n, place, dehors, true, true)
-	partie.chiffres.trouvaille(quoi)
-	Sons.joue_ici(self, "trouvaille", -10.0)
-	Effets.etincelles(partie.monde, place, dehors, 22)
+	if quoi in PRECIEUX:
+		partie.chiffres.trouvaille(quoi)
+		Effets.etincelles(partie.monde, place, dehors, 22)
 	partie.a_fait("tresor")
 
 

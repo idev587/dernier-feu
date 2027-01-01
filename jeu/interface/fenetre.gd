@@ -124,7 +124,7 @@ func ouvre(p: Piece = null) -> void:
 	partie.joueur.fige = true
 	partie.batir.ouvre(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Sons.joue_ici(self, "ouvre", -16.0)
+	Sons.joue_ici(self, "ouvre")
 	if p and p.sac:
 		p.sac.change.connect(_marque)
 	_aide_nom.text = " "
@@ -144,7 +144,7 @@ func ferme() -> void:
 	partie.joueur.fige = false
 	partie.recolte._repete = 0.4            # la touche E qui vient de fermer ne cueille pas en même temps
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	Sons.joue_ici(self, "ouvre", -18.0, 0.85)
+	Sons.joue_ici(self, "ferme")
 
 
 func _marque() -> void:
@@ -265,7 +265,7 @@ func ouvre_la_page(nom: String) -> void:
 	_defile = null
 	_hauteur = 0
 	_refaire = true
-	Sons.joue_ici(self, "clic", -20.0)
+	Sons.joue_ici(self, "clic")
 
 
 ## Une liste qu'on fait défiler ; elle garde sa place quand la page est refaite.
@@ -383,7 +383,7 @@ func choisit_le_schema(cle: String) -> void:
 	for c: String in [avant, cle]:
 		if _tuiles.has(c):
 			_tuiles[c].montre()
-	Sons.joue_ici(self, "clic", -20.0)
+	Sons.joue_ici(self, "clic")
 	montre_la_fiche()
 
 
@@ -424,7 +424,7 @@ func montre_la_fiche() -> void:
 
 func apprends() -> void:
 	if partie.progres.apprends(_schema):
-		Sons.joue_ici(self, "schema", -9.0)
+		Sons.joue_ici(self, "ecrit")
 		_refaire = true
 
 
@@ -434,7 +434,7 @@ func bouton_epingle(quoi: String) -> Button:
 	var b := Style.bouton("", func() -> void:
 		partie.inventaire.epingle = "" if mis else quoi
 		_refaire = true
-		Sons.joue_ici(self, "clic", -20.0), 18)
+		Sons.joue_ici(self, "clic"), 18)
 	b.icon = load("res://interface/signes/epingle.svg")
 	b.expand_icon = true
 	b.custom_minimum_size = Vector2(44, 40)
@@ -449,7 +449,7 @@ func bouton_epingle(quoi: String) -> Button:
 
 func ameliore(don: String) -> void:
 	if partie.progres.depense(don):
-		Sons.joue_ici(self, "note", -11.0, 1.2)
+		Sons.joue_ici(self, "ecrit")
 
 
 func barre(valeur: float, maxi_: float, haut: float, couleur: Color) -> ProgressBar:
@@ -550,7 +550,7 @@ func fabrique(r: Dictionary, fois := 1) -> void:
 		n += 1
 		partie.a_fait("fabriquer_" + r.quoi)
 	if n > 0:
-		Sons.joue_ici(self, "pilon" if r.ou == "mortier" else "fabrique", -13.0, randf_range(0.95, 1.05))
+		Sons.joue_ici(self, Recettes.bruit(r))
 
 
 func liste_des_graines() -> void:
@@ -599,7 +599,7 @@ func liste_des_graines() -> void:
 func seme(graine: String) -> void:
 	if partie.inventaire.retire(graine, 1):
 		piece.culture.seme(graine)
-		Sons.joue(self, "cueille_3", piece.global_position, -10.0, 0.75)
+		Sons.joue(self, "cueille", piece.global_position, -3.0, 0.9)
 		partie.a_fait("semer")
 		if piece.culture.eau <= 0.0:
 			partie.tableau.dit("La terre est sèche : arrose-la avec un seau.")
@@ -630,7 +630,7 @@ func utilise(c: Case) -> void:
 
 ## Maj + clic : d'un sac à l'autre ; et sans coffre, de la barre du bas au sac et inversement.
 func envoie(c: Case) -> void:
-	Sons.joue_ici(self, "clic", -20.0)
+	Sons.joue_ici(self, "clic")
 	var notre := partie.inventaire.sac
 	if c.sac != notre:
 		c.sac.envoie(c.numero, notre)

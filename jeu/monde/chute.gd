@@ -87,7 +87,7 @@ func commence(arbre: Arbre, h: float, direction: Vector3) -> void:
 	var c := arbre.centre(h)
 	var bord := arbre.rayon_vers(h, angle_local(arbre, vers))
 	charniere = arbre.to_global(Vector3(c.x, h, c.z)) + vers * bord * 0.7 * taille
-	Sons.joue(self, "craque", charniere, -13.0, randf_range(0.92, 1.05), 30.0)
+	Sons.joue(self, "craque", charniere, 0.0, 1.0, 26.0)
 
 
 func angle_local(arbre: Arbre, direction: Vector3) -> float:
@@ -253,7 +253,7 @@ func _physics_process(delta: float) -> void:
 			if temps >= DUREE_CRAQUE:
 				vitesse = 0.13
 				passe_a(Etape.BASCULE)
-				Sons.joue(self, "chute", charniere + Vector3.UP * 3.0, -13.0, randf_range(0.92, 1.05), 26.0)
+				Sons.joue(self, "chute", charniere + Vector3.UP * 3.0, 0.0, 1.0, 22.0)
 				Effets.feuilles_qui_suivent(self, _houppier, _rayon_houppier, espece)
 		Etape.BASCULE:
 			vitesse += FORCE * sin(angle) * delta
@@ -451,7 +451,7 @@ func touche_le_sol() -> void:
 	var ici := to_global(_houppier)
 	ici.y = sol_a(ici)
 	var pied := to_global(Vector3(center_of_mass.x, hauteur * taille, center_of_mass.z))
-	Sons.joue(self, "impact", ici, -10.0, randf_range(0.93, 1.05), 45.0)
+	Sons.joue(self, "impact", ici, 0.0, 1.0, 34.0)
 	Effets.poussiere_de_chute(get_parent(), pied, ici, _rayon_houppier)
 	Effets.feuilles(get_parent(), to_global(_houppier), Vector3(_rayon_houppier, _rayon_houppier * 0.5, _rayon_houppier) * 0.8, espece, 130, 2.6)
 	_elan += global_basis.inverse() * Vector3.DOWN * 9.0

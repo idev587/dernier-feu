@@ -7,7 +7,7 @@ const RAYON := 7.0
 static func saute(partie: Partie, place: Vector3) -> void:
 	var monde := partie.monde
 	var ici := place + Vector3.UP * 0.5
-	Sons.joue(monde, "explosion", ici, 0.0, randf_range(0.92, 1.04), 60.0)
+	Sons.joue(monde, "explosion", ici, 0.0, 1.0, 60.0)
 	Effets.nuage(monde, ici, 34, 3.4, Vector2(0.9, 2.2), 3.0, Vector3.ONE * 0.6, Vector3.UP, Vector2(2.0, 8.0), Color(0.24, 0.22, 0.21, 0.42))
 	Effets.nuage(monde, place + Vector3.UP * 0.2, 26, 2.6, Vector2(0.8, 1.6), 2.6, Vector3(1.4, 0.1, 1.4), Vector3.UP, Vector2(1.0, 6.0), Color(0.62, 0.56, 0.45, 0.30))
 	Effets.etincelles(monde, ici, Vector3.UP, 90)
