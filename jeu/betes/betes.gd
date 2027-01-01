@@ -378,6 +378,8 @@ func vis_une(a: Animal, s: float) -> void:
 	a.calin = maxf(a.calin - s, 0.0)
 	a.repos = maxf(a.repos - s, 0.0)
 	a.vele = maxf(a.vele - s, 0.0)
+	if a.couve != null and not is_instance_valid(a.couve):       # on a enlevé son nid pendant qu'elle couvait
+		a.couve = null
 	var entrain := (0.45 + 0.75 * a.joie) * a.production()
 
 	if adulte and a.sexe == "f" and a.va_bien():

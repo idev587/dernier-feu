@@ -537,7 +537,8 @@ func confort() -> void:
 	var pareil := total.size() == apres.size()
 	for k in total:
 		if apres.get(k, 0) != total[k]: pareil = false
-	verifie("ranger ne perd rien", pareil and partie.inventaire.sac.cases[40] == null, apres)
+	var rang := partie.inventaire.sac.cases.slice(Inventaire.BARRE); var trou := rang.find(null)
+	verifie("ranger ne perd rien", pareil and (trou < 0 or rang.slice(trou).all(func(c: Variant) -> bool: return c == null)), [total, apres])
 	verifie("la boussole connaît la maison et les sacs", partie.reperes().size() >= 2, partie.reperes().map(func(r): return r[0]))
 	partie.fenetre.ouvre(coffre); await attends(0.1); partie.fenetre.tout_deposer(); await attends(0.1)
 	verifie("tout déposer garde les outils et la nourriture", coffre.sac.combien_de("pierre") > 12 and n("hache") >= 1, [coffre.sac.combien_de("pierre"), n("hache")])

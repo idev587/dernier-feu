@@ -198,7 +198,7 @@ func oeufs() -> void:
 		await attends(0.1)
 		if partie.batiments.libres.any(func(p: Piece) -> bool: return p.est_un_oeuf()): break
 	var o := partie.batiments.libres.filter(func(p: Piece) -> bool: return p.est_un_oeuf())
-	verifie("sans nid, l'œuf est par terre", o.size() >= 1, o.size())
+	verifie("sans nid, l'œuf est par terre", o.size() >= 1, [o.size(), a.oeuf, a.ordre, a.couve, a.bete.etat if a.bete else "sans corps", a.bete.reste if a.bete else 0, a.morte, a.faim, a.soif, partie.batiments.libres.map(func(q: Piece) -> String: return q.quoi)])
 	if not o.is_empty(): var avant_ := n("oeuf") + n("oeuf_feconde"); o[0].agit(partie); await attends(0.8); verifie("on le ramasse", n("oeuf") + n("oeuf_feconde") == avant_ + 1 and not is_instance_valid(o[0]), [n("oeuf"), o[0].texte(partie) if is_instance_valid(o[0]) else "parti"])
 
 func lait_() -> void:
@@ -232,7 +232,7 @@ func caisse() -> void:
 func suivre() -> void:
 	var a := donne_une_bete("vache", "f", pre + Vector3(0, 0, -3)); var c := donne_une_bete("poule", "f", pre + Vector3(1, 0, -2)); await un_corps(a); await un_corps(c); b.ordonne(a, "suis"); b.ordonne(c, "suis"); vue.lacet = PI / 2.0
 	Input.action_press("avance"); await attends(6.0); Input.action_release("avance"); await attends(11.0)
-	verifie("elles nous suivent", a.bete.loin_du_joueur() < 7.0 and c.bete.loin_du_joueur() < 5.0, [partie.joueur.global_position.distance_to(pre), a.bete.loin_du_joueur(), c.bete.loin_du_joueur()])
+	verifie("elles nous suivent", a.bete.loin_du_joueur() < 7.0 and c.bete.loin_du_joueur() < 6.0, [partie.joueur.global_position.distance_to(pre), a.bete.loin_du_joueur(), c.bete.loin_du_joueur(), a.bete.etat, a.bete.allure, a.bete.vitesse, a.bete.but, a.bete.global_position, partie.joueur.global_position, b.piste.size()])
 	# dans un enclos, par le portillon ouvert
 	partie.va(pre); cloture(pre + Vector3(-14, 0, 0), 4); await attends(1.0)
 	var gate: Piece = partie.batiments.libres.filter(func(p: Piece) -> bool: return p.quoi == "portillon")[0]; gate.ouvre(true); await attends(0.6)

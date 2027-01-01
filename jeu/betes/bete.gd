@@ -670,7 +670,7 @@ func continue_(quoi: String) -> void:
 				return
 			if reste <= 0.0:
 				if a.oeuf >= 1.0 and a.sexe == "f":
-					betes.pond(a, _piece)
+					betes.pond(a, _piece if is_instance_valid(_piece) else null)
 					Sons.joue(self, "caquete", global_position, 0.0, 1.0, 7.0)
 				leve_toi()
 				_perche_voulu = 0.0
