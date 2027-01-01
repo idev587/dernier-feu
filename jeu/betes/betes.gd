@@ -242,7 +242,7 @@ func praticable(p: Vector3, b: Bete) -> bool:
 	var petite := b != null and b.a.espece == "poule"
 	if Carte.eau(p.x, p.z) > h + (0.12 if petite else 0.40):
 		return false
-	if Carte.normale(p.x, p.z).y < 0.78:
+	if Carte.normale(p.x, p.z).y < 0.78 or Carte.bouche(p.x, p.z):
 		return false
 	return b == null or not b.a.a_nous or b.a.enclos == null or b.a.ordre == "suis" or b.a.enclos.contient(p) or not b.a.enclos.contient(b.global_position)
 
@@ -858,6 +858,39 @@ func agit(b: Bete) -> void:
 			partie.tableau.dit("%s aime %s" % [a.genre(), a.fiche().prefere])
 		elif b._mache <= 0.0:
 			nourris(a, quoi)
+
+
+## Siffler ses bêtes, comme dans ARK. ordre : "suis" ou "reste" ; toutes : sinon, seulement celle qu'on regarde.
+func siffle(ordre: String, toutes: bool) -> void:
+	var l: Array[Animal] = []
+	if toutes:
+		for a in a_nous():
+			if not a.morte and not a.en_caisse and loin_de(a.place) < 70.0:
+				l.append(a)
+	else:
+		var vue: Vue = partie.joueur.get_node("Vue")
+		var yeux := vue.camera.global_position
+		var sens := -vue.camera.global_basis.z
+		var mieux := 0.16
+		for a in a_nous():
+			if a.bete == null or a.morte:
+				continue
+			var vers := a.bete.global_position + Vector3.UP * 0.7 * a.taille() - yeux
+			if vers.length() < 45.0 and vers.normalized().distance_to(sens) < mieux + 0.8 * a.taille() / maxf(vers.length(), 1.0):
+				mieux = vers.normalized().distance_to(sens)
+				l = [a]
+	if l.is_empty():
+		partie.tableau.dit("Aucune de tes bêtes n'est assez près" if toutes else "Regarde une de tes bêtes")
+		return
+	for a in l:
+		a.ordre = ordre
+		if a.bete != null:
+			a.bete.leve_toi()
+			a.bete.plus_rien()
+	if l[0].bete != null:
+		l[0].bete.crie(0.0)
+	var qui := l[0].nom if l.size() == 1 else "Tes %d bêtes" % l.size()
+	partie.tableau.dit(("%s te suit" if l.size() == 1 else "%s te suivent") % qui if ordre == "suis" else ("%s reste là" if l.size() == 1 else "%s restent là") % qui)
 
 
 ## Lui donner à manger dans la main.

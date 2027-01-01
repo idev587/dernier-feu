@@ -1,6 +1,6 @@
 class_name Fenetre
 extends CanvasLayer
-## La fenêtre du sac (Tab). À gauche : ce qu'on a. À droite : ce qu'on peut faire ici —
+## La fenêtre du sac (B). À gauche : ce qu'on a. À droite : ce qu'on peut faire ici —
 ## fabriquer, apprendre des schémas, améliorer ses compétences, cuisiner devant un feu, écraser au mortier, ranger dans un coffre, semer dans une parcelle.
 
 const COLONNES := 9
@@ -175,6 +175,10 @@ func _input(e: InputEvent) -> void:
 	if ouverte and (e.is_action_pressed("inventaire") or e.is_action_pressed("interagir")):
 		ferme()
 		get_viewport().set_input_as_handled()
+	elif ouverte and e.is_action_pressed("lacher"):
+		var survole := get_viewport().gui_get_hovered_control()
+		if survole is Case:
+			jette(survole)
 	elif not ouverte and e.is_action_pressed("inventaire") and Touches.en_jeu():
 		ouvre()
 		get_viewport().set_input_as_handled()

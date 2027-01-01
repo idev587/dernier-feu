@@ -14,6 +14,7 @@ static var _biomes: PackedByteArray                 # sable, roche, forêt, herb
 static var _teintes: PackedByteArray                # séquoias, hautes terres, arbres roux, humide
 static var _lumiere: PackedByteArray                # soleil, creux, ombre des arbres, neige
 static var _lieux: PackedByteArray                  # marais, volcan, pic rouge, sentiers
+static var _obstacles: PackedByteArray              # un bit par demi-mètre : rocher, bois mort ou tronc (pour les bêtes)
 
 
 static func charge() -> void:
@@ -24,6 +25,7 @@ static func charge() -> void:
 	hauteurs = octets.to_float32_array()
 	niveaux = (r.get_meta("niveaux") as PackedByteArray).to_float32_array()
 	plan = (r.get_meta("plan") as PackedByteArray).to_float32_array()
+	_obstacles = r.get_meta("obstacles")
 	infos = r.get_meta("infos")
 	arrivee = Vector3(infos.arrivee[0], infos.arrivee[1], infos.arrivee[2])
 
@@ -40,6 +42,25 @@ static func charge() -> void:
 	_teintes = octets_de("carte_teintes")
 	_lumiere = octets_de("carte_lumiere")
 	_lieux = octets_de("carte_lieux")
+
+
+## Un rocher ou un tronc à cet endroit ? Le moteur physique ne connaît que ceux qui sont tout près du joueur ; cette carte les connaît tous.
+static func bouche(x: float, z: float) -> bool:
+	var i := int((x + MOITIE) * 2.0)
+	var j := int((z + MOITIE) * 2.0)
+	if i < 0 or j < 0 or i >= COTE * 2 or j >= COTE * 2 or _obstacles.is_empty():
+		return false
+	return _obstacles[(j * COTE * 2 + i) >> 3] & (1 << (i & 7)) != 0
+
+
+## Un arbre abattu, un rocher brisé : on peut passer.
+static func degage(place: Vector3, rayon: float) -> void:
+	if _obstacles.is_empty():
+		return
+	for j in range(int((place.z - rayon + MOITIE) * 2.0), int((place.z + rayon + MOITIE) * 2.0) + 1):
+		for i in range(int((place.x - rayon + MOITIE) * 2.0), int((place.x + rayon + MOITIE) * 2.0) + 1):
+			if i >= 0 and j >= 0 and i < COTE * 2 and j < COTE * 2:
+				_obstacles[(j * COTE * 2 + i) >> 3] &= ~(1 << (i & 7)) & 255
 
 
 ## Les endroits où quelque chose est construit : l'herbe n'y pousse plus. combien : 1 on bâtit, 0 on enlève.
@@ -116,7 +137,8 @@ static func herbe_ici(x: float, z: float, demi := 4) -> bool:
 		for i in range(-demi, demi + 1, 4):
 			var a := clampi(int(x + i + MOITIE) >> 1, 0, MOITIE - 1)
 			var b := clampi(int(z + j + MOITIE) >> 1, 0, MOITIE - 1)
-			if _biomes[(b * MOITIE + a) * 4 + 3] > 18:
+			var k := (b * MOITIE + a) * 4
+			if _biomes[k + 3] > 18 or _biomes[k] < 150 and _biomes[k + 1] < 150 and _biomes[k + 2] < 150 and _teintes[k] < 150 and _lumiere[k + 3] < 110:      # de belles plaques, ou le gazon ras des prés
 				return true
 	return false
 

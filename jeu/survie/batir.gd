@@ -1,6 +1,6 @@
 class_name Batir
 extends Node3D
-## Le mode construction (touche B) : la pièce choisie apparaît en transparence là où on regarde. Verte : on peut ; rouge : non.
+## Le mode construction (touche G) : la pièce choisie apparaît en transparence là où on regarde. Verte : on peut ; rouge : non.
 ## Clic : poser. R : tourner. Molette : changer de pièce. 1 à 9 : changer de rayon. X gardé enfoncé : démonter. Entrée : apprendre le schéma.
 
 const DUREE_DEMONTER := 0.8

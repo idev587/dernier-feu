@@ -28,6 +28,18 @@ const LIEUX := {
 	"cap": ["Les pics du nord", -430.0, -790.0, 110.0],
 }
 
+static var _tous := {}
+
+## Tous les lieux, avec ceux qu'on peut fouiller (voir sites.gd) : nom → [titre, x, z, rayon].
+static func lieux() -> Dictionary:
+	if _tous.is_empty():
+		_tous = LIEUX.duplicate()
+		var l := Sites.liste()
+		for i in l.size():
+			_tous["site_%d" % i] = [l[i][0], l[i][2], l[i][3], l[i][5] + 14.0]
+	return _tous
+
+
 signal decouvert(lieu: String)
 
 var partie: Partie
@@ -73,8 +85,8 @@ func regarde(p: Vector3) -> void:
 				_cases[j * CASES + i] = v
 				_change = true
 	if partie.vie.vivant:
-		for nom: String in LIEUX:
-			var l: Array = LIEUX[nom]
+		for nom: String in lieux():
+			var l: Array = lieux()[nom]
 			if not vus.has(nom) and Vector2(p.x - l[1], p.z - l[2]).length() < l[3]:
 				vus[nom] = true
 				decouvert.emit(nom)

@@ -30,7 +30,11 @@ void vertex() {
 	taille *= 1.0 - smoothstep(0.35, 0.75, terre_nue(pied.xz)) * (1.0 - biome.b);
 	// là où l'herbe se fait rare (sable, roche, sous-bois), des touffes manquent et les autres sont plus basses
 	float a = alea(floor(pied.xz * 37.0) * 0.173);
-	taille *= smoothstep(a - 0.10, a + 0.15, biome.a * 1.15) * mix(0.45, 1.0, biome.a);
+	// partout ailleurs dans les prés : un gazon ras et clairsemé, qui laisse voir la terre
+	float pre = (1.0 - biome.b) * (1.0 - t.r) * (1.0 - biome.r) * (1.0 - biome.g) * (1.0 - t.g * 0.6) * (1.0 - smoothstep(0.1, 0.4, textureLod(carte_lumiere, uv, 0.0).a)) * (1.0 - smoothstep(0.05, 0.35, textureLod(carte_lieux, uv, 0.0).a));
+	float gazon = pre * mix(0.30, 0.80, smoothstep(0.30, 0.66, bruit(pied.xz * 0.11 + 9.0) * 0.6 + bruit(pied.xz * 0.43 + 3.0) * 0.4));
+	float dense = max(biome.a * 1.15, gazon);
+	taille *= smoothstep(a - 0.10, a + 0.15, dense) * mix(mix(0.30, 0.44, COLOR.g), 1.0, smoothstep(0.25, 0.85, biome.a));
 	taille *= smoothstep(0.55, 1.05, pied.y);
 	taille *= 1.0 - smoothstep(0.25, 0.60, textureLod(carte_maisons, uv, 0.0).r);
 	teinte = couleur_du_biome(pied.xz, t, biome.b);

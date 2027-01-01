@@ -84,6 +84,7 @@ func _ready() -> void:
 	var pause := Pause.new()
 	pause.partie = partie
 	add_child(pause)
+	add_child(Aide.new())
 	add_child(Fluidite.new())
 	if Accueil.voulu:
 		Accueil.voulu = false

@@ -21,7 +21,7 @@ const POSES := 46.0                     # les cailloux, branches et écorces se 
 
 # nom, nombre de variantes, hauteur (pour le vent), teinte, tailles
 const PLANTES := [
-	["fougere", 4, 0.45, Color(1.15, 1.19, 1.02), Vector2(1.31, 2.54)],
+	["fougere", 4, 0.45, Color(1.15, 1.19, 1.02), Vector2(1.10, 2.10)],
 	["ortie", 3, 0.60, Color(1.30, 1.30, 1.20), Vector2(1.09, 1.96)],
 	["oseille", 3, 0.25, Color(1.45, 1.45, 1.33), Vector2(1.28, 2.56)],
 	["pervenche", 3, 0.35, Color(1.10, 1.10, 1.10), Vector2(1.36, 2.46)],
@@ -33,11 +33,13 @@ const PLANTES := [
 	["herbe_seche", 3, 0.55, Color(1.15, 1.13, 1.01), Vector2(1.16, 2.17)],
 	["marguerite", 3, 0.25, Color(1.37, 1.37, 1.30), Vector2(1.57, 2.71)],
 	["jonquille", 3, 0.32, Color(1.21, 1.24, 1.15), Vector2(1.44, 2.40)],
-	["grande_feuille", 3, 0.50, Color(1.72, 1.88, 1.50), Vector2(1.52, 3.04)],
-	["calathea", 3, 0.40, Color(1.50, 1.65, 1.42), Vector2(1.44, 2.52)],
+	["grande_feuille", 3, 0.50, Color(1.22, 1.34, 1.06), Vector2(1.00, 1.80)],
+	["calathea", 3, 0.40, Color(1.16, 1.28, 1.08), Vector2(1.05, 1.80)],
 ]
 # Celles qu'on voit encore de très loin.
 const GRANDES := ["herbe_haute", "herbe_seche", "buisson_gris", "fougere", "grande_feuille", "ortie", "arbuste", "marguerite", "jonquille"]
+# Ce qu'on ramasse avec E. Le reste est du décor : seule la faucille le coupe (sinon tout le sol réclamait d'être cueilli).
+const A_CUEILLIR := ["arbuste", "buisson_gris", "cailloux", "branches"]
 # Posés par terre : pas de photo au loin, ils sont trop petits.
 const DEBRIS := [["branches", 3, Vector2(0.7, 1.4)], ["cailloux", 5, Vector2(0.6, 2.4)], ["ecorces", 4, Vector2(0.8, 1.5)]]
 
@@ -374,6 +376,8 @@ func devant(yeux: Vector3, sens: Vector3, portee: float, tolere := 0.12) -> Dict
 				continue
 			var par: Dictionary = _carreaux[c].par
 			for v: int in par:
+				if not espece_de(v) in A_CUEILLIR:
+					continue
 				var t: PackedFloat32Array = par[v]
 				var haut: float = 0.05 if v >= _plantes else hauteur_de(v)
 				for k in range(0, t.size(), 16):
@@ -624,54 +628,56 @@ static func espece_ici(x: float, z: float, de: float) -> String:
 	rouge *= 1.0 - sentier
 	pre *= 1.0 - sentier
 	var bord := smoothstep(0.02, 0.5, rive) * (1.0 - smoothstep(0.65, 0.95, rive))
+	# les fougères forment des nappes bien fermées à l'ombre des arbres, et laissent le reste du sol tranquille
+	var touffe := smoothstep(0.60, 0.70, t1) * (0.25 + 0.75 * ombre)
 	var froid := (1.0 - neige * 0.93) * (1.0 - sable * 0.97) * (1.0 - roche * 0.85)
 	# on retire une à une les chances de chaque plante ; celle qui fait passer sous zéro pousse ici
-	de -= 0.020 + sentier * 0.05 + rocaille * 0.050 + roche * 0.09 + smoothstep(0.3, 0.8, rive) * 0.10 + sable * 0.045
+	de -= 0.009 + sentier * 0.020 + rocaille * 0.035 + roche * 0.07 + smoothstep(0.3, 0.8, rive) * 0.06 + sable * 0.018
 	if de <= 0.0:
 		return "cailloux"
-	de -= 0.0025 + foret * 0.030 + rouge * 0.034 + dore * 0.02 + ombre * 0.012 + sable * 0.024
+	de -= 0.0012 + foret * 0.012 + rouge * 0.016 + dore * 0.010 + ombre * 0.008 + sable * 0.009
 	if de <= 0.0:
 		return "branches"
-	de -= froid * (rouge * 0.030 + foret * 0.014 + ombre * 0.010)
+	de -= froid * (rouge * 0.018 + foret * 0.008 + ombre * 0.006)
 	if de <= 0.0:
 		return "ecorces"
-	de -= froid * (foret * smoothstep(0.42, 0.66, t1) * 0.40 + rouge * smoothstep(0.40, 0.62, t1) * 0.46 + dore * 0.06 * t2 + pre * smoothstep(0.56, 0.74, t1) * 0.10)
+	de -= froid * (foret * touffe * 0.34 + rouge * touffe * 0.36 + dore * 0.03 * t2 + pre * ombre * touffe * 0.22)
 	if de <= 0.0:
 		return "fougere"
-	de -= froid * (foret * smoothstep(0.50, 0.70, t3) * 0.20 + bord * 0.05)
+	de -= froid * (foret * smoothstep(0.66, 0.80, t3) * 0.10 + bord * 0.012)
 	if de <= 0.0:
 		return "grande_feuille"
-	de -= froid * (foret * smoothstep(0.50, 0.72, 1.0 - t3) * 0.16)
+	de -= froid * (foret * smoothstep(0.68, 0.82, 1.0 - t3) * 0.09)
 	if de <= 0.0:
 		return "calathea"
-	de -= froid * (foret * smoothstep(0.55, 0.72, 1.0 - t1) * 0.24 + rouge * 0.05)
+	de -= froid * (foret * smoothstep(0.66, 0.80, 1.0 - t1) * 0.13 + rouge * 0.012)
 	if de <= 0.0:
 		return "pervenche"
-	de -= froid * (rouge * smoothstep(0.42, 0.62, t2) * 0.34 + foret * 0.05 + pre * 0.022)
+	de -= froid * (rouge * smoothstep(0.58, 0.74, t2) * 0.20 + foret * 0.012)
 	if de <= 0.0:
 		return "oseille"
-	de -= froid * (foret * smoothstep(0.60, 0.78, t2) * 0.10)
+	de -= froid * (foret * smoothstep(0.76, 0.88, t2) * 0.06)
 	if de <= 0.0:
 		return "ortie"
-	de -= froid * ((foret * 0.12 + rouge * 0.12) * smoothstep(0.42, 0.65, 1.0 - t2))
+	de -= froid * ((foret * 0.05 + rouge * 0.06) * smoothstep(0.60, 0.78, 1.0 - t2))
 	if de <= 0.0:
 		return "ficaire"
-	de -= froid * (herbe * 0.07)
+	de -= froid * (herbe * smoothstep(0.50, 0.70, t2) * 0.055)
 	if de <= 0.0:
 		return "herbe_haute"
-	de -= froid * (rocaille * smoothstep(0.52, 0.72, t1) * 0.07 + herbe * 0.03 + neige * 0.03 + pre * smoothstep(0.55, 0.72, 1.0 - t2) * 0.050)
+	de -= froid * (rocaille * smoothstep(0.58, 0.76, t1) * 0.06 + herbe * 0.012 + neige * 0.018 + pre * smoothstep(0.70, 0.84, 1.0 - t2) * 0.040)
 	if de <= 0.0:
 		return "herbe_seche"
-	de -= froid * (pre * smoothstep(0.55, 0.75, t2) * 0.060)
+	de -= froid * (pre * smoothstep(0.72, 0.86, t2) * 0.030)
 	if de <= 0.0:
 		return "pissenlit"
 	de -= froid * (pre * smoothstep(0.74, 0.86, 1.0 - t1) * 0.06)
 	if de <= 0.0:
 		return "marguerite"
-	de -= froid * (pre * smoothstep(0.58, 0.78, t1) * 0.022)
+	de -= froid * (pre * smoothstep(0.66, 0.82, t1) * 0.010 + foret * 0.0025)
 	if de <= 0.0:
 		return "arbuste"
-	de -= froid * ((pre * 0.010 + rocaille * 0.030) * smoothstep(0.50, 0.70, t3))
+	de -= froid * ((pre * 0.006 + rocaille * 0.018) * smoothstep(0.54, 0.72, t3))
 	if de <= 0.0:
 		return "buisson_gris"
 	return ""

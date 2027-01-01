@@ -222,6 +222,7 @@ func _process(delta: float) -> void:
 		if _apres_couchee <= 0.0 and couchee:
 			joue("dort" if etat == "dort" else "couche", 0.3)
 	_prochain -= delta
+	_sonde -= delta
 	if _prochain <= 0.0:
 		_prochain = REFLEXION if loin < LOIN else REFLEXION * 3.0
 		pense()
@@ -267,7 +268,9 @@ func bouge(delta: float) -> void:
 	if _debout_dans <= 0.0 and not couchee:
 		cap = rotate_toward(cap, _cible_cap, delta * tourne * (1.0 if vitesse > 0.05 else 0.55))
 	if vitesse > 0.02:
-		global_position += Vector3(-sin(cap), 0, -cos(cap)) * vitesse * delta
+		avance(vitesse * delta, avant)
+	if _sonde <= 0.0 or vitesse > 0.02 or avant != cap:
+		degage_toi(delta)
 	_perche = move_toward(_perche, _perche_voulu, delta * 1.6)
 	var h := sol_ici()
 	global_position.y = lerpf(global_position.y, h + _perche, 1.0 - exp(-16.0 * delta)) if absf(global_position.y - h - _perche) < 1.5 else h + _perche
@@ -288,6 +291,65 @@ func bouge(delta: float) -> void:
 			joue(sur_place(), 0.35)
 	_regarde_la_ou_il_faut(delta)
 	_anim.advance(delta)
+
+
+# ---------------------------------------------------------------- ne rien traverser
+var _sonde := 0.0
+var _contre := 0.0                      # depuis combien de temps elle pousse contre quelque chose
+
+## Son corps, vu du dessus : le nez, l'épaule, la croupe, de chaque côté.
+func points_du_corps(ici: Vector3, angle: float) -> PackedVector3Array:
+	var t := a.taille()
+	var r: float = f.rayon * 0.80 * t
+	var avant_ := Vector3(-sin(angle), 0, -cos(angle))
+	var cote := Vector3(avant_.z, 0, -avant_.x) * r
+	if a.espece != "vache":
+		return [ici + avant_ * r, ici - avant_ * r, ici + cote, ici - cote]
+	return [ici + avant_ * 1.25 * t, ici + avant_ * 0.75 * t + cote, ici + avant_ * 0.75 * t - cote, ici + cote, ici - cote, ici - avant_ * 0.80 * t + cote, ici - avant_ * 0.80 * t - cote]
+
+
+## Combien de ces points sont dans un rocher ou un tronc.
+func touche(ici: Vector3, angle: float) -> int:
+	var n := 0
+	for p in points_du_corps(ici, angle):
+		if Carte.bouche(p.x, p.z):
+			n += 1
+	return n
+
+
+## Un pas en avant. Si un rocher est là, elle glisse le long ; si rien ne passe, elle s'arrête.
+func avance(pas: float, cap_d_avant: float) -> void:
+	var gene := touche(global_position, cap)
+	if gene > touche(global_position, cap_d_avant):            # en tournant, sa croupe toucherait : elle tourne moins vite
+		cap = lerp_angle(cap_d_avant, cap, 0.25)
+		gene = touche(global_position, cap)
+	for angle: float in [0.0, 0.6, -0.6, 1.2, -1.2]:
+		var p := global_position + Vector3(-sin(cap + angle), 0, -cos(cap + angle)) * pas * (1.0 if angle == 0.0 else 0.6)
+		if touche(p, cap) <= gene and (gene == 0 or angle != 0.0 or not Carte.bouche(p.x - sin(cap) * 0.8 * a.taille(), p.z - cos(cap) * 0.8 * a.taille())):
+			global_position = p
+			_contre = maxf(_contre - pas, 0.0) if angle == 0.0 else _contre
+			return
+	vitesse *= 0.5
+	_contre += 0.05
+	if _contre > 0.6:                                        # elle n'insiste pas
+		_contre = 0.0
+		_bloque += 2.0
+		_ecart = (1.9 if randf() < 0.5 else -1.9)
+
+
+## Elle s'est retrouvée contre (ou dans) un rocher : elle s'en écarte tout de suite.
+func degage_toi(delta: float) -> void:
+	_sonde = 0.5
+	var pousse := Vector3.ZERO
+	for p in points_du_corps(global_position, cap):
+		if Carte.bouche(p.x, p.z):
+			pousse += Vector3(global_position.x - p.x, 0, global_position.z - p.z).normalized()
+			for d: Vector3 in [Vector3(0.7, 0, 0), Vector3(-0.7, 0, 0), Vector3(0, 0, 0.7), Vector3(0, 0, -0.7)]:
+				if not Carte.bouche(p.x + d.x, p.z + d.z):
+					pousse += d
+	if pousse != Vector3.ZERO and not couchee:
+		global_position += pousse.normalized() * minf(maxf(vitesse, 0.9) * delta, 0.12)
+		_sonde = 0.0
 
 
 ## Ce qu'elle fait quand elle ne marche pas.
@@ -729,6 +791,14 @@ func regarde_devant() -> void:
 		var q := PhysicsRayQueryParameters3D.create(ici, ici + vers * d, 1, [get_rid(), betes.partie.joueur.get_rid()])
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
 		var v: float = d if r.is_empty() or r.collider == _piece else ici.distance_to(r.position)
+		var large_: Vector3 = Vector3(vers.z, 0, -vers.x) * f.rayon * 0.9 * t
+		var s := 0.35
+		while s < v:                                         # et tout ce que le moteur physique ne connaît pas encore
+			var q_: Vector3 = global_position + vers * s
+			if Carte.bouche(q_.x + large_.x, q_.z + large_.z) or Carte.bouche(q_.x - large_.x, q_.z - large_.z):
+				v = s
+				break
+			s += 0.4
 		var p := global_position + vers * minf(v, loin * 0.8)
 		if etat != "suit" and not betes.praticable(p, self):
 			v = minf(v, loin * 0.4)

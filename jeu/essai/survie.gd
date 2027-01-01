@@ -79,6 +79,9 @@ func plat(x0: float, z0: float) -> Vector3:                 # un coin plat et vi
 			var bon := Carte.hauteur(x, z) > 2.0 and Carte.eau(x, z) < Carte.hauteur(x, z) - 0.5
 			for d in [Vector2(7, 0), Vector2(-7, 0), Vector2(0, 7), Vector2(0, -7), Vector2(5, 5), Vector2(-5, -5)]:
 				if absf(Carte.hauteur(x + d.x, z + d.y) - Carte.hauteur(x, z)) > 0.9: bon = false
+			for i in range(-11, 12, 2):
+				for j in range(-11, 12, 2):
+					if bon and Carte.bouche(x + i, z + j): bon = false
 			if bon and partie.vegetation.arbre_pres(Vector3(x, 0, z), 9.0) == null and partie.vegetation.scans.autour(Vector3(x, 0, z), 9.0).is_empty(): return Vector3(x, Carte.hauteur(x, z), z)
 	return Vector3.ZERO
 

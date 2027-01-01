@@ -141,6 +141,10 @@ func cherche(tolere := 0.12) -> void:
 	if not r.is_empty() and r.collider is Carnet:
 		cible = {"quoi": "carnet", "carnet": r.collider, "texte": "Lire le carnet" if not partie.carnets.lus.has(r.collider.numero) else "Relire le carnet"}
 		return
+	if not r.is_empty() and r.collider is Sites.Coffre:
+		var mots_ := partie.sites.texte(r.collider)
+		cible = {"quoi": "site", "coffre": r.collider, "texte": mots_[0], "ligne": mots_[1]}
+		return
 	if not r.is_empty() and r.collider is Fonds.Trouvable:
 		cible = {"quoi": "fond", "trouve": r.collider, "texte": r.collider.texte()}
 		return
@@ -259,6 +263,12 @@ func agit() -> void:
 			# La main arrive sur la plante un court instant après l'appui.
 			var c := cible
 			get_tree().create_timer(lerpf(0.16, 0.09, vite), false).timeout.connect(func() -> void: prend(c))
+		"site":
+			vue.frappe.geste("arrache")
+			var coffre: Sites.Coffre = cible.coffre
+			get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
+				if is_instance_valid(coffre):
+					partie.sites.fouille(coffre))
 		"fond":
 			vue.frappe.geste("arrache")
 			var t: Fonds.Trouvable = cible.trouve

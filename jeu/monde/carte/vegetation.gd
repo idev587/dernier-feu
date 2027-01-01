@@ -145,6 +145,7 @@ func abattus() -> Array[Plant]:
 func oublie_l_arbre(p: Plant) -> void:
 	p.coupe = true
 	coupes.append(p)
+	Carte.degage(p.place, 1.2 * p.taille)
 	if p.photo:
 		p.photo.set_instance_custom_data(p.numero, Color(0, 0, 0, 0))
 	for a in p.noeuds:
@@ -318,6 +319,7 @@ func retire(p: Plant) -> void:
 			intact = false
 	if debout == 0:
 		p.coupe = true
+		Carte.degage(p.place, 1.2 * p.taille)
 		coupes.append(p)
 		if p.photo:
 			p.photo.set_instance_custom_data(p.numero, Color(0, 0, 0, 0))

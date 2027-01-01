@@ -13,7 +13,7 @@ func _initialize() -> void:
 	await attends(0.5)
 	var voulu := OS.get_cmdline_user_args()
 	trouve_un_pre()
-	for nom: String in ["troupeaux", "approche", "vache_", "enclos", "manger", "oeufs", "lait_", "petits", "caisse", "suivre", "nuit", "appat", "frapper_", "fiche", "reprise_"]:
+	for nom: String in ["troupeaux", "approche", "vache_", "enclos", "manger", "oeufs", "lait_", "petits", "caisse", "suivre", "roches", "nuit", "appat", "frapper_", "fiche", "reprise_"]:
 		if not voulu.is_empty() and not nom in voulu: continue
 		print("--- ", nom)
 		b = partie.betes
@@ -228,6 +228,47 @@ func caisse() -> void:
 	var loin := pre + Vector3(18, 0, 0); loin.y = Carte.hauteur(loin.x, loin.z) + 0.1; partie.va(loin); await attends(0.3)
 	partie.utilise(case_de("caisse_pleine")); await attends(0.4)
 	verifie("on l'ouvre ailleurs", not a.en_caisse and a.bete != null and a.bete.global_position.distance_to(loin) < 5.0 and n("caisse_vide") == 1, [a.place.distance_to(loin), n("caisse_vide")])
+
+## Des vaches qui vivent, fuient et nous suivent au milieu des rochers : jamais dedans.
+func roches() -> void:
+	print("--- entre les rochers")
+	# l'endroit le plus encombré à moins de 400 m : plein de rochers, et de la place entre eux
+	var pire := Vector3.ZERO; var plus := 0
+	for k in 900:
+		var x := partie.joueur.global_position.x + randf_range(-400, 400); var z := partie.joueur.global_position.z + randf_range(-400, 400)
+		if Carte.eau(x, z) > Carte.hauteur(x, z) or Carte.normale(x, z).y < 0.9 or Carte.bouche(x, z): continue
+		var n := 0
+		for j in range(-10, 11):
+			for i in range(-10, 11):
+				if Carte.bouche(x + i, z + j): n += 1
+		if n > plus and n < 150: plus = n; pire = Vector3(x, Carte.hauteur(x, z), z)
+	partie.va(pire + Vector3(0, 0.3, 0)); await attends(0.5)
+	var l: Array[Animal] = []
+	for k in 6:
+		for essai_ in 60:
+			var q := pire + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))
+			if b.praticable(q, null) and not [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)].any(func(d: Vector3) -> bool: return Carte.bouche(q.x + d.x, q.z + d.z)):
+				l.append(donne_une_bete("vache" if k < 4 else "poule", "f", q)); break
+	await attends(1.0)
+	var dedans := {}; var fois := 0; var loin := 0.0; var avant := l.map(func(a: Animal) -> Vector3: return a.place)
+	for tour in 60:
+		if tour % 8 == 3:
+			for a in l: if a.bete != null: a.bete.fuis(a.bete.global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
+		if tour == 40:
+			for a in l: a.ordre = "suis"
+		for i in 30:
+			await physics_frame
+			for a in l:
+				if a.bete == null: continue
+				fois += 1
+				var n: int = a.bete.touche(a.bete.global_position, a.bete.cap)
+				if n > 1: dedans[n] = dedans.get(n, 0) + 1
+	for k in l.size(): loin += Vector2(l[k].place.x - avant[k].x, l[k].place.z - avant[k].z).length()
+	var total := 0
+	for n in dedans: total += dedans[n]
+	verifie("elles ne traversent pas les rochers", fois > 1000 and total < fois * 0.004, [plus, fois, dedans])
+	verifie("et elles bougent quand même", loin > 12.0, loin)
+
 
 func suivre() -> void:
 	var a := donne_une_bete("vache", "f", pre + Vector3(0, 0, -3)); var c := donne_une_bete("poule", "f", pre + Vector3(1, 0, -2)); await un_corps(a); await un_corps(c); b.ordonne(a, "suis"); b.ordonne(c, "suis"); vue.lacet = PI / 2.0

@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const FOND := Color(0.02, 0.025, 0.03, 0.62)
 
-const TOUCHES := [["E", "cueillir, ramasser, boire, ouvrir"], ["Tab", "ton sac, la fabrication, les schémas et tes compétences"], ["B", "construire"], ["F", "manger"], ["P", "voler (Espace monte, Ctrl descend, Maj va vite)"], ["1 à 9", "prendre un outil"], ["Molette", "changer d'outil"], ["Clic", "frapper (vise le point qui brille)"], ["C", "s'accroupir, glisser en courant, plonger dans l'eau"], ["Espace", "sauter, ou grimper sur un rebord"], ["X", "garder enfoncé pour démonter"], ["M", "la carte de l'île"]]
+const TOUCHES := [["B", "ton sac, la fabrication, les schémas et tes compétences"], ["G", "construire"], ["E", "ramasser, boire, utiliser"], ["F", "ouvrir ce que tu regardes, sinon manger"], ["1 à 9", "prendre un objet de la barre"], ["Molette", "changer d'objet"], ["Q", "ranger ce que tu tiens"], ["Clic", "frapper, tirer"], ["Clic droit", "viser, parer"], ["C", "s'accroupir, glisser, plonger"], ["Espace", "sauter, grimper"], ["X", "garder enfoncé pour démonter"], ["T · Y", "la bête regardée : suis-moi · reste là"], ["J · U", "toutes tes bêtes : suivez-moi · restez là"], ["O", "dans le sac : jeter"], ["M", "la carte"], ["H", "garder enfoncé : toutes les touches"], ["P", "voler"]]
 
 var fond: ColorRect
 var partie: Partie

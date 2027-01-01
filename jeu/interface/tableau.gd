@@ -617,7 +617,7 @@ func _process(delta: float) -> void:
 	_niveau.visible = _xp.visible
 	var g := partie.progres
 	_xp.value = lerpf(_xp.value, g.xp / Progres.palier(g.niveau), 1.0 - exp(-6.0 * delta))
-	_niveau.text = "Niv. %d%s" % [g.niveau, "   ·   Tab : %d point%s" % [g.points, "s" if g.points > 1 else ""] if g.points > 0 else "   ·   Tab : %d points de schéma à dépenser" % g.savoir if _a_apprendre else ""]
+	_niveau.text = "Niv. %d%s" % [g.niveau, "   ·   B : %d point%s" % [g.points, "s" if g.points > 1 else ""] if g.points > 0 else "   ·   B : %d points de schéma à dépenser" % g.savoir if _a_apprendre else ""]
 
 	var lunette := (partie.joueur.get_node("Vue") as Vue).longue_vue
 	_lunette.visible = lunette > 0.02

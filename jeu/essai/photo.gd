@@ -36,6 +36,8 @@ func joue() -> void:
 	root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	if OS.get_environment('ECHELLE') != '': root.scaling_3d_scale = float(OS.get_environment('ECHELLE'))    # moins de mémoire
+	if OS.get_environment('TAILLE') != '':                       # TAILLE=1280x720 : des photos plus petites, bien plus vite
+		var tx := OS.get_environment('TAILLE').split('x'); root.mode = Window.MODE_WINDOWED; root.size = Vector2i(int(tx[0]), int(tx[1]))
 	match OS.get_environment('LISSE'):
 		'non': root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	for n in monde.get_children():
@@ -343,6 +345,12 @@ func joue() -> void:
 						var bp: Vector3 = Basis(Vector3.UP, vue.lacet) * Vector3(float(gg[3]), 0, -float(gg[4])) + p.global_position; ba.place = Vector3(bp.x, Carte.hauteur(bp.x, bp.z), bp.z); ba.lacet = vue.lacet + deg_to_rad(float(gg[5])); bb.animaux.append(ba)
 						ba.bete = Bete.cree(ba, bb); bb.add_child(ba.bete); ba.bete.reste = 999.0
 						if gg.size() > 8: ba.bete.etat = "occupe"; ba.bete.couchee = gg[8] in ["couche", "dort"]; ba.bete.joue(gg[8], 0.0)
+					"site":                             # gsite,numéro,distance,angle[,hauteur des yeux] : devant un lieu à visiter
+						var sl: Array = Sites.liste()[int(gg[1])]; var sm := Vector3(sl[2], Carte.hauteur(sl[2], sl[3]), sl[3]); var sa := deg_to_rad(sl[4] + float(gg[3]))
+						var sp: Vector3 = sm + Vector3(sin(sa), 0, cos(sa)) * float(gg[2]); sp.y = Carte.hauteur(sp.x, sp.z) + 0.1 + (float(gg[4]) if gg.size() > 4 else 0.0)
+						monde.partie.va(sp); vue.lacet = sa; vue.tangage = -0.04 - (float(gg[4]) if gg.size() > 4 else 0.0) / float(gg[2]); p.vol = gg.size() > 4; vue._process(0.0)
+						for si in 4: monde.partie.sites.suis(sp)
+						monde.vegetation.flore.finis(vue.camera.global_position); monde._process(0.0); printerr("site ", sl)
 					"fiche": monde.partie.fenetre.ouvre_une_bete(monde.partie.betes.a_nous()[int(gg[1])])
 					"troupeau":                         # gtroupeau,vache,0,12 : va devant un troupeau sauvage, à 12 m
 						var tt: Betes.Troupeau = monde.partie.betes.troupeaux.filter(func(t): return t.espece == gg[1])[int(gg[2])]; var tl: float = vue.lacet

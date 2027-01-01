@@ -528,6 +528,36 @@ def cartes(D):
     return dict(sable=sable, roche=roche, foret=foret, herbe=herbe, rouge=rouge, rocaille=np.clip(B['rocaille'], 0, 1) * (1 - neige), dore=np.clip(B['dore'], 0, 1) * (1 - neige), humide=humide, neige=neige, pente=p, bord=bord, eau=eau, n1=n1, libre=libre * (1 - marais), marais=marais, chemin=chemin, volcan=B['volcan'], pic_rouge=B['rouge'], T=T)
 
 
+# Les lieux à visiter (survie/sites.gd les bâtit) : nom, genre, place souhaitée (mètres), rayon dégagé, pente permise
+SITES = [('La cabane du garde', 'cabane', 20, -300, 11), ('Le vieux campement', 'camp', 330, -250, 11), ('La tour de guet', 'tour', -160, -330, 9), ('Les ruines du gué', 'ruines', 20, -60, 15),
+         ('Le cercle des anciens', 'cercle', 260, 150, 14), ('La ferme abandonnée', 'ferme', -320, -120, 16), ('Le camp des bûcherons', 'camp', 620, 30, 11), ('Les ruines de la jungle', 'ruines', -760, 40, 15),
+         ('La tour des séquoias', 'tour', -620, -420, 9), ('Le camp du marais', 'camp', 300, -590, 11), ('La cabane des séquoias', 'cabane', -690, -540, 11), ('Le temple oublié', 'temple', 760, -420, 17),
+         ("Les ruines de l'est", 'ruines', 660, -230, 15), ('La tour des hautes terres', 'tour', 540, 150, 9), ('Le refuge des neiges', 'cabane', 500, 620, 11), ('Le cercle du volcan', 'cercle', -90, 370, 14),
+         ("L'épave du Goéland", 'epave', 130, -1010, 13), ("L'épave noire", 'epave', -1290, -80, 13), ("L'épave du sud", 'epave', -50, 1130, 13)]
+SITES_ = []
+
+def trouve_les_sites(H, D, d_eau, d_chemin, occupe, B, prend):
+    """Pour chaque lieu : l'endroit le plus plat autour de la place souhaitée, hors de l'eau et des sentiers (une épave : sur la plage)."""
+    l = []; L = gaussian_filter(H, 1.2); gz, gx = np.gradient(L); pente = np.hypot(gx, gz); cote = D['cote']
+    for nom, genre, x, z, r in SITES:
+        x, z = x * E / 1.3, z * E / 1.3; i, j = int(x) + N // 2, int(z) + N // 2; mieux = None
+        R_ = 420 if genre == 'epave' else 240
+        for b in range(max(j - R_, 30), min(j + R_, N - 30), 5):
+            for a in range(max(i - R_, 30), min(i + R_, N - 30), 5):
+                h_ = H[b, a]
+                if genre == 'epave':
+                    if not (.5 < h_ < 1.9) or D['falaise'][b, a] > .3 or not 2 < cote[b, a] < 45: continue
+                elif h_ < 3.5 or d_eau[b, a] < r + 5 or d_chemin[b, a] < r + 3 or d_chemin[b, a] > 75 and genre != 'temple': continue
+                k = int(r); q = pente[b - k:b + k + 1:3, a - k:a + k + 1:3]; h = H[b - k:b + k + 1:3, a - k:a + k + 1:3]; note = q.mean() * 3 + q.max() + (h.max() - h.min()) * .16 + np.hypot(a - i, b - j) / R_ * .55 + (0 if genre == 'epave' else d_chemin[b, a] / 75 * .45) + (3 if occupe[b - k:b + k, a - k:a + k].max() > .5 else 0)
+                if mieux is None or note < mieux[0]: mieux = (note, a, b)
+        if mieux is None: print('  pas de place pour', nom); continue
+        _, a, b = mieux; a, b = a - N // 2, b - N // 2; prend(a, b, r + 1); k = int(r); cz_, cx_ = b + N // 2, a + N // 2; d_ = d_chemin[cz_ - 60:cz_ + 61, cx_ - 60:cx_ + 61] if genre != 'epave' else None
+        if genre == 'epave': angle = float(np.degrees(np.arctan2(gx[cz_, cx_], gz[cz_, cx_])))
+        else: v, u = np.unravel_index(int(np.argmin(d_)), d_.shape); angle = float(np.degrees(np.arctan2(u - 60, v - 60)))      # tourné vers le sentier
+        l.append([nom, genre, float(a), float(b), round(angle, 1), r]); print('  ', nom, (a, b), 'note %.2f' % mieux[0], 'sentier à %d m' % d_chemin[cz_, cx_])
+    return l
+
+
 def plante(D, C):
     H = D['H']; cote_ = D['cote']; B = {k[2:]: D[k] for k in D.files if k.startswith('b_')}; p = C['pente']; n1 = C['n1']; bosq = somme(95, 301, 3); g = np.random.default_rng(5)
     seche = (C['eau'] < -.12) & (H > 1.2); mont = B['montagne']; froid = C['neige']; pas_raide = 1 - doux(.45, .75, p); jungle = np.maximum(B['foret'], B['sud']) * (1 - C['marais']); libre = C['libre']; bord = C['bord']; marais = C['marais']; hors_chemin = 1 - doux(.05, .4, C['chemin']); hors_marais = 1 - doux(.05, .3, marais)
@@ -564,15 +594,18 @@ def plante(D, C):
     c = dur_ * (occupe < .5) * doux(12, 18, d_chemin) * (H > 6) * (H < 170) * (1 - doux(.45, .7, p9)) * (.5 * B['rocaille'] + .4 * doux(.05, .3, mont)); a_, b_ = seme(c, 105., 12_000, 77); dis('aiguilles à terre', len(a_))
     for a, b in zip(a_, b_): t = float(g.uniform(.5, 1.1)); geant(f'aiguille_{g.integers(2)}', a, b, g.random() * 360, t, .8 + G(p9, a, b) * 5 * t, 6.5 * t)
     seche = seche & (occupe < .5)
+    SITES_.extend(trouve_les_sites(H, D, d_eau, d_chemin, occupe, B, prend)); seche = seche & (occupe < .5)
+    # des clairières dans toutes les forêts (20 à 60 m), et les sentiers respirent : on voit où on va
+    clairiere = doux(.22, .33, somme(130, 381, 3)); ouvert = (1 - clairiere) * (.12 + .88 * doux(5, 13, d_chemin))
 
     # ---------------- les grands arbres
     ch, ra = np.zeros((N, N), np.float32), np.full((N, N), 7., np.float32)
     def zone(k, chance, rayon): nonlocal ch, ra; ch = np.maximum(ch, k * chance); ra = np.where(k * chance >= ch - 1e-6, rayon, ra)
-    bois = doux(-.02, .18, bosq)                               # dans les plaines : des bois bien serrés, et de grands vides entre eux
-    zone(libre, .004 + .80 * bois, 5.2); zone(doux(.2, .5, jungle), .80 * doux(-.55, -.15, bosq), 6.4); zone(doux(.2, .5, B['sequoia']), .55, 10.5); zone(doux(.25, .6, B['dore']), .60 * doux(-.25, .2, bosq), 6.8)
+    bois = doux(.045, .16, bosq)                               # dans les plaines : des bois bien serrés, et de grands vides entre eux
+    zone(libre, .0016 + .80 * bois, 5.2); zone(doux(.2, .5, jungle), .80 * doux(-.50, -.12, bosq), 6.5); zone(doux(.2, .5, B['sequoia']), .52, 11.5); zone(doux(.25, .6, B['dore']), .56 * doux(-.15, .25, bosq), 7.4)
     zone(doux(.35, .65, B['neige']) * (1 - doux(70, 115, H) * mont), .06 + .50 * doux(.05, .5, bosq), 7.2); zone(doux(.1, .4, mont) * (1 - doux(.55, .9, mont + C['n1'] * .2) * (1 - doux(.4, .7, jungle))) * (1 - doux(120, 165, H)), .62 * doux(-.35, .15, bosq), 6.6)
-    ch *= seche * pas_raide * vue * (1 - doux(.5, .9, C['roche'])) * au_sec * hors_chemin * hors_marais; ch = np.where(bord < 3, 0, ch); x, z = seme(ch, ra, 900_000, 11); dis('arbres', len(x))
-    M = dict(libre=dict(elance=.66, chene=.16, hetre=.18), jungle=dict(jungle_1=.36, jungle_2=.30, hetre=.14, chene=.10, elance=.10), sequoia=dict(geant=.46, sequoia=.54), dore=dict(dore=.80, erable=.20), neige=dict(bouleau=.42, aride=.34, hetre=.24), montagne=dict(hetre=.44, elance=.32, vieux=.24))
+    ch *= ouvert * seche * pas_raide * vue * (1 - doux(.5, .9, C['roche'])) * au_sec * hors_chemin * hors_marais; ch = np.where(bord < 3, 0, ch); x, z = seme(ch, ra, 900_000, 11); dis('arbres', len(x))
+    M = dict(libre=dict(chene=.34, elance=.20, hetre=.46), jungle=dict(jungle_1=.38, jungle_2=.34, hetre=.16, chene=.12), sequoia=dict(geant=.46, sequoia=.54), dore=dict(dore=.80, erable=.20), neige=dict(bouleau=.42, aride=.34, hetre=.24), montagne=dict(hetre=.54, elance=.16, vieux=.30))
     P = dict(libre=lis(libre, x, z) * .8, jungle=lis(jungle, x, z) * 1.3, sequoia=lis(B['sequoia'], x, z) * 1.4, dore=lis(B['dore'], x, z) * 1.2, neige=lis(froid, x, z) * 3., montagne=lis(mont, x, z) * 1.1)
     K = list(P); W = np.array([P[k] for k in K]) ** 3 + 1e-9; W /= W.sum(0); q = np.argmax(np.cumsum(W, 0) > g.random(len(x)), 0)
     # les espèces poussent par familles : le même bruit choisit la même espèce entre voisins
@@ -587,13 +620,13 @@ def plante(D, C):
     plage = (1 - doux(4.2, 7.0, H)) * (H > 1.5) * (1 - D['falaise'] * .7) * (1 - doux(.15, .4, B['neige'])); berge = C['sable'] * (H > 1.5) * (bord > 1.5); chaud = (1 - doux(.05, .3, froid)) * (1 - doux(40, 90, H))
     def petits(chance, rayon, essais, graine, choix, ecart, tailles):
         """Sème des arbres plus petits, à bonne distance des gros troncs. choix : espèce → part."""
-        a, b = seme(chance * seche * pas_raide * chaud * hors_chemin * hors_marais * doux(7, 12, d) * (.10 + .90 * vue), rayon, essais, graine); ok = grands.query(np.c_[a, b])[0] > ecart; a, b = a[ok], b[ok]; e_ = g.choice(list(choix), len(a), p=np.array(list(choix.values())) / sum(choix.values()))
+        a, b = seme(chance * seche * pas_raide * chaud * hors_chemin * hors_marais * doux(7, 12, d) * (.10 + .90 * vue), rayon, essais, graine); ok = (grands.query(np.c_[a, b])[0] > ecart) & (g.random(len(a)) < lis(ouvert, a, b) * .8 + .2); a, b = a[ok], b[ok]; e_ = g.choice(list(choix), len(a), p=np.array(list(choix.values())) / sum(choix.values()))
         for e in choix: m = e_ == e; S[e].append(np.c_[a[m], R(a[m], b[m]) - .06, b[m], g.random(m.sum()) * 360, g.uniform(*tailles, m.sum()) * GRANDIT.get(e, 1.)])
         return len(a)
     f1 = somme(70, 311, 3); f2 = somme(34, 313, 3)
-    dis('palmiers', petits(plage * .60 * doux(.0, .45, f1) + berge * .16 * doux(.05, .4, f1), 4.2, 700_000, 61, dict(cocotier_1=.42, cocotier_2=.34, cycas_2=.24), 2.5, (.80, 1.25)))
-    dis('cycas', petits((berge * .55 + plage * .35 + .10 * libre * doux(4, 9, bord) * (1 - doux(16, 40, bord))) * doux(.02, .35, f2), 3.0, 700_000, 63, dict(cycas_1=.62, cycas_2=.38), 1.8, (.70, 1.25)))
-    dis('fougères arborescentes', petits(jungle * .42 * doux(-.25, .25, f2) + B['sequoia'] * .07 + libre * bois * .10, 4.4, 500_000, 65, dict(arborescente_1=.58, arborescente_2=.42), 2.2, (.75, 1.25)))
+    dis('palmiers', petits(plage * .50 * doux(.08, .42, f1) + berge * .10 * doux(.12, .4, f1), 4.8, 700_000, 61, dict(cocotier_1=.42, cocotier_2=.34, cycas_2=.24), 2.5, (.80, 1.25)))
+    dis('cycas', petits((berge * .30 + plage * .22 + .05 * libre * doux(4, 9, bord) * (1 - doux(16, 40, bord))) * doux(.12, .38, f2), 3.6, 700_000, 63, dict(cycas_1=.62, cycas_2=.38), 1.8, (.70, 1.25)))
+    dis('fougères arborescentes', petits(jungle * .30 * doux(-.05, .30, f2) + B['sequoia'] * .05 + libre * bois * .05, 5.2, 500_000, 65, dict(arborescente_1=.58, arborescente_2=.42), 2.2, (.75, 1.25)))
     # le marais : des palétuviers les pieds dans l'eau
     fond = C['eau']; a, b = seme(doux(.35, .7, marais) * (fond < .95) * (fond > -1.6) * (.10 + .60 * doux(-.05, .30, somme(52, 343, 3))) * hors_chemin * (occupe < .5), 7.6, 500_000, 68); q = g.random(len(a)) < .55; dis('palétuviers', len(a))
     for e, m in (('paletuvier_1', q), ('paletuvier_2', ~q)): S[e].append(np.c_[a[m], R(a[m], b[m]) - .10, b[m], g.random(m.sum()) * 360, g.uniform(.85, 1.35, m.sum())])
@@ -602,16 +635,16 @@ def plante(D, C):
     for e in ARBRES: S[e] = np.concatenate(S[e])
 
     def basses(nom, chance, rayon, essais, graine, tailles):
-        a, b = seme(chance * seche * pas_raide * hors_chemin * doux(4, 8, d) * (.35 + .65 * vue), rayon, essais, graine); S[nom] = np.c_[a, R(a, b) - .05, b, g.random(len(a)) * 360, g.uniform(*tailles, len(a))]; dis(nom, len(a))
+        a, b = seme(chance * seche * pas_raide * hors_chemin * doux(4, 8, d) * (.35 + .65 * vue) * doux(2.5, 7, d_chemin), rayon, essais, graine); S[nom] = np.c_[a, R(a, b) - .05, b, g.random(len(a)) * 360, g.uniform(*tailles, len(a))]; dis(nom, len(a))
     f3 = somme(26, 341, 3); f4 = somme(30, 351, 3)
-    basses('cycas_bas', chaud * (berge * .50 * doux(-.02, .30, f3) + plage * .35 * doux(.05, .35, f3) + jungle * .16 * doux(.1, .4, f3) + libre * .10 * doux(.22, .42, f3)), 1.7, 900_000, 19, (.65, 1.35))
-    basses('fougere_geante', chaud * (jungle * .60 * doux(-.05, .30, f4) + B['sequoia'] * .32 * doux(.0, .32, f4) + libre * bois * .22 * doux(.05, .3, f4)), 1.8, 900_000, 23, (.65, 1.40))
-    basses('bananier', chaud * (jungle * .16 * doux(.12, .38, -f3) + berge * .16 * doux(.15, .4, -f3) + plage * .16 * doux(.12, .35, -f3)), 2.4, 500_000, 29, (.70, 1.45))
-    basses('buisson', (jungle * .16 + B['sequoia'] * .20 + .08 * libre * bois + .10 * B['dore'] + .16 * doux(.1, .5, mont) * (H < 130)) * (1 - .75 * froid) * doux(.0, .4, somme(42, 353, 3)) * au_sec, 2.8, 500_000, 31, (.75, 1.6))
+    basses('cycas_bas', chaud * (berge * .22 * doux(.10, .32, f3) + plage * .16 * doux(.14, .36, f3) + jungle * .07 * doux(.15, .4, f3) + libre * .025 * doux(.26, .42, f3)), 2.6, 900_000, 19, (.65, 1.35))
+    basses('fougere_geante', chaud * (jungle * .24 * doux(.08, .32, f4) + B['sequoia'] * .13 * doux(.10, .34, f4) + libre * bois * .08 * doux(.12, .32, f4)), 2.8, 900_000, 23, (.65, 1.40))
+    basses('bananier', chaud * (jungle * .08 * doux(.16, .38, -f3) + berge * .07 * doux(.2, .4, -f3) + plage * .07 * doux(.16, .35, -f3)), 3.4, 500_000, 29, (.70, 1.45))
+    basses('buisson', (jungle * .09 + B['sequoia'] * .09 + .07 * libre * bois + .018 * libre + .06 * B['dore'] + .08 * doux(.1, .5, mont) * (H < 130)) * (1 - .75 * froid) * doux(.05, .4, somme(42, 353, 3)) * au_sec, 4.2, 500_000, 31, (.75, 1.6))
     # des buissons à fleurs, par petits groupes, là où la lumière entre : lisières, berges, clairières
-    basses('hibiscus', chaud * (.22 * jungle + .20 * berge + .16 * plage + .10 * libre * doux(-.05, .10, bosq) * (1 - doux(.12, .3, bosq))) * doux(.20, .42, somme(38, 357, 3)), 3.2, 260_000, 39, (.60, 1.15))
+    basses('hibiscus', chaud * (.10 * jungle + .08 * berge + .07 * plage + .05 * libre * doux(-.05, .10, bosq) * (1 - doux(.12, .3, bosq))) * doux(.22, .42, somme(38, 357, 3)), 4.2, 260_000, 39, (.60, 1.15))
     a, b = seme(doux(.2, .5, marais) * (fond > -.12) * (fond < .55) * doux(.0, .22, somme(30, 373, 3)) * .9 * hors_chemin, 1.5, 1_500_000, 35); S['paletuvier_bas'] = np.c_[a, R(a, b) - .06, b, g.random(len(a)) * 360, g.uniform(.7, 1.6, len(a))]; dis('petits palétuviers', len(a))
-    c = ((C['eau'] > -.10) & (C['eau'] < .42) & (H > .5)) * doux(.10, .40, somme(24, 371, 2)) * (1 - froid); a, b = seme(c, .85, 2_000_000, 33); S['roseaux'] = np.c_[a, R(a, b) - .04, b, g.random(len(a)) * 360, g.uniform(.7, 1.15, len(a))]
+    c = ((C['eau'] > -.10) & (C['eau'] < .42) & (H > .5)) * doux(.20, .44, somme(24, 371, 2)) * (1 - froid); a, b = seme(c, .95, 2_000_000, 33); S['roseaux'] = np.c_[a, R(a, b) - .04, b, g.random(len(a)) * 360, g.uniform(.7, 1.15, len(a))]
 
     # ---------------- les gros rochers gris, en famille : un énorme, et des plus petits serrés autour
     def pose(nom, a, b, enfonce, angle, t):
@@ -625,7 +658,7 @@ def plante(D, C):
         G0 = float(np.exp(g.normal(-.12, .42))); G0 = min(G0, 1.9); rond(a, b, G0)
         for k in range(g.integers(2, 8)):
             w = g.random() * 6.283; r_ = G0 * g.uniform(1.3, 3.4) + .6; rond(a + r_ * np.cos(w), b + r_ * np.sin(w), G0 * g.uniform(.16, .62), .12)
-    c = (.05 * libre + .35 * bancs + .45 * rivage + .12 * jungle + .25 * B['rocaille'] + .20 * pied) * (H > -.6) * hors_chemin * (C['eau'] < .5) * doux(5, 9, d); a_, b_ = seme(c, 6., 60_000, 43); dis('rochers isolés', len(a_))
+    c = (.025 * libre + .20 * bancs + .28 * rivage + .07 * jungle + .18 * B['rocaille'] + .14 * pied) * (H > -.6) * hors_chemin * (C['eau'] < .5) * doux(5, 9, d); a_, b_ = seme(c, 6., 60_000, 43); dis('rochers isolés', len(a_))
     for a, b in zip(a_, b_): rond(a, b, float(np.clip(np.exp(g.normal(-1.55, .45)), .08, .7)), .14)
     # quelques-uns dans la rivière et les étangs, à moitié dans l'eau
     c = np.float32((C['eau'] > .15) & (C['eau'] < 1.6) & (H > .5)) * .5; a_, b_ = seme(c, 12., 30_000, 45); dis('rochers dans la rivière', len(a_))
@@ -693,6 +726,26 @@ def assieds(S, H, chemin):
     dis('rochers baissés', baisses, 'enlevés', enleves, '(dont sur un sentier', bouche, ') ; arbres dans un rocher', n, 'buissons', m); return S
 
 
+def obstacles(S):
+    """Où les bêtes ne peuvent pas marcher : rochers, bois morts et troncs, au demi-mètre près (un bit par case). Le moteur physique n'est là que tout près du joueur ; cette carte, partout."""
+    import cv2
+    boites = json.load(open('/home/claude/depot/atelier/outils/boites.json')); M = np.zeros((N * 2, N * 2), np.uint8); px = lambda a, b: (int(round((a + N / 2) * 2 * 16)), int(round((b + N / 2) * 2 * 16)))
+    for nom, (x0, y0, z0, lx, ly, lz) in boites.items():
+        for a, y, b, an, t in S.get(nom, ()):
+            if ly * t < .38: continue
+            w = np.radians(an); c, s_ = np.cos(w), np.sin(w)
+            if nom.startswith('arche'):                              # seulement les deux pieds
+                e = dict(arche_geante_0=17., arche_geante_1=13., arche_geante_2=22.)[nom] * t
+                for q in (-1, 1): cv2.circle(M, px(a + c * e * q, b - s_ * e * q), int(6.5 * t * 2 * 16), 1, -1, shift=4)
+                continue
+            u = np.linspace(0, 2 * np.pi, 25)[:-1]; k = .97 if nom.startswith(('paroi', 'falaise', 'surplomb')) else .86; ca, sa = np.cos(u), np.sin(u); m = np.maximum(np.abs(ca) ** 3.2 + np.abs(sa) ** 3.2, 1e-6) ** (-1 / 3.2)
+            lxx, lzz = (x0 + lx / 2 + ca * m * lx / 2 * k) * t, (z0 + lz / 2 + sa * m * lz / 2 * k) * t; pts = np.array([px(a + i * c + j * s_, b - i * s_ + j * c) for i, j in zip(lxx, lzz)], np.int32); cv2.fillPoly(M, [pts], 1, shift=4)
+    gros = dict(geant=2.3, sequoia=1.15, jungle_1=.95, jungle_2=.8, paletuvier_1=1.1, paletuvier_2=.9, vieux=.6, chene=.5)
+    for e in ARBRES:
+        for a, _, b, _, t in S[e]: cv2.circle(M, px(a, b), int(max(gros.get(e, .33) * t, .3) * 2 * 16), 1, -1, shift=4)
+    np.packbits(M, axis=1, bitorder='little').tofile(BROUILLON + 'obstacles.bin'); dis('obstacles : %.1f %% des cases' % (M.mean() * 100))
+
+
 def ecrit(D):
     """Tout ce que le jeu lira : hauteurs, images des biomes, plan des arbres et des rochers."""
     import cv2
@@ -706,13 +759,13 @@ def ecrit(D):
             for q in (.72, 1.0, 1.26): cv2.circle(can, (int(a + loin_[0] * haut_ * q + N / 2 + .5), int(b + loin_[1] * haut_ * q + N / 2 + .5)), max(int(r * (.92 if q == 1. else .72) + .5), 1), 1., -1, cv2.LINE_AA)
     can = gaussian_filter(can, 1.2); q = lambda a: cv2.resize(np.float32(a), (N // 2, N // 2), interpolation=cv2.INTER_AREA); T = C['T']
     for nom, im in (('biomes', T(*(q(C[k]) for k in ('sable', 'roche', 'foret', 'herbe')))), ('teintes', T(*(q(C[k]) for k in ('rouge', 'rocaille', 'dore', 'humide')))), ('lieux', T(*(q(C[k]) for k in ('marais', 'volcan', 'pic_rouge', 'chemin')))), ('lumiere', T(q(om), q(ao), q(can), q(C['neige'])))): cv2.imwrite(SORTIE + nom + '.png', im[..., [2, 1, 0, 3]])
-    (np.round(H * 128) / 128).astype('<f4').tofile(BROUILLON + 'hauteurs.f32'); cv2.resize(D['niveau'], (N // 2, N // 2), interpolation=cv2.INTER_NEAREST).astype('<f4').tofile(BROUILLON + 'niveaux.f32')
+    obstacles(S); (np.round(H * 128) / 128).astype('<f4').tofile(BROUILLON + 'hauteurs.f32'); cv2.resize(D['niveau'], (N // 2, N // 2), interpolation=cv2.INTER_NEAREST).astype('<f4').tofile(BROUILLON + 'niveaux.f32')
     plan = {}; o = 0; f = open(BROUILLON + 'plan.f32', 'wb')
     for k, v in S.items(): f.write(v.astype('<f4').tobytes()); plan[k] = [o, len(v)]; o += len(v)
     f.close(); cx, cz, a, b, t = LAC; an = np.linspace(0, 2 * np.pi, 121)[:-1]; rive = []
     for w in an:                                               # le contour du lac, un peu plus large que l'eau pour passer sous la berge
         l = np.linspace(.6, 1.6, 200); px = cx + l * (np.cos(w) * a * np.cos(t) - np.sin(w) * b * np.sin(t)); pz = cz + l * (np.cos(w) * a * np.sin(t) + np.sin(w) * b * np.cos(t)); k = int(np.argmax(lac_distance(px, pz) > 1.09)); rive.append([round(-1 - float(px[k]), 2), round(float(pz[k]), 2)])
-    json.dump({'plan': plan, **json.load(open(BROUILLON + 'eau.json')), 'lac': {'centre': [-1 - cx, cz], 'niveau': NIVEAU_LAC, 'rive': rive}, 'arrivee': [ARRIVEE[0], float(H[int(ARRIVEE[1]) + N // 2, int(ARRIVEE[0]) + N // 2]), ARRIVEE[1]]}, open(BROUILLON + 'carte.json', 'w')); dis({k: len(v) for k, v in S.items()}); np.savez(BROUILLON + 'plan.npz', **S); return S
+    json.dump({'plan': plan, **json.load(open(BROUILLON + 'eau.json')), 'lac': {'centre': [-1 - cx, cz], 'niveau': NIVEAU_LAC, 'rive': rive}, 'sites': SITES_, 'arrivee': [ARRIVEE[0], float(H[int(ARRIVEE[1]) + N // 2, int(ARRIVEE[0]) + N // 2]), ARRIVEE[1]]}, open(BROUILLON + 'carte.json', 'w')); dis({k: len(v) for k, v in S.items()}); np.savez(BROUILLON + 'plan.npz', **S); return S
 
 
 if __name__ == '__main__': ecrit(np.load(BROUILLON + 'relief.npz'))

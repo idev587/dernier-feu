@@ -115,14 +115,14 @@ func remplis() -> void:
 	_infos.add_child(_heure)
 	var x := partie.exploration
 	_infos.add_child(Style.texte("Explorée à %d %%" % roundi(x.part() * 100.0), 20, Style.GRIS))
-	_infos.add_child(Style.texte("Lieux : %d sur %d" % [x.vus.size(), Exploration.LIEUX.size()], 20, Style.GRIS))
+	_infos.add_child(Style.texte("Lieux : %d sur %d" % [x.vus.size(), Exploration.lieux().size()], 20, Style.GRIS))
 	var liste := VBoxContainer.new()
 	liste.add_theme_constant_override("separation", 4)
 	_infos.add_child(liste)
-	for nom: String in Exploration.LIEUX:
+	for nom: String in Exploration.lieux():
 		if x.vus.has(nom):
-			liste.add_child(Style.texte(Exploration.LIEUX[nom][0], 19))
-	var reste := Exploration.LIEUX.size() - x.vus.size()
+			liste.add_child(Style.texte(Exploration.lieux()[nom][0], 19))
+	var reste := Exploration.lieux().size() - x.vus.size()
 	if reste > 0:
 		liste.add_child(Style.texte("%d à découvrir" % reste, 19, Color(1, 1, 1, 0.35)))
 	var aide := Style.texte("Molette : zoom.  Glisser : se déplacer.\nClic : poser ou enlever ton repère.", 17, Style.GRIS)
@@ -178,10 +178,10 @@ func sur_le_cadre(p: Vector3) -> Vector2:
 
 func _dessine() -> void:
 	var police := _dessus.get_theme_default_font()
-	for nom: String in Exploration.LIEUX:
+	for nom: String in Exploration.lieux():
 		if not partie.exploration.vus.has(nom) or nom == "depart":
 			continue
-		var l: Array = Exploration.LIEUX[nom]
+		var l: Array = Exploration.lieux()[nom]
 		var ou: Vector2 = sur_le_cadre(Vector3(l[1], 0, l[2]))
 		var large := police.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 		ou += Vector2(-large / 2.0, 6 if nom != "cratere" else 30)

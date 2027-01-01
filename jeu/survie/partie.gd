@@ -12,16 +12,16 @@ const OBJECTIFS := [
 	["Frappe un arbre pour avoir du bois  (clic gauche)", "bois", 5],
 	["Arrache des plantes pour avoir des fibres  (E, garde appuyé)", "fibre", 16],
 	["Ramasse des pierres, par terre ou sur un rocher  (E)", "pierre", 5],
-	["Fabrique une pioche  (Tab)", "fabriquer_pioche", 1],
+	["Fabrique une pioche  (B)", "fabriquer_pioche", 1],
 	["Vise le point qui brille quand tu frappes : il rapporte plus", "bon_coup", 5],
-	["Améliore une compétence  (Tab, puis Toi)", "competence", 1],
-	["Apprends le schéma de la hache  (Tab, puis Schémas)", "schema_hache", 1],
+	["Améliore une compétence  (B, puis Toi)", "competence", 1],
+	["Apprends le schéma de la hache  (B, puis Schémas)", "schema_hache", 1],
 	["Trouve du silex dans les pierres", "silex", 2],
-	["Fabrique une hache  (Tab)", "fabriquer_hache", 1],
+	["Fabrique une hache  (B)", "fabriquer_hache", 1],
 	["Bois dans l'eau douce : la rivière, le lac ou un étang  (E)", "boire", 1],
 	["Mange des baies ou des bananes  (F)", "manger", 1],
-	["Fais un feu de camp  (B)", "feu", 1],
-	["Pose ta première fondation  (B)", "fondation", 1],
+	["Fais un feu de camp  (G)", "feu", 1],
+	["Pose ta première fondation  (G)", "fondation", 1],
 	["Monte des murs et un toit", "murs", 5],
 	["Pose une parcelle et sème des graines", "semer", 1],
 	["Fabrique un seau et arrose tes cultures", "arroser", 1],
@@ -35,7 +35,7 @@ const OBJECTIFS := [
 	["Apprivoise une vache des plaines  (blé, maïs, carottes ou pommes)", "apprivoiser_vache", 1],
 	["Trais ta vache, le seau à la main  (E)", "traire", 1],
 	["Fais naître un petit : une femelle, un mâle, de la place et à manger", "naissance", 1],
-	["Tresse une corde  (Tab)", "fabriquer_corde", 1],
+	["Tresse une corde  (B)", "fabriquer_corde", 1],
 	["Construis un rouet et tisse du tissu", "fabriquer_tissu", 1],
 	["Couds-toi un chapeau, et mets-le  (clic droit)", "habit", 1],
 	["Fabrique une pelle et creuse de l'argile près de l'eau", "argile", 8],
@@ -78,6 +78,7 @@ var plan: Plan
 var progres: Progres
 var gisements: Gisements
 var carnets: Carnets
+var sites: Sites
 var largage: Largage
 var dernier_feu: DernierFeu
 var serie: Serie
@@ -154,6 +155,9 @@ func installe(monde_: Node3D) -> void:
 	carnets = Carnets.new()
 	carnets.partie = self
 	monde.add_child(carnets)
+	sites = Sites.new()
+	sites.partie = self
+	monde.add_child(sites)
 	largage = Largage.new()
 	largage.partie = self
 	monde.add_child(largage)
@@ -179,7 +183,7 @@ func installe(monde_: Node3D) -> void:
 	monde.add_child(exploration)
 	exploration.decouvert.connect(func(nom: String) -> void:
 		if nom != "depart":
-			tableau.annonce(Exploration.LIEUX[nom][0], "Nouveau lieu découvert  ·  %d sur %d" % [exploration.vus.size(), Exploration.LIEUX.size()])
+			tableau.annonce(Exploration.lieux()[nom][0], "Nouveau lieu découvert  ·  %d sur %d" % [exploration.vus.size(), Exploration.lieux().size()])
 			Sons.joue_ici(self, "page", -2.0)
 			a_fait("lieu"))
 
@@ -232,7 +236,7 @@ func installe(monde_: Node3D) -> void:
 	_joue_ici = true
 	cadeau_du_nouvel_an()
 	if _nouveau_systeme:
-		apres_l_accueil(4.0, func() -> void: tableau.annonce("Les schémas sont là", "Tab : dépense tes %d points de compétence et %d points de schéma" % [progres.points, progres.savoir]))
+		apres_l_accueil(4.0, func() -> void: tableau.annonce("Les schémas sont là", "B : dépense tes %d points de compétence et %d points de schéma" % [progres.points, progres.savoir]))
 
 
 ## Un message du début : il attend que l'écran titre soit fermé.
@@ -366,13 +370,41 @@ func _unhandled_input(e: InputEvent) -> void:
 	for i in Inventaire.BARRE:
 		if e.is_action_pressed("barre_%d" % (i + 1)):
 			utilise(i)
-	if e.is_action_pressed("manger"):
+	if e.is_action_pressed("manger") and not ouvre_devant():
 		mange_un_peu()
+	if e.is_action_pressed("ranger"):
+		range_ou_reprend()
+	for m: Array in [["suivre_une", "suis", false], ["suivre_toutes", "suis", true], ["rester_une", "reste", false], ["rester_toutes", "reste", true]]:
+		if e.is_action_pressed(m[0]):
+			betes.siffle(m[1], m[2])
 	if Touches.molette(e) != 0.0:
 		_molette += Touches.molette(e)
 		if absf(_molette) >= 1.0:
 			change_d_outil(int(signf(_molette)))
 			_molette = 0.0
+
+
+## F : ouvre ce qu'on regarde (coffre, feu, établi, bête, vieux coffre). Rend faux s'il n'y a rien à ouvrir.
+func ouvre_devant() -> bool:
+	var r := recolte
+	r.cherche(0.3)
+	if r.cible.get("quoi", "") in ["piece", "site"] or r.cible.get("quoi", "") == "bete" and is_instance_valid(r.cible.bete) and r.cible.bete.a.a_nous:
+		if r.cible.quoi == "bete":
+			fenetre.ouvre_une_bete(r.cible.bete.a)
+		else:
+			r.agit()
+		return true
+	return false
+
+
+var _range := -1                         # ce qu'on tenait avant de le ranger
+
+func range_ou_reprend() -> void:
+	if inventaire.choisi >= 0:
+		_range = inventaire.choisi
+		inventaire.choisit(inventaire.choisi)
+	elif _range >= 0 and inventaire.sac.cases[_range] != null and Objets.genre(inventaire.sac.cases[_range].quoi) == Objets.Genre.OUTIL:
+		inventaire.choisit(_range)
 
 
 # ---------------------------------------------------------------- se servir des objets
@@ -395,8 +427,8 @@ func utilise(i: int) -> void:
 			fenetre.ferme()
 			batir.ouvre(true, c.quoi)
 		Objets.Genre.GRAINE:
-			tableau.dit("Ça se sème dans une parcelle de culture  (B)")
-			fenetre.dis("Ça se sème dans une parcelle de culture (touche B).")
+			tableau.dit("Ça se sème dans une parcelle de culture  (G)")
+			fenetre.dis("Ça se sème dans une parcelle de culture (touche G).")
 		Objets.Genre.PLAN:
 			lis_un_plan(i)
 		Objets.Genre.HABIT:
@@ -469,7 +501,7 @@ func mange(i: int) -> void:
 		inventaire.sac.enleve_de(i)
 		progres.oublie()
 		fenetre.ferme()
-		tableau.annonce("Tu as tout oublié", "Tes points sont revenus : replace-les comme tu veux  (Tab)")
+		tableau.annonce("Tu as tout oublié", "Tes points sont revenus : replace-les comme tu veux  (B)")
 		Sons.joue_ici(self, "boire", 0.0, 0.9)
 		return
 	if not vie.avale(quoi):
@@ -901,7 +933,7 @@ func enregistre(tout_de_suite := false) -> void:
 		"place": joueur.global_position if vie.vivant else Carte.arrivee, "lacet": (joueur.get_node("Vue") as Vue).lacet, "vol": joueur.vol, "vivant": vie.vivant,
 		"vie": vie.donnees(), "sac": inventaire.sac.donnees(), "choisi": inventaire.choisi,
 		"batiments": batiments.donnees(), "coupes": coupes, "rocs": rocs, "fait": fait,
-		"ciel": Meteo.donnees(), "exploration": exploration.donnees(), "progres": progres.donnees(), "gisements": gisements.donnees(), "carnets": carnets.lus.keys(), "dernier_feu": dernier_feu.donnees(), "colis": largage.reste, "fonds": fonds.donnees(), "meteores": meteores.donnees(), "betes": betes.donnees(), "epingle": inventaire.epingle, "habits": inventaire.habits,
+		"ciel": Meteo.donnees(), "exploration": exploration.donnees(), "sites": sites.donnees(), "progres": progres.donnees(), "gisements": gisements.donnees(), "carnets": carnets.lus.keys(), "dernier_feu": dernier_feu.donnees(), "colis": largage.reste, "fonds": fonds.donnees(), "meteores": meteores.donnees(), "betes": betes.donnees(), "epingle": inventaire.epingle, "habits": inventaire.habits,
 		"plantes": plantes.filter(func(p: Vegetation.Plant) -> bool: return not coupes.has(Vector2(p.place.x, p.place.z))).map(func(p: Vegetation.Plant) -> Dictionary: return {"espece": p.espece, "place": p.place, "angle": p.angle, "taille": p.taille}),
 	}
 	var octets := var_to_bytes(d)
@@ -968,6 +1000,7 @@ func reprend() -> void:
 		apprend_ce_qu_on_a()
 		_nouveau_systeme = true
 	gisements.reprend(d.get("gisements", []))
+	sites.reprend(d.get("sites", {}))
 	for i: int in d.get("carnets", []):
 		carnets.lus[i] = true
 	dernier_feu.reprend(d.get("dernier_feu", {}))
