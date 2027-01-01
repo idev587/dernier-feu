@@ -133,7 +133,7 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 3. Publier : augmenter `config/version` dans `jeu/project.godot`, puis `python3 jeu/outils/publie.py "Ce qu'il y a de nouveau" --envoie`.
 
 ## Mise à jour chez Ilyass
-- Le lanceur lit la branche **`jeu`** de ce dépôt (public) : `version.json`, `jeu.pck` (change à chaque fois) et treize gros fichiers retéléchargés seulement si leur contenu change (`arbres`, `rochers`, `nature`, `flore`, `falaises`, `prehisto`, `rocs`, `geants`, `objets`, `loin_a`, `loin_b`, `sols`, `carte`). Il télécharge si l'empreinte a changé, sinon il lance le jeu. Rien à faire de son côté.
+- Le lanceur lit la branche **`jeu`** de ce dépôt (public) : `version.json`, `jeu.pck` (change à chaque fois) et quatorze gros fichiers retéléchargés seulement si leur contenu change (`arbres`, `rochers`, `nature`, `flore`, `falaises`, `prehisto`, `rocs`, `geants`, `objets` (formes et reliefs), `objets_b` (couleurs), `loin_a`, `loin_b`, `sols`, `carte`). Il télécharge si l'empreinte a changé, sinon il lance le jeu. Rien à faire de son côté.
 - `publie.py --envoie` remplace la branche `jeu` par un seul commit (pas d'historique, pour que le dépôt reste léger). Limite de GitHub : 100 Mo par fichier ; `arbres.pck` est déjà à 87 Mo, donc un nouveau groupe de modèles = un nouveau `.pck` (ajouter un preset dans `export_presets.cfg` et une ligne dans `GROS` de `publie.py`).
 - Son vrai bureau est `OneDrive\Bureau` (et non `Desktop`, qu'il ne voit pas).
 - Installé dans `%LOCALAPPDATA%\DernierFeu`. Garder Godot 4.6.3 tant que l'installateur n'est pas changé : le moteur du PC et celui des tests doivent être pareils.
