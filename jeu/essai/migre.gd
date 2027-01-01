@@ -11,6 +11,7 @@ func _initialize() -> void:
 	print("sac : ", partie.inventaire.sac.donnees(), "  objectif : ", partie.objectif())
 	print("place ", monde.get_node("Personnage").global_position, " / ", vieux.place, "  pièces ", partie.batiments.toutes().map(func(p): return p.quoi), " / ", vieux.batiments)
 	for i in 330: await process_frame
+	print("guide : ", partie.betes.guide(), "  repères ", partie.reperes().size())
 	print("annonce : ", partie.tableau._annonce.get_children().map(func(l): return l.text) if is_instance_valid(partie.tableau._annonce) else "aucune")
 	partie.enregistre(true); var d := Partie.lis(); print("ré-enregistré : ", d.version, " ", d.progres.niveau, " ", d.progres.connus)
 	Partie.sauve = false

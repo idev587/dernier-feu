@@ -1215,6 +1215,36 @@ func coeurs(a: Animal) -> void:
 
 # ---------------------------------------------------------------- la carte et la sauvegarde
 ## Ce qu'on voit sur la carte : les troupeaux croisés, et nos bêtes.
+## Où trouver sa première poule, puis sa première vache : la boussole montre le troupeau le plus proche, jusqu'à ce qu'on en ait une.
+func guide() -> Array:
+	var l := []
+	for espece: String in ["poule", "vache"]:
+		if partie.fait.has("apprivoiser_" + espece):
+			continue
+		if not partie.fait.has("guide_" + espece):
+			if partie.objectif_en_cours() != ("apprivoiser" if espece == "poule" else "apprivoiser_vache"):
+				continue
+			partie.fait["guide_" + espece] = 1
+		var t := troupeau_proche(espece, partie.joueur.global_position)
+		if t != null:
+			l.append([espece, t.centre, Color(1, 0.96, 0.86)])
+	return l
+
+
+func troupeau_proche(espece: String, ou: Vector3) -> Troupeau:
+	var mieux: Troupeau = null
+	for t in troupeaux:
+		if t.espece == espece and t.partis.size() < t.combien and (mieux == null or t.centre.distance_squared_to(ou) < mieux.centre.distance_squared_to(ou)):
+			mieux = t
+	return mieux
+
+
+## Une partie commencée avant les animaux : on montre tout de suite où ils sont.
+func presente() -> void:
+	partie.fait["guide_poule"] = 1
+	partie.fait["guide_vache"] = 1
+
+
 func signes() -> Array:
 	var l := []
 	for t in troupeaux:

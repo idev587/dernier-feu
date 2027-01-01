@@ -57,7 +57,7 @@ const RACES := {
 }
 # Les races de poules : corps, camail (cou), queue de la poule ; puis les mêmes pour le coq ; puis barres, liseré, reflets ; combien on en voit
 const PLUMAGES := {
-	"Rousse": [Color("975635"), Color("b26f43"), Color("573121"), Color("763825"), Color("d2934c"), Color("141413"), 0.0, 0.0, 0.0, 5.0],
+	"Rousse": [Color("8f5c41"), Color("a97451"), Color("533428"), Color("703f2f"), Color("c7955d"), Color("131312"), 0.0, 0.0, 0.0, 5.0],
 	"Blanche": [Color("e5e2db"), Color("ebe8e1"), Color("dfdbd2"), Color("e5e2db"), Color("ede9e2"), Color("dfdbd2"), 0.0, 0.0, 0.0, 3.0],
 	"Noire": [Color("191716"), Color("1b1817"), Color("161514"), Color("191716"), Color("1c1a19"), Color("141413"), 0.0, 0.0, 1.0, 2.5],
 	"Coucou": [Color("868481"), Color("868481"), Color("73716d"), Color("8a8885"), Color("959491"), Color("73716d"), 1.0, 0.0, 0.0, 2.5],

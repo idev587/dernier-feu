@@ -26,6 +26,6 @@ void fragment() {
 	ROUGHNESS = mix(mix(0.62, 0.42, motif.w), 0.85, COLOR.a) - etat.x * 0.2;
 	SPECULAR = mix(0.35, 0.10, COLOR.a);
 	METALLIC = etat.w * 0.45;
-	BACKLIGHT = c * mix(0.25, 0.55, COLOR.a);
+	BACKLIGHT = c * mix(0.10, 0.34, COLOR.a);
 	EMISSION = vec3(0.9, 0.8, 0.5) * etat.z * 0.03;
 }

@@ -686,6 +686,10 @@ func a_fait(quoi: String, combien := 1, valeur := 0.0) -> void:
 			Sons.joue_ici(self, "ecrit")
 
 
+func objectif_en_cours() -> String:
+	return OBJECTIFS[_etape][1] if _etape < OBJECTIFS.size() else ""
+
+
 func objectif() -> String:
 	if _etape >= OBJECTIFS.size():
 		return ""
@@ -733,6 +737,7 @@ func reperes() -> Array:
 		l.append(["feu", dernier_feu.global_position, Color(1.0, 0.55, 0.22)])
 	if exploration.repere != Vector3.INF:
 		l.append(["repere", exploration.repere, Color(0.55, 0.85, 1.0)])
+	l.append_array(betes.guide())
 	return l
 
 
@@ -970,6 +975,9 @@ func reprend() -> void:
 	fonds.reprend(d.get("fonds", []))
 	meteores.reprend(d.get("meteores", {}))
 	betes.reprend(d.get("betes", {}))
+	if not d.has("betes") and not _nouveau_systeme:       # une partie d'avant les animaux : on les lui présente
+		betes.presente()
+		apres_l_accueil(5.0, func() -> void: tableau.annonce("Il y a des bêtes sur l'île", "Des vaches et des poules : suis les signes de la boussole. Approche accroupi (C), et donne-leur à manger (E)"))
 
 	# Les arbres coupés ne sont plus là, ceux qu'on a plantés y sont.
 	var coupes := {}

@@ -20,19 +20,6 @@ const LISTE := [
 	{"quoi": "foin", "cout": {"fibre": 8, "ble": 1}, "combien": 2, "ou": "main", "duree": 1.0},
 	{"quoi": "grain", "cout": {"ble": 1, "graine_ble": 1}, "combien": 3, "ou": "main", "duree": 1.0},
 	{"quoi": "caisse_vide", "cout": {"planche": 16, "corde": 2}, "ou": "main", "duree": 3.0},
-	{"quoi": "appat", "cout": {"narcotique": 1, "ble": 2, "baies": 3}, "ou": "mortier", "duree": 2.5},
-	{"quoi": "cloche", "cout": {"lingot": 2, "corde": 1}, "ou": "etabli", "duree": 4.0},
-	{"quoi": "oeuf_plat", "cout": {"oeuf": 1}, "ou": "feu", "duree": 2.0},
-	{"quoi": "steak", "cout": {"viande": 1}, "ou": "feu", "duree": 3.0},
-	{"quoi": "poulet_roti", "cout": {"volaille": 1}, "ou": "feu", "duree": 4.0},
-	{"quoi": "beurre", "cout": {"lait": 2}, "ou": "mortier", "duree": 2.5},
-	{"quoi": "fromage", "cout": {"lait": 3}, "ou": "sechoir", "duree": 6.0},
-	{"quoi": "omelette", "cout": {"oeuf": 3, "oignon": 1, "beurre": 1}, "ou": "feu", "duree": 4.0},
-	{"quoi": "crepes", "cout": {"oeuf": 2, "lait": 1, "farine": 2, "beurre": 1}, "combien": 2, "ou": "feu", "duree": 4.0},
-	{"quoi": "flan", "cout": {"oeuf": 2, "lait": 2, "baies": 3}, "ou": "four", "duree": 5.0},
-	{"quoi": "boeuf_carottes", "cout": {"viande": 2, "carotte": 3, "oignon": 1}, "ou": "marmite", "duree": 7.0},
-	{"quoi": "veste_cuir", "cout": {"cuir": 8, "corde": 3, "tissu": 2}, "ou": "rouet", "duree": 6.0},
-	{"quoi": "chapeau_plume", "cout": {"tissu": 3, "plume": 6, "cuir": 1}, "ou": "rouet", "duree": 4.0},
 
 	{"quoi": "tissu", "cout": {"fibre": 20}, "ou": "rouet", "duree": 2.5},
 	{"quoi": "chapeau", "cout": {"tissu": 3, "corde": 1}, "ou": "rouet", "duree": 4.0},
@@ -110,6 +97,21 @@ const LISTE := [
 	{"quoi": "charbon", "cout": {"planche": 2}, "ou": "feu", "duree": 3.0},
 
 	{"quoi": "compost", "cout": {"fibre": 6, "baies": 4}, "ou": "compost", "duree": 5.0},
+
+	# la ferme
+	{"quoi": "appat", "cout": {"narcotique": 1, "ble": 2, "baies": 3}, "ou": "mortier", "duree": 2.5},
+	{"quoi": "cloche", "cout": {"lingot": 2, "corde": 1}, "ou": "etabli", "duree": 4.0},
+	{"quoi": "oeuf_plat", "cout": {"oeuf": 1}, "ou": "feu", "duree": 2.0},
+	{"quoi": "steak", "cout": {"viande": 1}, "ou": "feu", "duree": 3.0},
+	{"quoi": "poulet_roti", "cout": {"volaille": 1}, "ou": "feu", "duree": 4.0},
+	{"quoi": "beurre", "cout": {"lait": 2}, "ou": "mortier", "duree": 2.5},
+	{"quoi": "fromage", "cout": {"lait": 3}, "ou": "sechoir", "duree": 6.0},
+	{"quoi": "omelette", "cout": {"oeuf": 3, "oignon": 1, "beurre": 1}, "ou": "feu", "duree": 4.0},
+	{"quoi": "crepes", "cout": {"oeuf": 2, "lait": 1, "farine": 2, "beurre": 1}, "combien": 2, "ou": "feu", "duree": 4.0},
+	{"quoi": "flan", "cout": {"oeuf": 2, "lait": 2, "baies": 3}, "ou": "four", "duree": 5.0},
+	{"quoi": "boeuf_carottes", "cout": {"viande": 2, "carotte": 3, "oignon": 1}, "ou": "marmite", "duree": 7.0},
+	{"quoi": "veste_cuir", "cout": {"cuir": 8, "corde": 3, "tissu": 2}, "ou": "rouet", "duree": 6.0},
+	{"quoi": "chapeau_plume", "cout": {"tissu": 3, "plume": 6, "cuir": 1}, "ou": "rouet", "duree": 4.0},
 ]
 const REMEDES := ["potion_force", "potion_plume", "potion_chat", "baume", "narcotique", "stimulant", "potion_souffle", "elixir", "potion_oubli"]
 

@@ -298,7 +298,7 @@ func agriculture() -> void:
 	await touche("interagir"); await attends(0.3)
 	verifie("récolté", n("ble") > b + 5, n("ble") - b)
 	var feu: Piece = partie.batiments.libres.filter(func(q): return q.quoi == "feu")[0]
-	partie.fenetre.ouvre(feu); await attends(0.1); partie.fenetre.fabrique(Recettes.de("feu")[0]); partie.fenetre.ferme()
+	partie.fenetre.ouvre(feu); await attends(0.1); partie.fenetre.fabrique(Recettes.de("feu").filter(func(r): return r.quoi == "pain")[0]); partie.fenetre.ferme()
 	await attends(6.5)
 	verifie("du pain", n("pain") == 1, etat())
 	partie.vie.faim = 30.0
