@@ -7,7 +7,11 @@ func _initialize() -> void:
 func joue() -> void:
 	allege_les_shaders('res://monde')
 	allege_les_shaders('res://survie')
-	Partie.sauve = false
+	Partie.sauve = OS.has_environment("SAUVE")      # SAUVE=/jeu/.essais/partie.save : ouvre une vraie partie
+	if Partie.sauve:
+		var f := FileAccess.open(Partie.FICHIER, FileAccess.WRITE)
+		f.store_buffer(FileAccess.get_file_as_bytes(OS.get_environment("SAUVE")))
+		f.close()
 	# Le ciel d'abord (il a besoin d'être vraiment dessiné), puis on le fige. CIEL=2048 pour la vraie finesse.
 	# HEURE=21.5 GRIS=1 : l'heure et la pluie de la photo
 	Journee.arrete = true

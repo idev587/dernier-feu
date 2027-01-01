@@ -97,7 +97,7 @@ func page_des_reglages() -> VBoxContainer:
 	choix(p, "Secousses de la caméra", ["Oui", "Non"], 0 if Options.secousses else 1, func(i: int) -> void: Options.secousses = i == 0)
 	choix(p, "Images par seconde", ["Cachées", "Affichées"], 1 if Options.compteur else 0, func(i: int) -> void: Options.compteur = i == 1)
 	p.add_child(bouton("Retour", func() -> void: change_de_page(false)))
-	var merci := Style.texte("Bruit des vagues : Luftrum (freesound.org, CC BY), retouché par Porrumentzio", 15, Color(1, 1, 1, 0.38))
+	var merci := Style.texte("Bruit des vagues : Luftrum (freesound.org, CC BY), retouché par Porrumentzio   ·   Titre : police Cinzel (OFL)", 15, Color(1, 1, 1, 0.38))
 	merci.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(merci)
 	return p

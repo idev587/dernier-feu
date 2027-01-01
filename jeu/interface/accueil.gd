@@ -123,13 +123,16 @@ func cherche_la_vue() -> void:
 	_place = tete
 	_lacet = monde.personnage.get_node("Vue").lacet
 	var soleil: Vector3 = Journee.lumieres().astre
+	var dedans: bool = monde.partie.batiments.a_l_abri(tete)      # il dort chez lui : on regarde sa maison de dehors
 	for k in 25:
-		var rayon := 0.0 if k == 0 else 7.0 if k < 13 else 13.0
+		if dedans and k == 0:
+			continue
+		var rayon := 0.0 if k == 0 else (7.0 if k < 13 else 13.0) + (6.0 if dedans else 0.0)
 		var v := Vector2.from_angle(k * TAU / 12.0) * rayon
 		for haut: float in [1.9, 4.2]:
 			var p := Vector3(tete.x + v.x, 0, tete.z + v.y)
 			p.y = maxf(Carte.hauteur(p.x, p.z), Carte.eau(p.x, p.z)) + haut
-			if monde.partie.batiments.a_l_abri(p) or not libre(tete, p) and k > 0 or libre(p, p + Vector3.UP * 2.0) == false:
+			if monde.partie.batiments.a_l_abri(p) or k > 0 and not dedans and not libre(tete, p) or not libre(p, p + Vector3.UP * 2.0):
 				continue
 			var notes: Array[float] = []
 			for i in 24:
@@ -144,6 +147,7 @@ func cherche_la_vue() -> void:
 
 func libre(a: Vector3, b: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	q.hit_from_inside = true
 	return monde.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
@@ -155,6 +159,10 @@ func note(p: Vector3, lacet: float, soleil: Vector3) -> float:
 	var n := minf(loin, 45.0) / 45.0 * 2.0
 	if t and t.collider is Piece and loin > 6.0:          # sa maison
 		n += 2.2
+	for cote: float in [-0.34, -0.20, -0.09, 0.09, 0.20, 0.34]:      # pas de tronc en plein milieu de l'image
+		var e := d.rotated(Vector3.UP, cote)
+		if not libre(p, p + e * 5.5):
+			n -= 0.55
 	# l'horizon : une belle montagne monte entre 3 et 16 degrés
 	var angle := -10.0
 	for m: float in [60.0, 110.0, 190.0, 320.0, 520.0, 800.0]:

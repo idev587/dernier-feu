@@ -49,7 +49,7 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
   - *Vol* (`Personnage.vole`, P) : on va où on regarde, Espace monte, Ctrl ou C descend, Maj 48 m/s ; ne fatigue pas, on retombe sans se faire mal, gardé dans la sauvegarde ; la fluidité mesurée en vol ne baisse pas les réglages.
   - *Jouabilité* : E sur un rocher donne des pierres, E sur le bois mort des planches ; cercle clair autour de la plante visée ; barre de solidité ; F mange ; boussole avec la maison et le sac perdu (`interface/boussole.gd`) ; « Ranger » et « Tout déposer » ; clic gardé pour bâtir en série ; ce qui déborde du sac tombe par terre au lieu de disparaître ; objectifs avec compte (5/16).
   - *Bugs* : escalier infranchissable en haut, coffre qui flottait quand on enlevait son plancher, joueur coincé dans la fondation posée sous ses pieds, fantôme de construction caché derrière un mur, sac ouvert par Alt+Tab, souris bloquée pendant le retour après la mort.
-  - *Fluidité* : MSAA 2× (4× avant) ; `fluidite.txt` plus détaillé ; `banc.txt` : ce que coûte chaque effet sur son PC, mesuré une fois par version pendant le chargement. À lire avec `device_stage_files` (dossier connecté en lecture) avant de toucher aux graphismes.
+  - *Fluidité* : MSAA 2× (4× avant ; remplacé par FSR 2 en V16) ; `fluidite.txt` plus détaillé ; `banc.txt` : ce que coûte chaque effet sur son PC, mesuré une fois par version pendant le chargement. À lire avec `device_stage_files` (dossier connecté en lecture) avant de toucher aux graphismes.
   Avis d'Ilyass sur la V12 : jouable, il a signalé la caméra. À confirmer par lui : la fluidité, les sons (doux exprès), la difficulté.
 - **V13** (31 déc.) : « rajoute tout ce que tu peux rajouter, comme une mise à jour qu'un jeu ferait », **toujours sans animaux**. Publiée par morceaux. Il a d'abord demandé une baie visible dans la main, puis « non, oublie, garde comme c'était ».
   - *Jour et nuit* (`monde/ciel/journee.gd`) : jour 21 min, nuit 8 min. Une seule lumière à ombres sert pour le soleil puis la lune. Tout passe par les valeurs globales `jour`, `soleil_vrai`, `lune`, `vers_soleil`, `pluie` ; `Journee.lumieres(heure, gris)` donne toutes les couleurs. Le soleil reste assez près de la place où les ombres du relief ont été calculées ; `pluie.w` les efface quand il s'en éloigne.
@@ -80,11 +80,20 @@ On n'ajoute **rien** qu'il n'a pas demandé pour l'étape en cours.
   - *Apprendre sur place* : le bouton « Apprendre » est dans la liste des recettes, et E dans la barre de construction. Réparer un outil à l'établi ou à la forge.
   - Une pièce ne doit jamais porter le nom d'un acte de `Progres.GAINS` ou d'un objectif (d'où `plante_pot` et pas `plante`).
   - Essai : `gdl /jeu --fixed-fps 60 -s res://essai/neuf.gd [-- catalogue habits …]` ; photos : `gvillage,0,-60` puis `gva,x,y,z,lacet,tangage` dans `joue`.
+- **V16** (1er janv. 2027) : « améliore dernière fois les graphismes pour finalement rendre cela vraiment comme un real vrai jeu, regarde aussi une dernière fois les derniers bugs ».
+  - *Image* (`fluidite.gd`) : calculée à 80 % (72, 64, 56 aux niveaux plus légers) puis agrandie et lissée par **FSR 2** avec les images d'avant ; plus de MSAA ni de SMAA. Plus net, plus stable, bien plus léger. Le jeu remonte d'un niveau tout seul après une minute au-dessus de 78 images par seconde (un niveau raté deux fois n'est plus essayé).
+  - *Feuillages* : découpés net (`ALPHA_SCISSOR_THRESHOLD`, **plus d'`alpha_to_coverage`**), donc dessinés avec le reste : l'eau les reflète et l'ombre des creux les voit. Sans FSR 2, leurs bords seraient en escalier.
+  - *Sol* (`terrain.gdshader`) : vrai relief à moins de 13 m (`enfonce`, suit le regard jusqu'au fond des creux), rives mouillées (`carte_eau`, `niveau_de_l_eau`), feuilles mortes sous les arbres (`litiere.gd`, tout se décide sur la carte graphique).
+  - *Lumière* : rayons dans tous les bois (`sous_les_arbres`), brume du matin, verts de feuille au lieu de jaune citron (`Teintes.regle`), rameaux groupés en boules claires et sombres, troncs sombres au fond des bois, intérieurs moins éclairés. **L'ombre du joueur** par terre (`silhouette.gd`, calque 4).
+  - *Présentation* : **écran titre** (`interface/accueil.gd` : l'île en vrai derrière, au meilleur point de vue près du joueur), écran de chargement avec trois tableaux (`interface/fonds/`, de vraies vues du jeu) et des astuces, jauges plus fines. `Accueil.voulu` est mis par `chargement.gd` : les essais ne voient pas l'écran titre.
+  - *Ombres* : les troncs faisaient 2,4 des 7 millions de triangles ; ce sont maintenant des formes simplifiées, rentrées de 4,5 cm (`OmbreDuBois0/1`, `forme_de_l_ombre`) : 0,6 million.
+  - *Bugs* : fumée du volcan, embruns, neige et poussière brillaient en pleine nuit (`Journee.suit(matière)` pour toute matière sans éclairage) ; messages du début perdus derrière l'écran titre (`Partie.apres_l_accueil`).
+  - Essai : `gdl /jeu --fixed-fps 60 -s res://essai/accueil.gd`.
 - **À proposer ensuite, sans l'ajouter d'office** : animaux, froid, radeau.
 - **Décidé par Ilyass pour plus tard, ne pas l'ajouter avant qu'il le demande** :
   - des **zones plus difficiles** sur la map. (Règle qui reste : les arbres **ne repoussent pas** tout seuls, on replante leurs graines.)
 - On ne frappe pas le tronc couché : il y a pensé, puis il a dit que c'était très bien comme ça.
-- Pas encore fait, à proposer sans l'ajouter d'office : jambes et ombre du corps.
+- Pas encore fait, à proposer sans l'ajouter d'office : voir ses jambes.
 
 ## Le jeu visé (idée validée, on y va petit à petit)
 Une île infectée : ramasser, fabriquer, bâtir sa base, tenir la nuit contre des hordes, boss, créatures à dompter.
@@ -156,6 +165,8 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 - Les essais sans fenêtre n'ont pas de souris capturée : `Touches.essai = true`. `Vie.invincible` et `Partie.sauve = false` pour les essais de marche.
 
 ## Pièges connus
+- **FSR 2** compare chaque image à la précédente. Une chose qui saute d'un coup (carreau de sol ou d'herbe qu'on replace devant) : `RenderingServer.instance_teleport(noeud.get_instance())`. Un `MultiMesh` qu'on remplit de nouveau : remettre `instance_count` à 0 avant, sinon chaque plante semble venir de la place d'une autre.
+- Photos : `IMAGES=9` images par photo (il en faut plusieurs avec FSR 2), `ECHELLE=0.6` va plus vite, `LISSE=non` sans FSR 2, `!0.7` fait tourner la caméra pendant la photo (pour voir les traînées), `SANS=ecran,bras` cache l'interface et les mains, `ACCUEIL=1` montre l'écran titre. Attendre 1,5 s après une téléportation : la brume et l'œil gardent la mémoire de l'endroit d'avant.
 - Photos : `HEURE=22 GRIS=1 joue …`, ou dans le scénario `q22.5` et `q14:1` (pluie) pour changer d'heure sans relancer (compter 25 s) ; `RM` carte, `Rr` réglages. Dans les essais, `Journee.arrete = true` fige l'heure.
 - Une flamme (mélange additif) doit avoir `render_priority` plus grand que l'eau, sinon la rivière derrière elle l'efface.
 - Tout ce qui est seulement affiché doit laisser passer la souris (`Touches.laisse_passer(noeud)`) : un `Panel` arrête la souris par défaut, et la caméra se bloque. Ne jamais utiliser `Viewport.gui_disable_input` : il coupe aussi les touches du jeu.
@@ -178,7 +189,6 @@ Code aéré et commenté en français (il est étudiant en génie logiciel).
 - `gdl /jeu --fixed-fps 60 -s res://essai/pas.gd` mesure les déplacements (départ, arrêt, secousses de la vue).
 - Sans images : `gdl /jeu --fixed-fps 60 -s res://essai/marche.gd` (court, nage, abat toutes les espèces sur une pente) et `gdl /jeu -s res://essai/flore.gd` (ce qui pousse dans chaque biome).
 - Godot agrandit les étages d'une `Texture2DArray` à la puissance de 2 suivante : préparer les planches en 512, 1024 ou 2048.
-- Les feuillages (alpha_to_coverage) sont dessinés dans la passe transparente : l'eau ne les voit pas dans l'image de l'écran, d'où le vert de remplacement dans `eau.gdshader`.
 - Un reflet de soleil sur une surface trop lisse (rugosité < 0,1) peut devenir infini : point noir avec un halo blanc.
 - Un nœud dont le shader utilise `instance uniform` doit avoir les mêmes `instance_index` dans tous ses shaders.
 - `cull_disabled` retourne la normale des faces arrière : pour une plante, remettre `NORMAL` vers le haut dans `fragment()`.
