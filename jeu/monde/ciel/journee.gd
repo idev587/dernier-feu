@@ -176,6 +176,7 @@ func regle(tout := false) -> void:
 		var bouge: bool = d.soir > 0.02 or (gris > 0.02 and gris < 0.98)
 		_reveil = 3.0 if bouge else 20.0
 		_ciel.set_shader_parameter("reveil", randf())
+		Fluidite.fait("reflets")
 
 
 func annonce() -> void:

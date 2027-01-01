@@ -124,7 +124,7 @@ func sous_la_surface(yeux: Vector3, delta: float) -> void:
 	if dedans:
 		var fond := clampf((surface - yeux.y) / 14.0, 0.0, 1.0)
 		var jour: float = maxf(Journee.lumieres().jour, 0.10)
-		reglages.fog_density = lerpf(0.062, 0.100, fond)
+		reglages.fog_density = lerpf(0.062, 0.100, fond) * (0.42 if partie.inventaire.habit("vue") > 0.0 else 1.0)      # avec un masque, on voit loin
 		reglages.fog_light_color = Color(0.105, 0.40, 0.43).lerp(Color(0.035, 0.175, 0.235), fond) * jour
 		_souffle -= delta
 		if _souffle <= 0.0:
@@ -168,6 +168,9 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 		clarte = lerpf(3.0, 4.6, journee._dernier.jour)
 	if Journee.nuit():                                     # la nuit, l'ombre des arbres ne compte plus
 		ouverture = lerpf(ouverture, 1.0, 0.6)
+		if partie and partie.vie.effets.has("nuit"):       # potion du chat
+			ouverture *= 2.1
+			clarte *= 3.2
 	ouverture *= journee.exposition
 	clarte *= journee.ambiante
 	if delta > 0.0 and EXPOSITION * ouverture < reglages.tonemap_exposure:      # en sortant au soleil, l'œil se referme vite

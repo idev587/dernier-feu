@@ -1,8 +1,10 @@
 class_name Flambeau
 extends Node3D
-## Le feu au bout de la torche qu'on tient : une flamme, et une lumière chaude qui vacille autour de nous.
+## Le feu au bout de la torche qu'on tient : une flamme, et une lumière chaude qui vacille autour de nous. Sert aussi à la lampe tempête.
 
 const PORTEE := 22.0
+
+var lampe := false                      # une petite flamme derrière son verre, mais une belle lumière, bien calme
 
 var _flamme: MeshInstance3D
 var _lumiere: OmniLight3D
@@ -14,7 +16,7 @@ var _recul := 0.0
 
 func _ready() -> void:
 	name = "Flambeau"
-	position = Vector3(0.003, 0.335, 0)
+	position = Vector3(0.003, 0.335, 0) if not lampe else Vector3(0.0, 0.115, 0.0)
 	_flamme = MeshInstance3D.new()
 	_flamme.mesh = Foyer.forme()
 	_flamme.layers = 2
@@ -28,7 +30,7 @@ func _ready() -> void:
 	add_child(_flamme)
 	_lumiere = OmniLight3D.new()
 	_lumiere.light_color = Color(1.0, 0.72, 0.44)
-	_lumiere.omni_range = PORTEE
+	_lumiere.omni_range = PORTEE * (1.35 if lampe else 1.0)
 	_lumiere.omni_attenuation = 1.0
 	_lumiere.light_specular = 0.35
 	_lumiere.top_level = true
@@ -52,13 +54,15 @@ func _process(delta: float) -> void:
 	if not _lumiere.visible:
 		return
 	var camera := get_viewport().get_camera_3d()
-	_flamme.global_basis = Basis.from_scale(Vector3(0.115, 0.215, 0.115))        # la flamme monte toujours droit vers le ciel
+	_flamme.global_basis = Basis.from_scale(Vector3(0.115, 0.215, 0.115) if not lampe else Vector3(0.022, 0.052, 0.022))        # la flamme monte toujours droit vers le ciel
 	# la lumière part d'un peu plus haut que la main : le sol devant nous est éclairé, pas seulement le bras
 	# contre un mur, elle recule : sinon il serait tout blanc
 	var devant: float = (camera.get_parent() as Vue).frappe.devant if camera.get_parent() is Vue else 9.0
 	_recul = move_toward(_recul, 1.0 if devant < 1.2 else 0.0, delta * 4.0)
 	_lumiere.global_position = camera.global_position + camera.global_basis * Vector3(0.30, 0.30, lerpf(-0.95, 0.10, _recul))
 	var vacille := 1.0 + 0.08 * sin(_t * 11.0) + 0.07 * sin(_t * 17.3 + 1.0) + 0.06 * sin(_t * 5.1)
+	if lampe:
+		vacille = lerpf(1.0, vacille, 0.25) * 1.25
 	_lumiere.light_energy = _force * lerpf(8.5, 5.0, _recul) * vacille * lerpf(1.0, 0.25, Journee.lumieres().jour)
 	_pour_les_bras.global_position = global_position + camera.global_basis * Vector3(-0.05, 0.10, 0.10)
 	_pour_les_bras.light_energy = _force * 0.55 * vacille * lerpf(1.0, 0.4, Journee.lumieres().jour)

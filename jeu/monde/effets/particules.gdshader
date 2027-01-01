@@ -4,6 +4,7 @@ shader_type particles;
 
 uniform vec3 boite = vec3(0.05);        // demi-taille de la zone de départ
 uniform vec3 direction = vec3(0.0, 1.0, 0.0);
+uniform float plat = 1.0;               // feux d'artifice : 0, une couronne au lieu d'une boule
 uniform float ouverture = 0.7;          // 0 : tout droit, 1 : dans tous les sens
 uniform vec2 vitesse = vec2(1.0, 3.0);
 uniform vec2 taille = vec2(0.6, 1.3);
@@ -37,6 +38,7 @@ void start() {
 	uint n = NUMBER * 7U + RANDOM_SEED;
 	vec3 a = vec3(h(n), h(n + 1U), h(n + 2U)) * 2.0 - 1.0;
 	vec3 b = normalize(vec3(h(n + 3U), h(n + 4U), h(n + 5U)) * 2.0 - 1.0 + 0.001);
+	b = plat < 1.0 ? normalize(vec3(b.x, b.y * plat, b.z)) : b;
 	float g = mix(taille.x, taille.y, h(n + 6U));
 	mat3 r = nuage ? mat3(1.0) : autour(b, h(n + 7U) * 6.28);
 	TRANSFORM = mat4(vec4(r[0] * g, 0.0), vec4(r[1] * g, 0.0), vec4(r[2] * g, 0.0), vec4((EMISSION_TRANSFORM * vec4(a * boite, 1.0)).xyz, 1.0));

@@ -442,7 +442,7 @@ func dessine_le_chantier() -> void:
 	touches.alignment = BoxContainer.ALIGNMENT_CENTER
 	touches.add_theme_constant_override("separation", 10)
 	colonne.add_child(touches)
-	for t: Array in [["Molette", "choisir"], ["1 à 5", "famille"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
+	for t: Array in [["Molette", "choisir"], ["1 à 9", "rayon"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
 		touches.add_child(Style.touche(t[0], 16))
 		touches.add_child(Style.ombre(Style.texte(t[1] + "    ", 17, Color(1, 1, 1, 0.80))))
 
@@ -537,7 +537,13 @@ func montre_la_famille(f: int, choisie: String) -> void:
 		var ferme := not partie.progres.connait(l[k])
 		_pieces[k].add_theme_stylebox_override("panel", Style.bordee(Style.CASE_VIVE if ici else Style.CASE, Style.AMBRE if ici else Color(1, 1, 1, 0), 10, 2))
 		(_pieces[k].get_child(0) as CanvasItem).modulate = Color(0.35, 0.36, 0.40, 0.75) if ferme else Color.WHITE
-		(_pieces[k].get_child(1) as Label).text = "niv. %d" % Schemas.fiche(Schemas.pour(l[k])).niveau if ferme else ""
+		var mot := _pieces[k].get_child(1) as Label
+		var s := Schemas.fiche(Schemas.pour(l[k]))
+		var pret: bool = ferme and partie.progres.refus(s.cle) == ""
+		mot.text = "" if not ferme else "%d pts" % s.points if pret else "niv. %d" % s.niveau if partie.progres.niveau < s.niveau else "fermé"
+		mot.add_theme_color_override("font_color", Style.AMBRE if pret else Style.BLANC)
+		if pret:
+			(_pieces[k].get_child(0) as CanvasItem).modulate = Color(0.72, 0.73, 0.78, 0.9)
 
 
 ## « 12/16 » avec l'image de chaque matériau ; en rouge ce qui manque.
@@ -602,7 +608,7 @@ func _process(delta: float) -> void:
 	_niveau.visible = _xp.visible
 	var g := partie.progres
 	_xp.value = lerpf(_xp.value, g.xp / Progres.palier(g.niveau), 1.0 - exp(-6.0 * delta))
-	_niveau.text = "Niv. %d%s" % [g.niveau, "   ·   Tab : %d point%s" % [g.points, "s" if g.points > 1 else ""] if g.points > 0 else "   ·   Tab : un schéma" if _a_apprendre else ""]
+	_niveau.text = "Niv. %d%s" % [g.niveau, "   ·   Tab : %d point%s" % [g.points, "s" if g.points > 1 else ""] if g.points > 0 else "   ·   Tab : %d points de schéma à dépenser" % g.savoir if _a_apprendre else ""]
 
 	var lunette := (partie.joueur.get_node("Vue") as Vue).longue_vue
 	_lunette.visible = lunette > 0.02
@@ -625,7 +631,7 @@ func _process(delta: float) -> void:
 			_invite_ligne.visible = _invite_ligne.text != ""
 			_invite.get_child(0).visible = c.piece.quoi != "jeune"
 		else:
-			_invite.get_child(0).visible = c.quoi != "gisement"
+			_invite.get_child(0).visible = not c.quoi in ["gisement", "sol"]
 			if c.get("ligne", "") != "":
 				_invite_ligne.text = c.ligne
 				_invite_ligne.visible = true
@@ -634,7 +640,7 @@ func _process(delta: float) -> void:
 	if partie.batir.ouvert:
 		var refus: String = partie.batir.choix.refus if partie.batir.choix else ""
 		_piece_aide.text = refus if refus != "" else Objets.aide(partie.batir.graine) if partie.batir.graine != "" else Pieces.FICHES[partie.batir.quoi()].aide
-		_piece_aide.add_theme_color_override("font_color", Color(1.0, 0.62, 0.54) if refus != "" else Color(1, 1, 1, 0.80))
+		_piece_aide.add_theme_color_override("font_color", Style.AMBRE if refus.begins_with("E : ") else Color(1.0, 0.62, 0.54) if refus != "" else Color(1, 1, 1, 0.80))
 
 	_demonte.visible = partie.batir.demonte > 0.02
 	_demonte.value = partie.batir.demonte

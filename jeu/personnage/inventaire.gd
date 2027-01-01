@@ -7,6 +7,7 @@ signal en_main(quoi: String)                                # l'outil tenu n'est
 signal casse(quoi: String)                                  # l'outil s'est usé jusqu'au bout
 signal plein
 signal fabriquee(quoi: String, qualite: int)
+signal habille                          # on a mis ou enlevé un habit
 signal deborde(quoi: String, combien: int)                  # pas de place pour quelque chose qu'on a payé ou récolté
 
 const BARRE := 9
@@ -20,6 +21,8 @@ var poids := 0.0
 var poids_max := 120.0
 var adresse := 1.0                      # artisanat : on fabrique plus vite
 var epingle := ""                       # ce qu'on veut fabriquer ou construire : son prix reste affiché à l'écran
+
+var habits := {}                        # ce qu'on porte : endroit → l'habit (voir Objets.HABITS)
 
 var _tenu := ""
 
@@ -52,6 +55,38 @@ func retire(quoi: String, combien: int) -> bool:
 		return false
 	change.emit(quoi, -combien, combien_de(quoi))
 	return true
+
+
+# ---------------------------------------------------------------- les habits
+## Met l'habit de cette case ; celui qu'on portait au même endroit prend sa place dans le sac.
+func porte(i: int) -> void:
+	var quoi: String = sac.cases[i].quoi
+	var ou: String = Objets.HABITS[quoi][0]
+	sac.cases[i] = {"quoi": habits[ou], "combien": 1} if habits.has(ou) else null
+	habits[ou] = quoi
+	habille.emit()
+	sac.change.emit()
+
+
+## Enlève un habit : il retourne dans le sac.
+func enleve(ou: String) -> void:
+	if not habits.has(ou):
+		return
+	if not sac.a_de_la_place(habits[ou]):
+		plein.emit()
+		return
+	var quoi: String = habits[ou]
+	habits.erase(ou)
+	sac.ajoute(quoi, 1)
+	habille.emit()
+
+
+## La somme de ce que donnent nos habits pour cette chose (« poids », « nage »…).
+func habit(don: String) -> float:
+	var n := 0.0
+	for ou: String in habits:
+		n += Objets.HABITS[habits[ou]][1].get(don, 0.0)
+	return n
 
 
 # ---------------------------------------------------------------- avec les coffres d'à côté
@@ -125,7 +160,7 @@ func verifie_la_main() -> void:
 ## Un coup de plus : l'outil s'use, et finit par casser.
 func use() -> void:
 	var c = case_en_main()
-	if c == null or not c.has("etat") or Objets.famille(c.quoi) in ["seau", "longue_vue"]:
+	if c == null or not c.has("etat") or not Objets.fiche(c.quoi).has("usure"):
 		return
 	c.etat -= 1
 	if c.etat <= 0:

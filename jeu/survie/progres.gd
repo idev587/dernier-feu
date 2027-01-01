@@ -111,7 +111,7 @@ func verifie(quoi: String) -> void:
 func gagne(combien: float) -> void:
 	if niveau >= MAXI:
 		return
-	combien *= 1.5 if partie.vie.effets.has("savoir") else 1.0
+	combien *= (1.5 if partie.vie.effets.has("savoir") else 1.0) * (1.2 if partie.vie.effets.has("repose") else 1.0)
 	xp += combien
 	gagne_xp.emit(combien)
 	var avant := niveau
@@ -145,9 +145,15 @@ func applique() -> void:
 		var neuf: float = 100.0 + l[2] * dons.get(l[1], 0)
 		v.set(l[0] + "_max", neuf)
 		v.set(l[0], clampf(v.get(l[0]) + maxf(neuf - avant, 0.0), 0.0, neuf))
-	v.resistance = 1.0 - 0.04 * dons.get("resistance", 0)
-	partie.joueur.rapide = 1.0 + 0.02 * dons.get("vitesse", 0)
-	partie.inventaire.poids_max = 120.0 + 10.0 * dons.get("poids", 0)
+	var i := partie.inventaire
+	v.resistance = (1.0 - 0.04 * dons.get("resistance", 0)) * (1.0 - i.habit("mal"))
+	v.appetit = 1.0 - i.habit("faim")
+	v.gorge = 1.0 - i.habit("soif")
+	v.poumons = 1.0 / (1.0 + i.habit("oxygene"))
+	v.chutes = 1.0 - i.habit("chute")
+	partie.joueur.rapide = (1.0 + 0.02 * dons.get("vitesse", 0)) * (1.0 + i.habit("vitesse"))
+	partie.joueur.palmes = 1.0 + i.habit("nage")
+	partie.inventaire.poids_max = 120.0 + 10.0 * dons.get("poids", 0) + i.habit("poids") + (80.0 if v.effets.has("porteur") else 0.0)
 	partie.inventaire.adresse = 1.0 + 0.10 * dons.get("artisanat", 0)
 
 
@@ -157,9 +163,9 @@ func valeur(don: String, de_plus := 0) -> String:
 	match don:
 		"sante", "endurance", "nourriture", "eau": return "%d" % (100 + 10 * n)
 		"oxygene": return "%d" % (100 + 20 * n)
-		"poids": return "%d kg" % (120 + 10 * n)
-		"force": return "%d %%" % (100 + 5 * n)
-		"vitesse": return "%d %%" % (100 + 2 * n)
+		"poids": return "%d kg" % (120 + 10 * n + int(partie.inventaire.habit("poids")))
+		"force": return "%d %%" % (100 + 5 * n + roundi(100.0 * partie.inventaire.habit("recolte")))
+		"vitesse": return "%d %%" % roundi((100 + 2 * n) * (1.0 + partie.inventaire.habit("vitesse")))
 		"resistance": return "%d %%" % (4 * n)
 	return "%d %%" % (100 + 10 * n)
 
@@ -235,7 +241,7 @@ static func nouveautes(n: int) -> Array[String]:
 # ---------------------------------------------------------------- ce que ça change en récoltant
 ## Combien on ramasse en plus (points et bons repas).
 func recolte() -> float:
-	return 1.0 + 0.05 * dons.get("force", 0) + (0.35 if partie.vie.effets.has("recolte") else 0.0) + (0.50 if partie.vie.effets.has("elixir") else 0.0)
+	return 1.0 + 0.05 * dons.get("force", 0) + partie.inventaire.habit("recolte") + (0.35 if partie.vie.effets.has("recolte") else 0.0) + (0.50 if partie.vie.effets.has("elixir") else 0.0)
 
 
 ## La chance de tomber sur quelque chose de rare.

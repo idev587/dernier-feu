@@ -9,7 +9,7 @@ static var _matieres := {}
 
 ## Le modèle, prêt à poser. teinte : pour les baies et les graines, qui partagent la même forme.
 static func forme(nom: String, teinte := Color.WHITE) -> Mesh:
-	var cle := nom if teinte == Color.WHITE else nom + teinte.to_html(false)
+	var cle := nom if teinte == Color.WHITE else nom + str(teinte)
 	if _formes.has(cle):
 		return _formes[cle]
 	var scene: Node = load(DOSSIER + nom + ".glb").instantiate()
@@ -27,23 +27,15 @@ static func forme(nom: String, teinte := Color.WHITE) -> Mesh:
 ## Tous les fichiers de decor/objets/, pour les charger d'avance.
 static func fichiers() -> Array[String]:
 	var l: Array[String] = []
-	for quoi: String in Pieces.FICHES:
-		if quoi != "jeune":
-			l.append(DOSSIER + quoi + ".glb")
-	for quoi: String in Objets.FICHES:
-		if Objets.FICHES[quoi].has("modele") and not DOSSIER + Objets.FICHES[quoi].modele + ".glb" in l:
-			l.append(DOSSIER + Objets.FICHES[quoi].modele + ".glb")
-	for nom: String in ["pignon_b", "plant_ble", "plant_mais", "plant_carotte", "plant_patate", "plant_baies", "ob_gland", "huitre", "meteorite"]:
-		l.append(DOSSIER + nom + ".glb")
-	for nom: String in IMAGES:
-		l.append(DOSSIER + nom + "_couleur.webp")
-		l.append(DOSSIER + nom + "_relief.webp")
+	for f in ResourceLoader.list_directory(DOSSIER):
+		l.append(DOSSIER + f)
 	return l
 
 
-const IMAGES := ["bois", "ecorce", "corde", "paille", "terre", "pierre", "seau", "coffre", "patate", "banane", "pain", "bol", "fer", "papier", "moellon", "dalle", "ardoise", "filon", "hache_fer", "pioche_fer", "arrosoir", "acier", "etoile"]
-const METAL := {"laiton": 0.70, "fer": 0.75, "acier": 0.70, "hache_fer": 0.12, "pioche_fer": 0.12, "arrosoir": 0.80, "filon": 0.12, "etoile": 0.35}
-const SANS_TEINTE := ["bol", "verre", "bois", "papier", "corde", "ecorce"]     # le plat ou le remède change de couleur, pas son bol ni son bouchon
+const METAL := {"laiton": 0.70, "fer": 0.75, "acier": 0.70, "hache_fer": 0.12, "pioche_fer": 0.12, "arrosoir": 0.80, "filon": 0.12, "etoile": 0.35, "pelle": 0.30, "machette": 0.55, "brasero": 0.45, "applique": 0.40, "lampe": 0.55, "lanterne_bois": 0.10, "bouclier": 0.35}
+const SANS_TEINTE := ["bol", "verre", "bois", "papier", "corde", "ecorce", "vitre"]     # le plat ou le remède change de couleur, pas son bol ni son bouchon
+const BRILLANTS := {"fruit": "fruit", "brillant": "brillant", "verre": "brillant", "vitre": "vitre"}       # sans photo : la couleur est dans les sommets
+const DECOUPES := ["plante_2"]
 
 
 ## Prépare tous les modèles pendant le chargement : pas de saccade la première fois qu'on en pose un.
@@ -56,7 +48,7 @@ static func prepare() -> void:
 static func matiere(nom: String, teinte := Color.WHITE) -> Material:
 	if nom in SANS_TEINTE:
 		teinte = Color.WHITE
-	var cle := nom if teinte == Color.WHITE else nom + teinte.to_html(false)
+	var cle := nom if teinte == Color.WHITE else nom + str(teinte)
 	if _matieres.has(cle):
 		return _matieres[cle]
 	var m := ShaderMaterial.new()
@@ -66,11 +58,11 @@ static func matiere(nom: String, teinte := Color.WHITE) -> Material:
 		teinte = Color(1.75, 1.32, 0.70)
 	if nom == "feuille":
 		m.shader = preload("res://survie/feuille_cultivee.gdshader")
-	elif nom in ["fruit", "brillant", "verre"]:
-		m.shader = preload("res://survie/fruit.gdshader") if nom == "fruit" else preload("res://survie/brillant.gdshader")
+	elif BRILLANTS.has(nom):
+		m.shader = load("res://survie/%s.gdshader" % BRILLANTS[nom])
 		m.set_shader_parameter("teinte", teinte)
 	else:
-		m.shader = preload("res://survie/objet.gdshader")
+		m.shader = preload("res://survie/objet.gdshader") if not nom in DECOUPES else preload("res://survie/plante_en_pot.gdshader")
 		m.set_shader_parameter("couleur", load(DOSSIER + image + "_couleur.webp"))
 		m.set_shader_parameter("relief", load(DOSSIER + image + "_relief.webp"))
 		m.set_shader_parameter("teinte", teinte)

@@ -552,6 +552,7 @@ def carnet():
 # ---------------------------------------------------------------- la pierre
 CARREAU = 1.5                                          # la photo de pierres se répète tous les 1,5 m : deux murs voisins se suivent sans couture
 _HAUT = {}
+RELIEFS = {'moellon': R + 'polyhaven-textures-stone-4/stone_wall_04/1k/stone_wall_04_disp_1k.jpg', 'dalle': R + 'polyhaven-textures-stone-2/large_grey_tiles/1k/large_grey_tiles_disp_1k.jpg', 'ardoise': R + 'polyhaven-textures-stone-4/roof_slates_03/1k/roof_slates_03_disp_1k.jpg'}
 
 
 def releve(nom, chemin):
@@ -565,7 +566,7 @@ def lit_haut(h, u, v): n = len(h); a, b = (u % 1) * n, (v % 1) * n; i, j = a.ast
 
 def pan(f, o, x, y, lx, ly, n, mat='moellon', fond=.040, garde=lambda a, b: True, pas=.058, uv=(0., 0.), teinte=1., bord=True, carreau=CARREAU):
     """Une surface en relief : o + x·a + y·b, avec les vraies bosses de la photo. garde(a, b) : les endroits pleins."""
-    h = releve(mat, {'moellon': R + 'polyhaven-textures-stone-4/stone_wall_04/1k/stone_wall_04_disp_1k.jpg', 'dalle': R + 'polyhaven-textures-stone-2/large_grey_tiles/1k/large_grey_tiles_disp_1k.jpg', 'ardoise': R + 'polyhaven-textures-stone-4/roof_slates_03/1k/roof_slates_03_disp_1k.jpg'}[mat])
+    h = releve(mat, RELIEFS[mat])
     o, x, y, n = (np.asarray(q, float) for q in (o, x, y, n)); na, nb = max(2, round(lx / pas)), max(2, round(ly / pas)); A, B = np.meshgrid(np.linspace(0, lx, na + 1), np.linspace(0, ly, nb + 1), indexing='ij'); cu, cv = carreau if isinstance(carreau, tuple) else (carreau, carreau); U, V = A / cu + uv[0], -B / cv + uv[1]; H_ = lit_haut(h, U, V) - .75
     if bord: H_ *= np.clip(np.minimum(np.minimum(A, lx - A), np.minimum(B, ly - B)) / .03, 0, 1)
     P = o + x * A[..., None] + y * B[..., None] + n * (H_ * fond)[..., None]; ga, gb = np.gradient(H_ * fond, lx / na, ly / nb); N = n - x * ga[..., None] - y * gb[..., None]; i = np.arange(na * (nb + 1)).reshape(na, nb + 1)[:, :-1]; plein = np.array([[garde((a + .5) * lx / na, (b + .5) * ly / nb) for b in range(nb)] for a in range(na)]); i = i[plein]; sens = np.cross(x, y) @ n > 0; I = np.c_[i, i + nb + 1, i + nb + 2, i, i + nb + 2, i + 1]; I = I if sens else I.reshape(-1, 3)[:, ::-1]

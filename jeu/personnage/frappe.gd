@@ -5,7 +5,8 @@ extends Node
 ## Le mouvement lui-même est dans coup.gd. Ici : quand frapper, avec quelle main, et ce que ça touche.
 
 const CADENCE := 0.47                   # temps entre deux coups de poing
-const CADENCES := {"hache": 0.82, "pioche": 0.84, "faucille": 0.70, "flambeau": 0.72, "seau": 0.95, "hache_fer": 0.70, "pioche_fer": 0.71, "arrosoir": 1.00}
+const CADENCES := {"hache": 0.82, "pioche": 0.84, "faucille": 0.70, "flambeau": 0.72, "seau": 0.95, "hache_fer": 0.70, "pioche_fer": 0.71, "arrosoir": 1.00, "hache_acier": 0.66, "pioche_acier": 0.67, "pelle": 0.92, "machette": 0.62, "gourde": 0.95}
+const PORTEE_PELLE := 3.0                # on creuse à ses pieds
 
 const PORTEE := 1.75                    # distance (m) à laquelle on peut toucher
 const PORTEE_OUTIL := 2.35
@@ -124,7 +125,7 @@ func commence() -> void:
 	if outil != "" and (bras.maniement.outil != outil or bras.maniement.range_):
 		_demande = 0.10                                     # l'outil n'est pas encore dans la main
 		return
-	if outil == "longue_vue":                               # on regarde dedans tant que le bouton est enfoncé
+	if outil in ["longue_vue", "lampe"]:                    # on éclaire, ou on regarde dedans tant que le bouton est enfoncé
 		return
 	if Objets.famille(outil) == "seau":                     # le seau ne frappe pas : il se remplit, il arrose, ou on y boit
 		_attente = CADENCES.get(outil, CADENCES.seau)
@@ -143,7 +144,7 @@ func commence() -> void:
 	var bonne := BONNE_DISTANCE if outil == "" else DISTANCE_OUTIL
 	distance = BONNE_DISTANCE
 	cote = 0.0
-	if not r.is_empty() and outil != "faucille":
+	if not r.is_empty() and not Objets.famille(outil) in ["faucille", "pelle"]:
 		cote = clampf(vue.camera.to_local(r.position).x, -0.24, 0.24)
 		# Un petit pas vers l'arbre, pour que le poing (ou la lame) arrive vraiment dessus.
 		var d := vue.camera.global_position.distance_to(r.position)
@@ -165,7 +166,7 @@ func commence() -> void:
 		_attente = contact + Maniement.degage(outil)
 		bras.maniement.frappe(contact, r.is_empty(), trop_pres(r))
 		_abat = maxf(contact - 0.13, 0.01)
-		if outil == "faucille":                             # la main gauche attrape les tiges juste avant que la lame passe
+		if Objets.famille(outil) == "faucille":             # la main gauche attrape les tiges juste avant que la lame passe
 			_attrape = contact - 0.20
 
 
@@ -200,10 +201,12 @@ func touche() -> void:
 	var r := vise()
 	vue.recule_sous_le_coup(_main, 0.0 if r.is_empty() else 1.0)
 
-	if outil == "faucille":
+	if Objets.famille(outil) == "faucille":
 		if partie and partie.recolte.fauche() > 0:
 			partie.inventaire.use()
 			vue.tremble(0.10)
+		return
+	if outil == "pelle" and partie and creuse_le_sol():
 		return
 	if r.is_empty():
 		return
@@ -242,6 +245,55 @@ func touche() -> void:
 		partie.serie.suite(r, vue.camera, not encore_la(r, roc))
 
 
+# ---------------------------------------------------------------- creuser
+## Ce qu'on tire du sol ici : « argile » près de l'eau douce, « sable » sur les plages et les berges, « pierre » ailleurs. "" : on ne peut pas creuser.
+func sous_la_pelle() -> Array:
+	var r := regarde(PORTEE_PELLE)
+	if r.is_empty() or r.collider is Piece or r.collider is Arbre or roc_de(r) != null or Carte.hauteurs.is_empty():
+		return []
+	var p: Vector3 = r.position
+	if absf(p.y - Carte.hauteur(p.x, p.z)) > 0.35 or r.normal.y < 0.75:
+		return []
+	if Carte.neige(p.x, p.z) > 0.6:
+		return ["gele", p]
+	if Carte.sable(p.x, p.z) > 0.5 and p.y < 6.0:
+		return ["sable", p]
+	for a in 12:
+		for d: float in [1.5, 3.0, 4.5, 6.0, 8.0, 10.0]:
+			if Carte.eau_douce(p.x + cos(a * TAU / 12) * d, p.z + sin(a * TAU / 12) * d) > -50.0:
+				return ["argile", p]
+	return ["sable", p] if Carte.sable(p.x, p.z) > 0.5 else ["pierre", p]
+
+
+func creuse_le_sol() -> bool:
+	var s := sous_la_pelle()
+	if s.is_empty():
+		return false
+	var quoi: String = s[0]
+	var ici: Vector3 = s[1]
+	if quoi == "gele":
+		Sons.joue(self, "pierre", ici, 0.0, 0.8)
+		vue.tremble(0.16)
+		partie.tableau.dit("Le sol est gelé : creuse plus bas, hors de la neige")
+		return true
+	_part = 1.0
+	partie.serie.reussi = false
+	var couleur: Color = {"argile": Color(0.42, 0.24, 0.15, 0.42), "sable": Color(0.78, 0.66, 0.46, 0.42)}.get(quoi, Color(0.30, 0.22, 0.15, 0.42))
+	Effets.nuage(partie.monde, ici + Vector3.UP * 0.1, 12, 0.9, Vector2(0.10, 0.26), 1.5, Vector3(0.18, 0.05, 0.18), Vector3.UP, Vector2(0.6, 1.8), couleur)
+	Effets.mottes(partie.monde, ici, couleur)
+	Sons.joue(self, "pelle", ici)
+	vue.tremble(0.20)
+	use_l_outil()
+	donne(quoi, randi_range(4, 6) if quoi != "pierre" else randi_range(2, 3), ici, Vector3.UP)
+	if quoi == "pierre" and randf() < 0.30:
+		donne("silex", 1, ici, Vector3.UP)
+	elif quoi == "sable" and randf() < 0.05:
+		donne("coquille", 1, ici, Vector3.UP)
+	tresor("sol", ici, Vector3.UP)
+	partie.a_fait("coup")
+	return true
+
+
 ## Ce qu'on frappe donne-t-il quelque chose avec cet outil ?
 func se_recolte(r: Dictionary, roc: Scans.Roc) -> bool:
 	if r.collider is Arbre:
@@ -277,7 +329,7 @@ func tresor(source: String, ici: Vector3, normale: Vector3) -> void:
 
 
 func use_l_outil() -> void:
-	if partie and outil != "" and outil != "flambeau":
+	if partie and outil != "" and not outil in ["flambeau", "lampe"]:
 		partie.inventaire.use()
 
 
@@ -378,9 +430,9 @@ func use_un_roc(roc: Scans.Roc, ici: Vector3, force: int) -> void:
 		vue.tremble(0.35)
 
 
-## La force de l'outil tenu : 1 en pierre, 2 en fer, 3 en métal d'étoile.
+## La force de l'outil tenu : 1 en pierre, 2 en fer, 3 en acier, 4 en métal d'étoile.
 func puissance() -> int:
-	return 3 if outil.ends_with("_etoile") else 2 if outil.ends_with("_fer") else 1
+	return 4 if outil.ends_with("_etoile") else 3 if outil.ends_with("_acier") else 2 if outil.ends_with("_fer") else 1
 
 
 ## Quand l'arbre s'écrase, c'est le gros lot : les planches jaillissent tout le long du tronc, avec deux graines à replanter.
@@ -398,7 +450,14 @@ func attend_la_chute(arbre: Arbre, hache := false) -> void:
 		var n: int = partie.gagne("planche", Arbre.PLANCHES_DE_LA_CHUTE * (2 + puissance() if hache else 1) * part * partie.inventaire.rendement(), chute.milieu_du_tronc(), Vector3.UP, true)
 		if Objets.ARBRES.has(espece):
 			partie.gagne("arbre_" + espece, Arbre.GRAINES, chute.milieu_du_tronc(), Vector3.UP)
+		if espece in A_POMMES and randf() < 0.55:
+			partie.gagne("pomme", randi_range(2, 4), chute.milieu_du_tronc(), Vector3.UP)
+		elif espece.begins_with("cocotier"):
+			partie.gagne("coco", randi_range(2, 3), chute.milieu_du_tronc(), Vector3.UP)
 		partie.tableau.bilan("Arbre abattu", n))
+
+
+const A_POMMES := ["chene", "hetre", "erable", "dore", "vieux"]
 
 
 # ---------------------------------------------------------------- pour les bras

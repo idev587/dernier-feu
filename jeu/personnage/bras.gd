@@ -126,6 +126,13 @@ func sors_le_suivant() -> void:
 			modele.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)) * 0.62, Vector3(-0.004, 0, 0))
 		elif _suivant == "arrosoir":        # par la poignée de derrière, le bec devant
 			modele.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -0.082, -0.195))
+		elif _suivant == "gourde":          # par sa corde
+			modele.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)) * 0.95, Vector3.ZERO)
+		elif _suivant == "lampe":           # elle pend au bout de son anse
+			modele.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)) * 0.92, Vector3(-0.272, 0, 0))
+			var f := Flambeau.new()
+			f.lampe = true
+			modele.add_child(f)
 		elif _suivant == "flambeau":
 			modele.add_child(Flambeau.new())
 		porte.add_child(modele)

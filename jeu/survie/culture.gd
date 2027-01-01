@@ -12,6 +12,8 @@ const PLANTES := {
 	"graine_mais": {"nom": "Maïs", "duree": 10.0, "modele": "plant_mais", "rangs": 3, "donne": [["mais", 7, 10], ["graine_mais", 2, 4]]},
 	"graine_carotte": {"nom": "Carottes", "duree": 6.0, "modele": "plant_carotte", "rangs": 4, "donne": [["carotte", 8, 12], ["graine_carotte", 2, 4]]},
 	"graine_patate": {"nom": "Patates douces", "duree": 8.0, "modele": "plant_patate", "rangs": 2, "donne": [["patate", 7, 11], ["graine_patate", 2, 4]]},
+	"graine_oignon": {"nom": "Oignons", "duree": 6.0, "modele": "plant_oignon", "rangs": 4, "donne": [["oignon", 8, 12], ["graine_oignon", 2, 4]]},
+	"graine_melon": {"nom": "Melons", "duree": 11.0, "modele": "plant_melon", "rangs": 2, "donne": [["melon", 4, 6], ["graine_melon", 1, 3]]},
 	"graine_rouge": {"nom": "Baies rouges", "duree": 9.0, "baie": "rouge", "donne": [["baie_rouge", 16, 24], ["graine_rouge", 1, 2]]},
 	"graine_bleue": {"nom": "Baies bleues", "duree": 9.0, "baie": "bleue", "donne": [["baie_bleue", 16, 24], ["graine_bleue", 1, 2]]},
 	"graine_jaune": {"nom": "Baies jaunes", "duree": 9.0, "baie": "jaune", "donne": [["baie_jaune", 16, 24], ["graine_jaune", 1, 2]]},
@@ -49,7 +51,7 @@ func _process(delta: float) -> void:
 	if graine == "":
 		return
 	if age < 1.0 and eau > 0.0:
-		age = minf(age + delta / (PLANTES[graine].duree * 60.0) * (2.0 if compost > 0.0 else 1.0) * (1.25 if garde() else 1.0), 1.0)
+		age = minf(age + delta / (PLANTES[graine].duree * 60.0) * (2.0 if compost > 0.0 else 1.0) * (1.25 if garde() else 1.0) * (1.5 if serre() else 1.0), 1.0)
 		compost = maxf(compost - delta / 60.0, 0.0)
 	if absf(age - _montre) > 0.008 or age >= 1.0 and _montre < 1.0:
 		montre()
@@ -60,12 +62,12 @@ func _process(delta: float) -> void:
 
 ## Beaucoup de temps passe d'un coup (on a dormi).
 func avance(secondes: float) -> void:
-	var arrose_ := secondes if pres_de_l_eau else minf(secondes, eau / EAU_MAX * DUREE_EAU)
+	var arrose_ := secondes if pres_de_l_eau or arrosee() else minf(secondes, eau / EAU_MAX * DUREE_EAU)
 	if graine != "" and age < 1.0:
 		var vite := minf(compost * 60.0, arrose_)
 		age = minf(age + (arrose_ + vite) / (PLANTES[graine].duree * 60.0), 1.0)
 		compost = maxf(compost - vite / 60.0, 0.0)
-	eau = EAU_MAX if pres_de_l_eau else maxf(eau - EAU_MAX / DUREE_EAU * secondes, 0.0)
+	eau = EAU_MAX if pres_de_l_eau or arrosee() else maxf(eau - EAU_MAX / DUREE_EAU * secondes, 0.0)
 	montre()
 
 
@@ -80,13 +82,27 @@ func garde() -> bool:
 var _garde := false
 var _cherche_garde := 0.0
 var _toit := false
+var _verre := false
 var _regarde_le_toit := 0.0
 
 func sous_un_toit() -> bool:
 	if Time.get_ticks_msec() * 0.001 > _regarde_le_toit:
 		_regarde_le_toit = Time.get_ticks_msec() * 0.001 + 5.0
-		_toit = piece.partie != null and piece.partie.batiments.a_l_abri(piece.global_position + Vector3.UP * 0.8)
+		var dessus: Piece = piece.partie.batiments.au_dessus(piece.global_position + Vector3.UP * 0.8) if piece.partie != null else null
+		_toit = dessus != null
+		_verre = dessus != null and dessus.quoi == "toit_verre"
 	return _toit
+
+
+## Sous un toit de verre : il fait bon, tout pousse moitié plus vite.
+func serre() -> bool:
+	sous_un_toit()
+	return _verre
+
+
+## Un arroseur qui a de l'eau s'occupe d'elle.
+func arrosee() -> bool:
+	return piece.partie != null and piece.partie.batiments.pieces_autour(piece.global_position, Piece.ARROSE).any(func(p: Piece) -> bool: return p.quoi == "arroseur" and p._marche)
 
 
 func mure() -> bool:
@@ -183,8 +199,8 @@ func etat() -> String:
 	var terre := "terre humide" if eau > 30.0 else "terre presque sèche" if eau > 0.0 else "terre sèche : il faut arroser"
 	if graine == "":
 		return terre
-	var minutes: float = PLANTES[graine].duree * (1.0 - age) / (2.0 if compost > 0.0 else 1.0)
-	return "%d %%  ·  %s  ·  %s" % [int(age * 100.0), "encore %d min" % ceili(minutes) if eau > 0.0 else "ne pousse plus", terre] + ("  ·  compost" if compost > 0.0 else "") + ("  ·  épouvantail" if garde() else "")
+	var minutes: float = PLANTES[graine].duree * (1.0 - age) / (2.0 if compost > 0.0 else 1.0) / (1.5 if serre() else 1.0) / (1.25 if garde() else 1.0)
+	return "%d %%  ·  %s  ·  %s" % [int(age * 100.0), "encore %d min" % ceili(minutes) if eau > 0.0 else "ne pousse plus", terre] + ("  ·  compost" if compost > 0.0 else "") + ("  ·  épouvantail" if garde() else "") + ("  ·  serre" if serre() else "")
 
 
 func donnees() -> Dictionary:

@@ -8,6 +8,7 @@ signal decolle(vole: bool)
 signal plonge_dans(vitesse: float)      # il entre dans l'eau
 signal se_hisse(duree: float)           # il attrape un rebord et monte dessus
 signal glissade
+signal barreau                          # une main de plus sur l'échelle
 
 # Les mêmes vitesses que dans ARK (marche 4,93, sprint 8,92, nage 3,0).
 const MARCHE := 4.93
@@ -35,6 +36,7 @@ const BAISSE := 1.02          # accroupi, ou en glissade
 const ACCROUPI := 2.6         # vitesse accroupi
 const ELAN_GLISSADE := 11.2   # au début d'une glissade
 const NAGE_SOUS_L_EAU := 3.6
+const GRIMPE := 2.9           # sur une échelle
 
 var en_course := false
 var au_sol := true
@@ -43,7 +45,8 @@ var nage := false
 var orientation := 0.0        # vers où le joueur regarde (donné par la vue)
 var fige := false             # une fenêtre est ouverte, ou il est mort : il ne bouge plus tout seul
 var vie: Vie
-var rapide := 1.0              # les points de compétence
+var rapide := 1.0              # les points de compétence, et les bottes
+var palmes := 1.0              # à la nage
 var vol := false              # touche P : il vole
 var tangage := 0.0            # regarde-t-il en haut ou en bas (donné par la vue)
 var assis := false            # sur une chaise : il ne bouge plus
@@ -66,6 +69,11 @@ var _duree_hisse := 0.4
 var _souffle_glissade := 0.0  # pas deux glissades collées
 var _dans_l_eau := false
 var _dernier_sol := 0.0       # la hauteur du dernier sol touché : on ne se hisse pas plus haut que 2,40 m au-dessus
+static var echelles: Array[Node3D] = []      # toutes celles du monde
+var echelle: Node3D = null     # celle où il est
+var _lache := 0.0             # il vient de sauter de l'échelle
+var _barreau := 0.0
+var _chemin := 0.0            # il marche sur un chemin de pierres : il va plus vite
 var _coince := 0.0            # depuis combien de temps il est coincé entre deux rochers, les pieds dans le vide
 
 
@@ -107,11 +115,14 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var vitesse := (COURSE if en_course else ACCROUPI if baisse else MARCHE) * rapide * (1.12 if vie.effets.has("vitesse") else 1.0)
+	_chemin -= delta
+	if _chemin > 0.0:
+		vitesse *= 1.15
 	vitesse *= lerpf(1.0, 0.42, smoothstep(1.0, 1.35, charge))           # trop chargé : on se traîne
 	if touches.y > 0.1:
 		vitesse *= RECUL
 	# L'eau freine de plus en plus, jusqu'à ce qu'on nage.
-	vitesse = lerpf(vitesse, NAGE * (1.35 if en_course else 1.0), smoothstep(0.25, 1.15, profondeur))
+	vitesse = lerpf(vitesse, NAGE * palmes * (1.35 if en_course else 1.0), smoothstep(0.25, 1.15, profondeur))
 
 	var plat := Vector3(velocity.x, 0, velocity.z)
 	plat = glisse_au_sol(plat, direction, delta) if en_glissade else prend_de_l_elan(plat, direction, vitesse, delta)
@@ -120,7 +131,7 @@ func _physics_process(delta: float) -> void:
 
 	if nage:
 		flotte(delta)
-	else:
+	elif not monte_a_l_echelle(touches, delta):
 		gere_le_saut(delta)
 	if en_douceur:
 		velocity.y = maxf(velocity.y, -CHUTE_DOUCE)
@@ -134,9 +145,13 @@ func _physics_process(delta: float) -> void:
 		passe_par_dessus(delta)
 	move_and_slide()
 	velocity -= pas / delta
+	for i in get_slide_collision_count():
+		var sous := get_slide_collision(i).get_collider() as Piece
+		if sous != null and sous.quoi == "dalles":
+			_chemin = 0.7
 
 	# Coincé entre deux rochers : il ne touche pas vraiment le sol, mais il a de quoi prendre appui. Il peut donc sauter pour sortir.
-	if is_on_floor() or nage or global_position.distance_to(avant_de_bouger) > 0.5 * delta:
+	if is_on_floor() or nage or echelle != null or global_position.distance_to(avant_de_bouger) > 0.5 * delta:
 		_coince = 0.0
 	else:
 		_coince += delta
@@ -213,6 +228,50 @@ func attrape_un_rebord(plus_bas := 0.80) -> bool:
 		se_hisse.emit(_duree_hisse)
 		return true
 	return false
+
+
+## Sur une échelle : avancer fait monter (ou descendre, si on regarde vers le bas), reculer fait descendre, Espace lâche.
+func monte_a_l_echelle(touches: Vector2, delta: float) -> bool:
+	_lache -= delta
+	echelle = null
+	if _lache > 0.0 or echelles.is_empty():
+		return false
+	for e in echelles:
+		var p := e.global_transform.affine_inverse() * global_position
+		if absf(p.x) < 0.50 and p.z > -0.15 and p.z < 0.72 and p.y > -0.5 and p.y < 3.20:
+			echelle = e
+			break
+	if echelle == null:
+		return false
+	var vers := -echelle.global_basis.z
+	var face := (Basis(Vector3.UP, orientation) * Vector3.FORWARD).dot(vers)
+	var monte := 0.0
+	if face > 0.35:
+		monte = touches.y if tangage < -0.80 and not au_sol else -touches.y
+	elif au_sol:                                            # il passe devant, sans la regarder
+		echelle = null
+		return false
+	if au_sol and monte <= 0.05:
+		echelle = null
+		return false
+	if Input.is_action_just_pressed("sauter") and not fige:
+		_lache = 0.45
+		echelle = null
+		velocity = -vers * 2.6 + Vector3.UP * SAUT * 0.65
+		saute.emit()
+		return true
+	if face > 0.35:
+		velocity.y = monte * GRIMPE
+		velocity.x *= 0.45
+		velocity.z *= 0.45
+	else:                                                   # le dos tourné : il se laisse glisser
+		velocity.y = maxf(velocity.y - GRAVITE * delta, -3.0)
+	en_douceur = true
+	_barreau += absf(velocity.y) * delta
+	if _barreau > 0.50:
+		_barreau = 0.0
+		barreau.emit()
+	return true
 
 
 ## D'abord vers le haut, puis vers l'avant, d'un seul mouvement.
@@ -363,7 +422,7 @@ func nage_sous_l_eau(touches: Vector2, delta: float) -> void:
 	var sens := regard * Vector3(touches.x, 0, touches.y)
 	if not fige:
 		sens.y += Input.get_axis("descendre", "sauter") * 0.9
-	var vite := NAGE_SOUS_L_EAU * rapide * (1.30 if Input.is_action_pressed("courir") and not vie.essouffle else 1.0)
+	var vite := NAGE_SOUS_L_EAU * rapide * palmes * (1.30 if Input.is_action_pressed("courir") and not vie.essouffle else 1.0)
 	var voulue := sens.limit_length(1.0) * vite
 	if sens.length() < 0.1:
 		voulue.y = 0.55

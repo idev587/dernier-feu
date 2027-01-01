@@ -5,14 +5,14 @@ class_name Sons
 ## La bonne force est déjà dans les fichiers : « force » (en décibels) n'est qu'une retouche.
 
 const FAMILLES := {
-	"allume": 2, "boire": 3, "bulles": 3, "carte_ferme": 1, "carte_ouvre": 1, "casse": 3, "chute": 2, "clic": 3, "coffre_ferme": 2, "coffre_ouvre": 2,
-	"coquille": 2, "corbeau": 2, "coup": 6, "craque": 3, "cueille": 8, "demonte": 3, "eau": 3, "eboule": 3, "ecrit": 2, "entaille": 4, "explosion": 2,
-	"fabrique_bois": 3, "fabrique_cuisine": 3, "fabrique_metal": 3, "fabrique_pierre": 3, "fabrique_tissu": 3, "ferme": 2, "geste": 5, "glissade": 2,
-	"grenouille": 3, "grimpe": 3, "hache": 7, "impact": 3, "mache": 3, "mange": 5, "meche": 1, "metal": 4, "meteore": 1, "nage": 4, "niveau": 1,
-	"non": 2, "oiseau": 8, "ouvre": 2, "page": 4, "pas_bois": 6, "pas_eau": 5, "pas_feuilles": 8, "pas_herbe": 8, "pas_neige": 8, "pas_pierre": 6,
-	"pas_sable": 6, "pas_terre": 6, "pic": 6, "pierre": 6, "pilon": 3, "planche": 5, "plouf": 3, "pop_bois": 4, "pop_doux": 4, "pop_metal": 3,
-	"pop_pierre": 4, "porte_ferme": 3, "porte_ouvre": 3, "pose": 4, "pose_douce": 3, "pose_pierre": 3, "retombe": 3, "saut": 3, "sauterelle": 3,
-	"scie": 3, "soif": 1, "tonnerre": 3, "verre": 3, "verse": 2
+	"allume": 2, "artifice": 4, "boire": 3, "bulles": 3, "carte_ferme": 1, "carte_ouvre": 1, "casse": 3, "chute": 2, "clic": 3, "coffre_ferme": 2,
+	"coffre_ouvre": 2, "coquille": 2, "corbeau": 2, "coup": 6, "craque": 3, "cueille": 8, "demonte": 3, "eau": 3, "eboule": 3, "ecrit": 2,
+	"entaille": 4, "explosion": 2, "fabrique_bois": 3, "fabrique_cuisine": 3, "fabrique_metal": 3, "fabrique_pierre": 3, "fabrique_rouet": 2,
+	"fabrique_tissu": 3, "ferme": 2, "fusee": 3, "geste": 5, "glissade": 2, "grenouille": 3, "grimpe": 3, "hache": 7, "impact": 3, "mache": 3,
+	"mange": 5, "meche": 1, "metal": 4, "meteore": 1, "nage": 4, "niveau": 1, "non": 2, "oiseau": 8, "ouvre": 2, "page": 4, "pas_bois": 6, "pas_eau": 5,
+	"pas_feuilles": 8, "pas_herbe": 8, "pas_neige": 8, "pas_pierre": 6, "pas_sable": 6, "pas_terre": 6, "pelle": 3, "pic": 6, "pierre": 6, "pilon": 3,
+	"planche": 5, "plouf": 3, "pop_bois": 4, "pop_doux": 4, "pop_metal": 3, "pop_pierre": 4, "porte_ferme": 3, "porte_ouvre": 3, "pose": 4,
+	"pose_douce": 3, "pose_pierre": 3, "retombe": 3, "saut": 3, "sauterelle": 3, "scie": 3, "tonnerre": 3, "verre": 3, "verse": 2
 }
 const BOUCLES := ["air_foret", "air_plaine", "air_vent", "air_rafale", "air_nuit", "air_grillons", "air_mer", "air_lac", "air_ruisseau", "air_cascade", "air_pluie", "air_sous_l_eau", "feu"]
 const NATURE := &"Nature"               # le vent, les oiseaux, l'eau, la pluie : à part, pour pouvoir en régler la force

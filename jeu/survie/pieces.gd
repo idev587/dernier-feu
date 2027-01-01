@@ -8,16 +8,28 @@ const PENTE := 2.0                      # un toit monte de 2 m
 
 # Les familles de la barre de construction (touches 1 à 5), et leurs pièces dans l'ordre.
 const FAMILLES := [
-	["Bois", ["fondation", "perron", "mur", "mur_porte", "porte", "mur_fenetre", "toit", "pignon", "plancher", "escalier", "barriere"]],
-	["Pierre", ["fondation_pierre", "mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "toit_ardoise", "pignon_pierre"]],
-	["Meubles", ["coffre", "lit", "etagere", "table", "chaise", "torche", "lanterne", "lampe_etoile"]],
-	["Ateliers", ["mortier", "feu", "four", "etabli", "marmite", "compost", "baril"]],
-	["Eau et champ", ["parcelle", "tonneau", "puits", "epouvantail"]],
+	["Bois", ["fondation", "perron", "mur", "mur_porte", "porte", "mur_fenetre", "toit", "pignon", "plancher", "escalier", "echelle", "barriere", "portillon"]],
+	["Pierre", ["fondation_pierre", "mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "toit_ardoise", "pignon_pierre", "plancher_pierre", "escalier_pierre", "muret", "dalles"]],
+	["Brique et verre", ["fondation_brique", "mur_brique", "mur_porte_brique", "mur_fenetre_brique", "toit_tuile", "pignon_brique", "porte_fer", "mur_vitre", "toit_verre"]],
+	["Ranger", ["coffre", "panier", "etagere", "fut", "commode", "bibliotheque", "armoire", "grand_coffre"]],
+	["Meubles", ["lit", "grand_lit", "table", "grande_table", "table_ronde", "table_dehors", "chaise", "tabouret", "banc", "fauteuil"]],
+	["Lumières", ["torche", "bougie", "lanterne_bois", "lanterne", "applique", "brasero", "lampe_etoile"]],
+	["Décorer", ["tapis_rouge", "tapis_bleu", "coussins", "plante_pot", "cactus", "vase", "vase_bleu", "tableau", "miroir", "horloge", "livres", "the", "echecs", "cible", "bouclier", "elephant", "cheval", "coquillage", "drapeau"]],
+	["Ateliers", ["mortier", "feu", "four", "rouet", "sechoir", "etabli", "marmite", "forge", "compost", "baril"]],
+	["Champ", ["parcelle", "epouvantail", "arroseur", "tonneau", "puits"]],
 ]
-const ORDRE := ["fondation", "perron", "mur", "mur_porte", "porte", "mur_fenetre", "toit", "pignon", "plancher", "escalier", "barriere",
-	"fondation_pierre", "mur_pierre", "mur_porte_pierre", "mur_fenetre_pierre", "toit_ardoise", "pignon_pierre",
-	"coffre", "lit", "etagere", "table", "chaise", "torche", "lanterne", "lampe_etoile",
-	"mortier", "feu", "four", "etabli", "marmite", "compost", "baril", "parcelle", "tonneau", "puits", "epouvantail"]
+static var ORDRE: Array = FAMILLES.reduce(func(l: Array, f: Array) -> Array: return l + f[1], [])
+
+# Combien de cases a chaque rangement.
+const CASES := {"coffre": 36, "etagere": 18, "caisse": 12, "panier": 12, "fut": 24, "commode": 24, "bibliotheque": 24, "armoire": 48, "grand_coffre": 72}
+const SIEGES := ["chaise", "tabouret", "banc", "fauteuil"]
+const LITS := ["lit", "grand_lit"]
+const CLOTURES := ["barriere", "portillon", "muret"]
+
+# Ce qui rend une maison agréable. Chaque sorte ne compte qu'une fois ; plus il y en a autour du lit, plus on se réveille reposé.
+const CONFORT := {"lit": 1, "grand_lit": 3, "table": 1, "grande_table": 2, "table_ronde": 2, "chaise": 1, "tabouret": 1, "banc": 1, "fauteuil": 3, "etagere": 1, "commode": 1, "bibliotheque": 2, "armoire": 2,
+	"bougie": 1, "lanterne_bois": 1, "lanterne": 1, "applique": 1, "brasero": 1, "lampe_etoile": 3, "feu": 1, "marmite": 1, "tapis_rouge": 2, "tapis_bleu": 2, "coussins": 1, "plante_pot": 1, "cactus": 1, "vase": 1, "vase_bleu": 1, "tableau": 2, "miroir": 2,
+	"horloge": 3, "livres": 1, "the": 1, "echecs": 2, "cible": 1, "bouclier": 1, "elephant": 1, "cheval": 1, "coquillage": 1}
 
 # Ce qui se débloque, et quand : voir schemas.gd. large : la place qu'elle prend. nu : le rayon où plus rien ne pousse.
 const FICHES := {
@@ -60,6 +72,67 @@ const FICHES := {
 	"puits": {"nom": "Puits", "genre": Genre.LIBRE, "cout": {"pierre": 40, "planche": 16, "ciment": 8}, "large": Vector3(1.6, 1.6, 1.6), "nu": 1.1, "aide": "De l'eau douce partout, sans fin."},
 	"epouvantail": {"nom": "Épouvantail", "genre": Genre.LIBRE, "cout": {"planche": 5, "fibre": 30}, "large": Vector3(0.4, 1.4, 0.3), "nu": 0.3, "aide": "Les cultures à moins de 10 m poussent un quart plus vite."},
 
+	"portillon": {"nom": "Portillon", "genre": Genre.BARRIERE, "cout": {"planche": 8, "fibre": 4}, "aide": "Une barrière qui s'ouvre. Se colle aux clôtures. E pour l'ouvrir."},
+	"echelle": {"nom": "Échelle", "genre": Genre.LIBRE, "cout": {"planche": 8, "corde": 2}, "large": Vector3(0.5, 3.0, 0.1), "aide": "Vise un mur ou une paroi. Avance contre elle pour monter."},
+	"plancher_pierre": {"nom": "Étage en pierre", "genre": Genre.PLANCHER, "cout": {"pierre": 18, "planche": 6}, "aide": "Un sol dallé, posé sur les murs."},
+	"escalier_pierre": {"nom": "Escalier en pierre", "genre": Genre.ESCALIER, "cout": {"pierre": 20}, "aide": "Monte à l'étage. R pour le tourner."},
+	"muret": {"nom": "Muret de pierre", "genre": Genre.BARRIERE, "cout": {"pierre": 12}, "aide": "Une belle clôture. Se colle aux barrières."},
+	"dalles": {"nom": "Chemin de pierres", "genre": Genre.LIBRE, "cout": {"pierre": 5}, "large": Vector3(1.2, 0.05, 1.5), "nu": 0.75, "aide": "Cinq pierres plates. On marche 15 % plus vite dessus."},
+	"fondation_brique": {"nom": "Fondation en brique", "genre": Genre.FONDATION, "cout": {"brique": 20, "pierre": 8}, "aide": "Un sol dallé, sur un socle de brique."},
+	"mur_brique": {"nom": "Mur en brique", "genre": Genre.MUR, "cout": {"brique": 16}, "aide": "Se mélange avec le bois et la pierre."},
+	"mur_porte_brique": {"nom": "Mur en brique avec entrée", "genre": Genre.MUR, "cout": {"brique": 14, "planche": 4}, "aide": "On y met n'importe quelle porte."},
+	"mur_fenetre_brique": {"nom": "Mur en brique avec fenêtre", "genre": Genre.MUR, "cout": {"brique": 12, "verre": 2, "planche": 4}, "aide": "Une vraie fenêtre, avec ses carreaux."},
+	"toit_tuile": {"nom": "Toit de tuiles", "genre": Genre.TOIT, "cout": {"brique": 14, "planche": 6}, "aide": "Sur les murs. R : dans quel sens il penche."},
+	"pignon_brique": {"nom": "Pignon en brique", "genre": Genre.PIGNON, "cout": {"brique": 9}, "aide": "Le triangle qui ferme le côté du toit."},
+	"porte_fer": {"nom": "Porte cloutée", "genre": Genre.PORTE, "cout": {"planche": 8, "acier": 2, "clou": 10}, "aide": "Une lourde porte bardée de fer. E pour l'ouvrir."},
+	"mur_vitre": {"nom": "Baie vitrée", "genre": Genre.MUR, "cout": {"planche": 8, "verre": 6}, "aide": "Un mur tout en verre : toute la lumière entre."},
+	"toit_verre": {"nom": "Toit de serre", "genre": Genre.TOIT, "cout": {"planche": 8, "verre": 8}, "aide": "Dessous, les cultures poussent moitié plus vite."},
+
+	"panier": {"nom": "Panier", "genre": Genre.LIBRE, "cout": {"fibre": 30, "corde": 1}, "large": Vector3(0.55, 0.3, 0.4), "aide": "12 cases. Léger et pas cher."},
+	"fut": {"nom": "Fût", "genre": Genre.LIBRE, "cout": {"planche": 18, "corde": 2}, "large": Vector3(0.66, 0.84, 0.66), "nu": 0.45, "aide": "24 cases, au sec."},
+	"commode": {"nom": "Commode", "genre": Genre.LIBRE, "cout": {"planche": 26, "clou": 8}, "large": Vector3(1.25, 0.8, 0.65), "aide": "24 cases, et de la place dessus pour décorer."},
+	"bibliotheque": {"nom": "Bibliothèque", "genre": Genre.LIBRE, "cout": {"planche": 30, "clou": 8}, "large": Vector3(1.25, 2.0, 0.38), "aide": "24 cases, contre un mur."},
+	"armoire": {"nom": "Armoire", "genre": Genre.LIBRE, "cout": {"planche": 50, "clou": 20, "verre": 2}, "large": Vector3(1.7, 1.95, 0.58), "aide": "48 cases : la plus belle pièce de la maison."},
+	"grand_coffre": {"nom": "Grand coffre", "genre": Genre.LIBRE, "cout": {"planche": 40, "acier": 4, "clou": 20}, "large": Vector3(1.15, 0.75, 0.5), "nu": 0.6, "aide": "72 cases : de quoi tout garder."},
+
+	"grand_lit": {"nom": "Grand lit", "genre": Genre.LIBRE, "cout": {"planche": 40, "tissu": 12, "clou": 12}, "large": Vector3(1.4, 0.7, 1.95), "aide": "On y dort, et on s'y réveille bien reposé."},
+	"grande_table": {"nom": "Grande table", "genre": Genre.LIBRE, "cout": {"planche": 20}, "large": Vector3(1.8, 0.6, 0.85), "aide": "On peut poser des choses dessus."},
+	"table_ronde": {"nom": "Table ronde", "genre": Genre.LIBRE, "cout": {"planche": 22, "resine": 2}, "large": Vector3(1.1, 0.6, 1.1), "aide": "On peut poser des choses dessus."},
+	"table_dehors": {"nom": "Table de pique-nique", "genre": Genre.LIBRE, "cout": {"planche": 30}, "large": Vector3(1.9, 0.6, 2.2), "nu": 1.1, "aide": "Avec ses deux bancs, pour manger dehors."},
+	"tabouret": {"nom": "Tabouret", "genre": Genre.LIBRE, "cout": {"planche": 5}, "large": Vector3(0.55, 0.42, 0.40), "aide": "E pour s'asseoir : on récupère plus vite."},
+	"banc": {"nom": "Banc", "genre": Genre.LIBRE, "cout": {"planche": 14}, "large": Vector3(1.4, 0.8, 0.45), "aide": "E pour s'asseoir : on récupère plus vite."},
+	"fauteuil": {"nom": "Fauteuil à bascule", "genre": Genre.LIBRE, "cout": {"planche": 20, "corde": 2, "resine": 2}, "large": Vector3(0.6, 0.9, 0.7), "aide": "E pour s'asseoir. Le meilleur siège de l'île."},
+
+	"bougie": {"nom": "Bougie", "genre": Genre.LIBRE, "cout": {"planche": 2, "resine": 2, "fibre": 2}, "large": Vector3(0.1, 0.25, 0.1), "aide": "Une petite flamme, à poser sur une table."},
+	"lanterne_bois": {"nom": "Lanterne en bois", "genre": Genre.LIBRE, "cout": {"planche": 6, "verre": 2, "resine": 2}, "large": Vector3(0.2, 0.5, 0.2), "aide": "Se pose partout, et ne s'éteint jamais."},
+	"applique": {"nom": "Lampe murale", "genre": Genre.LIBRE, "cout": {"lingot": 3, "verre": 2}, "large": Vector3(0.2, 0.86, 0.41), "mural": true, "aide": "S'accroche à un mur, dedans ou dehors."},
+	"brasero": {"nom": "Brasero", "genre": Genre.LIBRE, "cout": {"acier": 3, "pierre": 6}, "large": Vector3(0.55, 0.8, 0.55), "nu": 0.5, "aide": "Un grand feu dans un fût : il éclaire, et on y cuisine."},
+
+	"tapis_rouge": {"modele": "tapis", "teinte": Color(0.86, 0.20, 0.15), "nom": "Tapis rouge", "genre": Genre.LIBRE, "cout": {"tissu": 5, "baie_rouge": 10}, "large": Vector3(2.2, 0.03, 1.5), "aide": "Réchauffe une pièce d'un coup."},
+	"tapis_bleu": {"modele": "tapis", "teinte": Color(0.20, 0.40, 0.72), "nom": "Tapis bleu", "genre": Genre.LIBRE, "cout": {"tissu": 5, "baie_bleue": 10}, "large": Vector3(2.2, 0.03, 1.5), "aide": "Réchauffe une pièce d'un coup."},
+	"coussins": {"nom": "Coussins", "genre": Genre.LIBRE, "cout": {"tissu": 4, "fibre": 20}, "large": Vector3(0.7, 0.3, 0.34), "aide": "Par terre, sur un banc ou sur un lit."},
+	"plante_pot": {"nom": "Plante en pot", "genre": Genre.LIBRE, "cout": {"brique": 3, "fibre": 15}, "large": Vector3(0.4, 0.6, 0.4), "aide": "Un peu de vert dans la maison."},
+	"cactus": {"nom": "Petite plante grasse", "genre": Genre.LIBRE, "cout": {"brique": 2, "fibre": 8}, "large": Vector3(0.2, 0.3, 0.2), "aide": "Parfaite sur un meuble."},
+	"vase": {"nom": "Vase blanc", "genre": Genre.LIBRE, "cout": {"brique": 3}, "large": Vector3(0.22, 0.3, 0.22), "aide": "À poser sur un meuble."},
+	"vase_bleu": {"nom": "Grand vase peint", "genre": Genre.LIBRE, "cout": {"brique": 4, "baie_bleue": 6}, "large": Vector3(0.25, 0.44, 0.25), "aide": "Peint à la main, avec des baies."},
+	"tableau": {"nom": "Tableau", "genre": Genre.LIBRE, "cout": {"planche": 5, "tissu": 2, "baies": 12}, "large": Vector3(1.05, 0.81, 0.03), "mural": true, "aide": "S'accroche à un mur."},
+	"miroir": {"nom": "Miroir", "genre": Genre.LIBRE, "cout": {"verre": 3, "lingot": 2}, "large": Vector3(0.69, 1.05, 0.04), "mural": true, "aide": "S'accroche à un mur."},
+	"horloge": {"nom": "Horloge", "genre": Genre.LIBRE, "cout": {"planche": 30, "lingot": 4, "verre": 2, "clou": 10}, "large": Vector3(0.55, 2.05, 0.38), "aide": "E pour lire l'heure."},
+	"livres": {"nom": "Livres", "genre": Genre.LIBRE, "cout": {"fibre": 30, "tissu": 1}, "large": Vector3(0.5, 0.22, 0.14), "aide": "À poser sur une table ou une commode."},
+	"the": {"nom": "Service à thé", "genre": Genre.LIBRE, "cout": {"brique": 5}, "large": Vector3(0.8, 0.14, 0.4), "aide": "À poser sur une table."},
+	"echecs": {"nom": "Jeu d'échecs", "genre": Genre.LIBRE, "cout": {"planche": 8, "pierre": 6, "charbon": 2}, "large": Vector3(0.52, 0.1, 0.52), "aide": "Blancs contre noirs. À poser sur une table."},
+	"cible": {"nom": "Cible", "genre": Genre.LIBRE, "cout": {"planche": 6, "fibre": 20}, "large": Vector3(0.52, 0.52, 0.05), "mural": true, "aide": "S'accroche à un mur."},
+	"bouclier": {"nom": "Bouclier ancien", "genre": Genre.LIBRE, "cout": {"planche": 8, "lingot": 3}, "large": Vector3(0.38, 0.98, 0.09), "mural": true, "aide": "S'accroche à un mur."},
+	"elephant": {"nom": "Éléphant sculpté", "genre": Genre.LIBRE, "cout": {"planche": 15, "resine": 2}, "large": Vector3(0.34, 0.3, 0.17), "aide": "Taillé dans une seule bûche."},
+	"cheval": {"nom": "Statue de cheval", "genre": Genre.LIBRE, "cout": {"brique": 6, "pierre": 8}, "large": Vector3(0.3, 0.44, 0.2), "aide": "Cabré, sur son socle."},
+	"coquillage": {"nom": "Grand coquillage", "genre": Genre.LIBRE, "cout": {"coquille": 8}, "large": Vector3(0.32, 0.1, 0.16), "aide": "Un souvenir de la mer."},
+	"drapeau": {"nom": "Drapeau", "genre": Genre.LIBRE, "cout": {"planche": 6, "tissu": 3, "corde": 1}, "large": Vector3(0.1, 2.5, 0.1), "nu": 0.3, "aide": "Se voit de loin, et reste marqué sur ta boussole."},
+
+	"rouet": {"nom": "Rouet", "genre": Genre.LIBRE, "cout": {"planche": 20, "fibre": 20, "corde": 2}, "large": Vector3(0.45, 0.9, 0.95), "nu": 0.7, "aide": "Transforme les fibres en tissu : habits, sacs, tapis."},
+	"sechoir": {"nom": "Séchoir", "genre": Genre.LIBRE, "cout": {"planche": 16, "corde": 2}, "large": Vector3(1.4, 1.3, 0.8), "nu": 0.9, "aide": "Fruits et champignons secs : ils ne pèsent presque rien."},
+	"forge": {"nom": "Forge", "genre": Genre.LIBRE, "cout": {"brique": 30, "lingot": 8, "planche": 15, "tissu": 2}, "large": Vector3(2.3, 1.2, 0.85), "milieu": Vector3(-0.35, 0, 0), "nu": 1.5, "aide": "L'acier, les clous, et les meilleurs outils."},
+	"arroseur": {"nom": "Arroseur", "genre": Genre.LIBRE, "cout": {"lingot": 5, "corde": 2}, "large": Vector3(0.2, 0.7, 0.2), "nu": 0.3, "aide": "Arrose tout seul à 6 m. Il lui faut un puits, un tonneau ou de l'eau à moins de 14 m."},
+
 	# pas dans la barre
 	"caisse": {"nom": "Colis", "genre": Genre.LIBRE, "cout": {}},
 	"sac": {"nom": "Sac abandonné", "genre": Genre.LIBRE, "cout": {}},
@@ -87,7 +160,7 @@ static func matiere(quoi: String) -> String:
 
 
 static func bruit(quoi: String) -> String:
-	return "pose_douce" if quoi in ["lit", "torche", "epouvantail"] else "pose_pierre" if matiere(quoi) == "pierre" else "pose"
+	return "pose_douce" if quoi in ["lit", "torche", "epouvantail", "tapis_rouge", "tapis_bleu", "coussins", "panier", "plante_pot", "cactus", "livres", "drapeau"] else "pose_pierre" if matiere(quoi) == "pierre" else "pose"
 
 
 static func famille(quoi: String) -> int:
@@ -97,8 +170,10 @@ static func famille(quoi: String) -> int:
 	return 0
 
 
+## Le modèle. Un pignon retourné s'appelle « pignon_b » ; deux tapis partagent la même forme.
 static func forme(quoi: String) -> Mesh:
-	return Modeles.forme(quoi)
+	var f: Dictionary = FICHES.get(quoi, {})
+	return Modeles.forme(f.get("modele", quoi), f.get("teinte", Color.WHITE))
 
 
 static func image(quoi: String) -> Texture2D:
@@ -145,10 +220,48 @@ static func fabrique(quoi: String) -> Array:
 				Vector3(-b, -0.42, -b), Vector3(b, -0.42, -b), Vector3(b, -0.42, b), Vector3(-b, -0.42, b)])]
 		"plancher":
 			return [boite(Vector3(3, 0.22, 3), Vector3(0, -0.11, 0))]
-		"fondation_pierre":
+		"fondation_pierre", "fondation_brique":
 			return fabrique("fondation")
-		"toit_ardoise":
+		"toit_ardoise", "toit_tuile", "toit_verre":
 			return fabrique("toit")
+		"plancher_pierre":
+			return fabrique("plancher")
+		"escalier_pierre":
+			return fabrique("escalier")
+		"mur_brique":
+			return fabrique("mur_pierre")
+		"mur_porte_brique":
+			return fabrique("mur_porte_pierre")
+		"mur_fenetre_brique", "mur_vitre":
+			return fabrique("mur_pierre" if quoi == "mur_fenetre_brique" else "mur")
+		"pignon_brique", "pignon_brique_b":
+			return fabrique(quoi.replace("_brique", ""))
+		"porte_fer":
+			return fabrique("porte")
+		"portillon":                         # le battant d'abord : c'est lui qui tourne
+			return [boite(Vector3(1.30, 1.6, 0.08), Vector3(0, 0.30, 0)), boite(Vector3(0.80, 1.7, 0.14), Vector3(-1.10, 0.30, 0)), boite(Vector3(0.80, 1.7, 0.14), Vector3(1.10, 0.30, 0))]
+		"muret":
+			return [boite(Vector3(3, 1.70, 0.40), Vector3(0, 0.14, 0))]
+		"dalles":
+			return [boite(Vector3(1.3, 0.06, 1.65), Vector3(0, 0.005, 0))]
+		"echelle":
+			return [boite(Vector3(0.56, 3.3, 0.09), Vector3(0, 1.65, 0))]
+		"grande_table":
+			return [boite(Vector3(1.86, 0.08, 0.90), Vector3(0, 0.74, 0)), boite(Vector3(0.10, 0.70, 0.74), Vector3(-0.78, 0.35, 0)), boite(Vector3(0.10, 0.70, 0.74), Vector3(0.78, 0.35, 0))]
+		"table_ronde":
+			return [cylindre(0.14, 0.74), [cylindre(0.64, 0.06)[0], Transform3D(Basis.IDENTITY, Vector3(0, 0.75, 0))]]
+		"table_dehors":
+			return [boite(Vector3(2.0, 0.10, 0.85), Vector3(0, 0.68, 0)), boite(Vector3(0.12, 0.64, 1.6), Vector3(-0.75, 0.32, 0)), boite(Vector3(0.12, 0.64, 1.6), Vector3(0.75, 0.32, 0)), boite(Vector3(2.0, 0.08, 0.30), Vector3(0, 0.42, -1.0)), boite(Vector3(2.0, 0.08, 0.30), Vector3(0, 0.42, 1.0))]
+		"banc":
+			return [boite(Vector3(1.45, 0.46, 0.46), Vector3(0, 0.23, 0)), boite(Vector3(1.45, 0.45, 0.07), Vector3(0, 0.66, -0.21))]
+		"fauteuil":
+			return [boite(Vector3(0.62, 0.44, 0.62), Vector3(0, 0.22, 0.02)), boite(Vector3(0.60, 0.60, 0.10), Vector3(0, 0.70, -0.26))]
+		"grand_lit":
+			return [boite(Vector3(1.46, 0.56, 1.98), Vector3(0, 0.28, 0)), boite(Vector3(1.46, 1.45, 0.10), Vector3(0, 0.72, -0.97))]
+		"forge":
+			return [boite(Vector3(1.05, 0.86, 0.84), Vector3(-0.42, 0.43, 0)), boite(Vector3(0.5, 1.2, 0.30), Vector3(-0.42, 1.5, -0.28)), boite(Vector3(0.44, 0.76, 0.40), Vector3(0.58, 0.38, 0.05)), boite(Vector3(0.62, 0.72, 0.30), Vector3(-1.27, 0.36, 0))]
+		"drapeau":
+			return [cylindre(0.06, 3.5)]
 		"mur_pierre":
 			return [boite(Vector3(3, 3, 0.26), Vector3(0, 1.5, 0))]
 		"mur_porte_pierre":
@@ -229,4 +342,7 @@ static func fabrique(quoi: String) -> Array:
 			return [cylindre(0.24, 0.42)]
 		"jeune":
 			return [cylindre(0.06, 1.2)]
+	if FICHES.has(quoi) and FICHES[quoi].has("large"):      # les autres meubles : une boîte à leur taille
+		var t: Vector3 = FICHES[quoi].large
+		return [boite(t, Vector3(0, t.y / 2.0, 0))]
 	return []

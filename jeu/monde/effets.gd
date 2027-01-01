@@ -181,6 +181,20 @@ static func eclats_de_pierre(parent: Node, place: Vector3, dehors: Vector3) -> v
 
 
 ## Quelques gouttes qui sautent (boire, remplir, arroser).
+## Les mottes de terre que soulève une pelle.
+static func mottes(parent: Node, place: Vector3, couleur: Color) -> void:
+	var cle := "motte_%s" % couleur
+	if not _matieres.has(cle):
+		var b := caillou(0.030).duplicate() as Mesh
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(couleur.r * 0.55, couleur.g * 0.55, couleur.b * 0.55)
+		m.roughness = 1.0
+		b.surface_set_material(0, m)
+		_matieres[cle] = b
+	var g := grains(parent, place + Vector3.UP * 0.05, 18, 1.3, _matieres[cle])
+	regle(g, {"boite": Vector3(0.14, 0.02, 0.14), "direction": Vector3.UP, "ouverture": 0.45, "vitesse": Vector2(1.4, 3.6), "taille": Vector2(0.5, 1.9), "frein": 0.3, "rebond": 0.12})
+
+
 static func gouttes(parent: Node, place: Vector3, combien: int) -> void:
 	var g := grains(parent, place, combien, 0.8, goutte())
 	regle(g, {"boite": Vector3(0.10, 0.02, 0.10), "direction": Vector3.UP, "ouverture": 0.55, "vitesse": Vector2(0.8, 2.2), "taille": Vector2(0.4, 1.2), "frein": 0.3, "rebond": 0.0})

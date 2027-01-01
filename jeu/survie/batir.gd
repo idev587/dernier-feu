@@ -1,7 +1,7 @@
 class_name Batir
 extends Node3D
 ## Le mode construction (touche B) : la pièce choisie apparaît en transparence là où on regarde. Verte : on peut ; rouge : non.
-## Clic : poser. R : tourner. Molette : changer de pièce. 1 à 5 : bois, pierre, meubles, ateliers, champ. X gardé enfoncé : démonter.
+## Clic : poser. R : tourner. Molette : changer de pièce. 1 à 9 : changer de rayon. X gardé enfoncé : démonter. Entrée : apprendre le schéma.
 
 const DUREE_DEMONTER := 0.8
 
@@ -75,7 +75,7 @@ func suivante(sens: int) -> void:
 	choisit(Pieces.ORDRE.find(l[posmod(l.find(quoi_de(choisie)) + sens, l.size())]))
 
 
-## 1 à 5 : une autre famille, à la dernière pièce qu'on y avait choisie.
+## 1 à 9 : une autre famille, à la dernière pièce qu'on y avait choisie.
 func ouvre_famille(f: int) -> void:
 	if f < Pieces.FAMILLES.size():
 		choisit(Pieces.ORDRE.find(_derniere.get(f, Pieces.FAMILLES[f][1][0])))
@@ -93,6 +93,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	elif e.is_action_pressed("annuler"):
 		ouvre(false)
+	elif e.is_action_pressed("interagir") and graine == "" and not partie.progres.connait(quoi()):
+		apprends()
+		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("tourner"):
 		tours += 1
 		Sons.joue_ici(self, "clic")
@@ -133,18 +136,31 @@ func _process(delta: float) -> void:
 
 ## Ce qui empêche encore de construire cette pièce ("" : rien).
 func verrou(q: String) -> String:
-	return "" if partie.progres.connait(q) else "Apprends d'abord le schéma  (Tab, Schémas)"
+	if partie.progres.connait(q):
+		return ""
+	var s := Schemas.fiche(Schemas.pour(q))
+	var non := partie.progres.refus(s.cle)
+	return "E : apprendre ce schéma  (%d points, tu en as %d)" % [s.points, partie.progres.savoir] if non == "" else "Schéma pas encore appris  ·  " + non
+
+
+## Apprend le schéma de la pièce choisie, sans quitter le chantier.
+func apprends() -> void:
+	if partie.progres.apprends(Schemas.pour(quoi())):
+		Sons.joue_ici(self, "ecrit")
+		change.emit()
+	else:
+		Sons.joue_ici(self, "non")
 
 
 func montre() -> void:
 	# Une pièce de maison qui n'a aucune place en vue : rien à montrer, l'aide dit quoi viser.
-	if choix.groupe == null and not quoi() in ["fondation", "fondation_pierre", "barriere"] and not Pieces.est_libre(quoi()):
+	if choix.groupe == null and not Pieces.genre(quoi()) in [Pieces.Genre.FONDATION, Pieces.Genre.BARRIERE] and not Pieces.est_libre(quoi()):
 		_fantome.visible = false
 		return
 	var nom := quoi() + "_b" if choix.mirroir and quoi().begins_with("pignon") else quoi()
 	if nom != _montre:
 		_montre = nom
-		_fantome.mesh = Modeles.forme(nom) if nom != "jeune" else pousse()
+		_fantome.mesh = Pieces.forme(nom) if nom != "jeune" else pousse()
 	_fantome.visible = true
 	_fantome.global_transform = choix.place
 	var m := _bon if choix.refus == "" else _mauvais
@@ -182,7 +198,8 @@ func pose() -> void:
 		partie.a_fait(nom)
 		partie.a_fait("construire", 1, Partie.prix(Pieces.FICHES[nom].cout))
 	partie.monte_dessus(p)
-	Effets.poussiere_de_pose(partie.monde, p.global_position + Vector3.UP * 0.1, 0.5 if Pieces.est_libre(nom) else 2.6)
+	if not Pieces.FICHES[nom].get("mural", false):
+		Effets.poussiere_de_pose(partie.monde, p.global_position + Vector3.UP * 0.1, 0.5 if Pieces.est_libre(nom) else 2.6)
 	vue.frappe.geste("cueille")
 	surgit(p)
 
@@ -220,14 +237,19 @@ func vise(p: Piece) -> void:
 		p.modele.set_instance_shader_parameter("voile", Color(1.0, 0.18, 0.08, 0.45))
 
 
+## Rend une part de ce que la pièce a coûté.
+func rend(p: Piece, part: float) -> void:
+	var cout: Dictionary = Pieces.FICHES[p.quoi].cout
+	for m: String in cout:
+		partie.inventaire.ajoute("baie_rouge" if m == "baies" else m, ceili(cout[m] * part), true)
+
+
 ## On récupère la moitié des matériaux, et tout ce que le coffre contenait.
 func demolit(p: Piece) -> void:
 	_visee = null
 	var place := p.global_position
 	for q in partie.batiments.enleve(p):
-		var cout: Dictionary = Pieces.FICHES[q.quoi].cout
-		for m: String in cout:
-			partie.inventaire.ajoute(m, ceili(cout[m] / 2.0), true)
+		rend(q, 0.5)
 		if q.quoi == "jeune":
 			partie.inventaire.ajoute("arbre_" + q.espece, 1)
 		if q.sac:

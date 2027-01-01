@@ -792,9 +792,9 @@ func atelier() -> void:
 	g.niveau = 12; g.connus.erase("feu"); verifie("il faut d'abord le feu de camp", not g.apprends("four"), g.refus("four"))
 	verifie("on apprend le feu puis le four", g.apprends("feu") and g.apprends("four") and g.savoir == 9 and g.connait("four"), g.savoir)
 	await touche("barre_2"); verifie("touche 2 : la pierre", partie.batir.quoi() == "fondation_pierre", partie.batir.quoi())
-	await touche("barre_4"); verifie("touche 4 : revient au four", partie.batir.quoi() == "four", partie.batir.quoi())
+	await touche("barre_8"); verifie("touche 8 : revient au four", partie.batir.quoi() == "four", partie.batir.quoi())
 	for k in 40: partie.batir.suivante(1)
-	verifie("la molette reste dans la famille", Pieces.famille(partie.batir.quoi()) == 3, partie.batir.quoi())
+	verifie("la molette reste dans la famille", Pieces.famille(partie.batir.quoi()) == 7, partie.batir.quoi())
 	partie.batir.ouvre(false)
 	g.niveau = 12
 	# four
@@ -817,7 +817,7 @@ func atelier() -> void:
 	for r in Recettes.LISTE: verifie("recette " + r.quoi, Objets.FICHES.has(r.quoi) and Objets.image(r.quoi) != null and r.cout.keys().all(func(q: String) -> bool: return q == "baies" or Objets.FICHES.has(q)))
 	var vues := 0
 	for f in Pieces.FAMILLES:
-		for q in f[1]: vues += 1; verifie("pièce " + q, Pieces.ORDRE.has(q) and Pieces.solides(q).size() > 0 and Pieces.image(q) != null and Modeles.forme(q) != null)
+		for q in f[1]: vues += 1; verifie("pièce " + q, Pieces.ORDRE.has(q) and Pieces.solides(q).size() > 0 and Pieces.image(q) != null and Pieces.forme(q) != null)
 	verifie("toutes les pièces sont dans une famille", vues == Pieces.ORDRE.size(), vues)
 	# tonneau, puits, arrosoir
 	var tonneau := pose_ici("tonneau", ici.x, ici.z + 4)

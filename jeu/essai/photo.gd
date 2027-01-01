@@ -43,7 +43,9 @@ func joue() -> void:
 			m.ao_texture = m.roughness_texture
 	images_brutes(monde.get_node('Vegetation'))
 	# les objets fabriqués : on prépare leurs matières avec les images d'origine
-	for nom in Modeles.IMAGES: images_de(Modeles.matiere(nom))
+	for f in Modeles.fichiers():
+		if f.ends_with(".glb"): Modeles.forme(f.get_file().get_basename())
+	for nom: String in Modeles._matieres: images_de(Modeles._matieres[nom])
 	for fo in monde.vegetation.scans.formes.values(): images_de(fo.surface_get_material(0))
 	memoire('images')
 	var e: Environment = monde.get_node('Ciel').environment

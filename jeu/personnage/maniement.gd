@@ -8,12 +8,12 @@ extends RefCounted
 ## Tout est vu par les yeux (x à droite, y en haut, -z devant), en mètres.
 ## Sur le modèle d'un outil, le manche monte le long de Y et la lame regarde vers -Z.
 
-const A_DEUX_MAINS := ["hache", "pioche"]
+const A_DEUX_MAINS := ["hache", "pioche", "pelle"]
 const GAUCHE := -0.145                  # où se tient la main gauche sur le manche
 
 ## La cadence d'un coup, et le moment où il touche (en secondes, pour un outil en pierre).
 const CADENCE := 0.84
-const TEMPS := {"hache": 0.38, "pioche": 0.39, "faucille": 0.30, "flambeau": 0.33}
+const TEMPS := {"hache": 0.38, "pioche": 0.39, "pelle": 0.40, "faucille": 0.30, "flambeau": 0.33}
 const CHAMPS := ["base", "manche", "lame", "mains", "corps"]
 static var entrain := 1.0               # une bonne série : les coups vont un peu plus vite
 const ABATTRE := 0.11                   # du haut de l'élan jusqu'au choc
@@ -94,6 +94,7 @@ static func p(base: Vector3, manche: Vector3, lame: Vector3, droite_ := 0.0, cor
 func repos() -> Pose:
 	match famille:
 		"hache": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.60, -0.34), Vector3(-0.66, 0.40, -0.63), 0.085)
+		"pelle": return p(Vector3(-0.100, -0.205, -0.430), Vector3(0.66, 0.55, -0.50), Vector3(-0.25, 0.10, -0.96), 0.150)
 		"pioche": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.60, -0.34), Vector3(-0.25, 0.10, -0.96), 0.085)
 		"faucille": return p(Vector3(0.200, -0.185, -0.440), Vector3(-0.10, 0.90, -0.42), Vector3(-0.80, -0.25, -0.55))
 		"flambeau": return p(Vector3(0.262, -0.240, -0.500), Vector3(0.06, 0.96, -0.28), Vector3(-0.40, -0.10, -0.91))
@@ -107,14 +108,14 @@ func course() -> Pose:
 	if a_deux:
 		return p(Vector3(-0.150, -0.222, -0.415), Vector3(0.90, 0.40, -0.14), Vector3(-0.35, 0.55, -0.76), 0.100)
 	var r := repos()
-	return Pose.new(r.base + Vector3(0.030, -0.030, 0.030), r.manche + Vector3(0.06, 0.0, 0.20 if famille != "seau" else 0.0), r.lame, r.mains)
+	return Pose.new(r.base + Vector3(0.030, -0.030, 0.030), r.manche + Vector3(0.06, 0.0, 0.20 if not famille in ["seau", "lampe"] else 0.0), r.lame, r.mains)
 
 
 # ---------------------------------------------------------------- les gestes
 ## Sort un outil : il monte du bas de l'écran, et la main gauche vient l'attraper.
 func prends(nom: String) -> void:
 	outil = nom
-	famille = "arrosoir" if nom == "arrosoir" else Objets.famille(nom)
+	famille = nom if nom in ["arrosoir", "lampe"] else Objets.famille(nom)
 	a_deux = famille in A_DEUX_MAINS
 	range_ = false
 	_vite = 1.0
@@ -222,6 +223,22 @@ func prepare_le_coup(dans_le_vide: bool, pres: float) -> void:
 			l.append(Cle.new(0.72, p(Vector3(-0.060, -0.222, -0.440), Vector3(0.52, 0.76, -0.38), Vector3(-0.15, -0.20, -0.96), 0.060, Vector3(0.2, 0.0, 0.0))))
 			l.append(Cle.new(0.92, r))
 			lance(l, 0.92)
+
+		# La pelle prend un peu d'élan, s'enfonce devant nous, puis on fait levier et la motte se soulève.
+		"pelle":
+			var x := au_hasard * 0.020
+			var l: Array[Cle] = [
+				Cle.new(0.00, d),
+				Cle.new(0.13, p(Vector3(-0.030 + x, -0.180, -0.380), Vector3(0.34, 0.46, -0.82), Vector3(-0.1, 0.80, -0.50), 0.165, Vector3(0.5, -0.2, -0.3))),
+				Cle.new(0.25, p(Vector3(0.010 + x, -0.120, -0.270), Vector3(0.14, 0.16, -0.98), Vector3(0.0, 0.98, 0.16), 0.170, Vector3(1.2, -0.3, -0.5), 1.0, 0.7)),
+				Cle.new(0.29, p(Vector3(0.010 + x, -0.112, -0.265), Vector3(0.12, 0.10, -0.99), Vector3(0.0, 0.99, 0.10), 0.165, Vector3(1.2, -0.3, -0.4), 1.0, 0.8)),
+				Cle.new(0.40, p(Vector3(0.000 + x, -0.165, -0.500), Vector3(0.05, -0.12, -0.99), Vector3(0.0, 0.99, -0.12), 0.130, Vector3(-1.8, 0.1, 0.2)), not dans_le_vide),
+				Cle.new(0.48, p(Vector3(0.000 + x, -0.172, -0.510), Vector3(0.05, -0.14, -0.99), Vector3(0.0, 0.99, -0.14), 0.130, Vector3(-1.5, 0.1, 0.2))),
+				Cle.new(0.62, p(Vector3(-0.020, -0.260, -0.450), Vector3(0.10, 0.26, -0.96), Vector3(0.0, 0.96, 0.26), 0.150, Vector3(0.6, 0.0, 0.0))),
+				Cle.new(0.76, p(Vector3(-0.060, -0.235, -0.440), Vector3(0.42, 0.50, -0.75), Vector3(-0.6, 0.72, 0.10), 0.160, Vector3(0.4, -0.5, -0.3))),
+				Cle.new(1.00, r),
+			]
+			lance(l, 1.00)
 
 		# La hache part loin à droite, puis coupe en travers du tronc, tantôt plus haut, tantôt plus à plat.
 		"hache":
@@ -405,7 +422,7 @@ func avance(delta: float, vue: Vue, en_l_air: float, monte: float, regard: Vecto
 	tourne += Vector3(0.014 * cos(vue.phase * 2.0 - 1.1), 0.016 * c, 0.016 * sin(vue.phase - 0.5)) * marche
 	ou += Vector3(0.030 * c, 0.016 * cos(vue.phase * 2.0 - 0.6) - 0.008, 0.022 * s) * cours
 	tourne += Vector3(0.050 * cos(vue.phase * 2.0 - 1.2), 0.075 * c, 0.070 * sin(vue.phase - 0.4)) * cours
-	if famille == "seau":                   # le seau se balance au bout de son anse
+	if famille in ["seau", "lampe"]:        # le seau et la lampe se balancent au bout de son anse
 		tourne.x += (0.10 * s * marche + 0.20 * s * cours)
 
 	var saut := Vector3(0.0, lerpf(0.030, -0.022, monte), 0.012) * en_l_air

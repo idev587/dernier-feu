@@ -208,7 +208,6 @@ def corps():
     serie('boire', -30, [couches((glou[i], 0, -8), (g[i], .10, 0), (g[(i + 1) % 4], .58, -1), (g[(i + 2) % 4], 1.05, -3)) for i in range(3)], fin=.15)
     serie('mange', -30, [colle(lis(q)) for q in ('crunch_1_0.ogg', 'crunch_2_0.ogg', 'crunch_6_0.ogg', 'apple_bite_0', 'crunch.6.ogg')], fin=.15)
     serie('mache', -32, [passe(lis('skippy', 0, None)[:0] if 0 else lis('eating.wav', a, b), 120) for a, b in ((0, .8), (.55, 1.3), (1.0, 1.85))], fin=.15)
-    serie('soif', -40, [passe(lis('breathing tired.wav'), 150)], fin=.3)
 
 
 @famille
@@ -276,6 +275,17 @@ def betes():
     serie('corbeau', -38, [passe(lis('crow_0.ogg'), 300), passe(lis('Crows.ogg', 2.0, 5.2), 500)], stereo=False, fin=.3)
     serie('grenouille', -38, [passe(lis(q), 300) for q in ('ribbit_02', 'ribbit_03', 'croak_04')], stereo=False, fin=.1)
     serie('sauterelle', -42, [passe(lis('grasshopper.flac'), 2000), passe(lis('insect0.ogg'), 2500), passe(lis('insect2.ogg'), 2500)], stereo=False, fin=.1)
+
+
+@famille
+def fete():
+    """La pelle qui entre dans la terre, le rouet qui tourne, et les feux d'artifice."""
+    terre = [colle(lis(f'Fantozzi-Sand{c}{i}.flac')) for c, i in (('L', 1), ('R', 2), ('L', 3))]
+    serie('pelle', -27, [couches((etagere(etagere(passe(lis('shovel-sound/shovel_0', v=v * .9), 90), 2600, -8), 7000, -6), 0, 0), (passe(lis('step_lth2.ogg', v=.62), 45, 700), .02, 1), (etagere(passe(t, 80), 3500, -8), .09, -3), (etagere(passe(t[:int(.3 * F)], 120), 3500, -5), .60 / v, -7)) for t, v in zip(terre, (1., .88, 1.1))], fin=.15)
+    serie('fabrique_rouet', -31, [couches((passe(lis('spinning-wheel-0/spinning_0', v=v), 90), 0, 0), (passe(lis('spinning-wheel-0/spinning_0', .1, v=v), 90), .98 / v, -1), (etagere(colle(lis(R % r))[:int(.5 * F)], 6000, -5), .35, -9)) for v, r in ((1., 12), (.9, 10))], fin=.25)
+    serie('fusee', -24, [couches((passe(lis('shot_0%d.ogg' % i), 60), 0, 0), (etagere(passe(lis('air_move.wav', .12, .95, v), 180), 1200, 6), .03, -3), (etagere(passe(lis('air_move.wav', .12, .95, v * .8), 250), 1500, 7), .38, -6)) for i, v in ((1, .62), (2, .70), (3, .55))], fin=.5)
+    petille = passe(lis('fw_04.ogg', .62, 1.78), 700)
+    serie('artifice', -17, [couches((passe(lis(a + '.ogg'), 35), 0, 0), (passe(lis('Chunky Explosion', 0, 1.6, v), 28, 900), 0, -5), (petille, .42, -9), (petille[::-1], .95, -14)) for a, v in (('bang_06', 1.), ('bang_10', .9), ('fw_06', 1.1), ('cannon_02', .95))], fin=.7)
 
 
 if __name__ == '__main__':

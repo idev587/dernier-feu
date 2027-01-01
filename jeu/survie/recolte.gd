@@ -15,10 +15,10 @@ const CONTINUE := ["plante", "buisson", "ble", "eau", "roc"]
 const GAINS := {
 	# petites plantes
 	"fougere": [["fibre", 2, 4, 1.0]],
-	"ortie": [["fibre", 2, 4, 1.0], ["graine_mais", 1, 1, 0.10]],
+	"ortie": [["fibre", 2, 4, 1.0], ["graine_mais", 1, 1, 0.10], ["graine_oignon", 1, 2, 0.12]],
 	"oseille": [["fibre", 1, 2, 1.0], ["graine_carotte", 1, 2, 0.16]],
 	"pervenche": [["fibre", 1, 2, 1.0], ["baie", 1, 3, 0.35]],
-	"pissenlit": [["fibre", 1, 2, 1.0], ["graine_carotte", 1, 2, 0.22]],
+	"pissenlit": [["fibre", 1, 2, 1.0], ["graine_carotte", 1, 2, 0.22], ["graine_oignon", 1, 2, 0.16]],
 	"ficaire": [["fibre", 1, 2, 1.0], ["graine_patate", 1, 1, 0.12]],
 	"arbuste": [["baie", 3, 6, 1.0], ["fibre", 1, 2, 1.0], ["graine_baie", 1, 2, 0.35]],
 	"buisson_gris": [["baie", 3, 6, 1.0], ["fibre", 1, 3, 1.0], ["graine_baie", 1, 2, 0.35]],
@@ -26,8 +26,8 @@ const GAINS := {
 	"herbe_seche": [["fibre", 1, 3, 1.0], ["graine_ble", 1, 3, 0.35], ["graine_mais", 1, 1, 0.12]],
 	"marguerite": [["fibre", 1, 2, 1.0], ["graine_baie", 1, 1, 0.20]],
 	"jonquille": [["fibre", 1, 2, 1.0], ["graine_patate", 1, 1, 0.20]],
-	"grande_feuille": [["fibre", 3, 5, 1.0], ["graine_patate", 1, 2, 0.18]],
-	"calathea": [["fibre", 2, 4, 1.0], ["graine_mais", 1, 2, 0.14]],
+	"grande_feuille": [["fibre", 3, 5, 1.0], ["graine_patate", 1, 2, 0.18], ["graine_melon", 1, 1, 0.12]],
+	"calathea": [["fibre", 2, 4, 1.0], ["graine_mais", 1, 2, 0.14], ["graine_melon", 1, 1, 0.14]],
 	# posés par terre
 	"cailloux": [["pierre", 1, 3, 1.0], ["silex", 1, 1, 0.40]],
 	"branches": [["planche", 1, 2, 1.0]],
@@ -35,10 +35,10 @@ const GAINS := {
 	# buissons
 	"buisson": [["baie", 5, 9, 1.0], ["fibre", 1, 3, 1.0], ["graine_baie", 1, 2, 0.45]],
 	"hibiscus": [["baie", 3, 6, 1.0], ["fibre", 2, 4, 1.0], ["graine_baie", 1, 2, 0.45]],
-	"bananier": [["banane", 2, 4, 1.0], ["fibre", 3, 6, 1.0]],
+	"bananier": [["banane", 2, 4, 1.0], ["fibre", 3, 6, 1.0], ["graine_melon", 1, 2, 0.25]],
 	"cycas_bas": [["fibre", 4, 8, 1.0], ["graine_mais", 1, 2, 0.20]],
 	"fougere_geante": [["fibre", 5, 9, 1.0], ["graine_patate", 1, 2, 0.18]],
-	"roseaux": [["fibre", 4, 8, 1.0], ["graine_ble", 1, 2, 0.25]],
+	"roseaux": [["fibre", 4, 8, 1.0], ["graine_oignon", 1, 2, 0.20], ["graine_ble", 1, 2, 0.25]],
 	"paletuvier_bas": [["planche", 1, 3, 1.0], ["fibre", 2, 4, 1.0]],
 	# blé sauvage
 	"ble_sauvage": [["ble", 1, 2, 1.0], ["graine_ble", 1, 2, 0.50]],
@@ -140,7 +140,7 @@ func cherche(tolere := 0.12) -> void:
 		cible = {"quoi": "fond", "trouve": r.collider, "texte": r.collider.texte()}
 		return
 	if not r.is_empty() and r.collider is Gisement and r.collider.etoile:
-		cible = {"quoi": "gisement", "texte": "" if partie.inventaire.outil() in ["pioche_fer", "pioche_etoile"] else "Météorite : il faut une pioche en fer"}
+		cible = {"quoi": "gisement", "texte": "" if Objets.famille(partie.inventaire.outil()) == "pioche" and partie.inventaire.outil() != "pioche" else "Météorite : il faut une pioche en fer"}
 		return
 	if not r.is_empty() and r.collider is Gisement:
 		cible = {"quoi": "gisement", "texte": "" if Objets.famille(partie.inventaire.outil()) == "pioche" else "Minerai de fer : il faut une pioche"}
@@ -173,6 +173,10 @@ func cherche(tolere := 0.12) -> void:
 			cible = {"quoi": "roc", "roc": roc, "place": r.position, "normale": r.normal, "texte": "Ramasser du bois"}
 		elif roc != null or r.collider != null and r.collider.has_node("Pierre"):
 			cible = {"quoi": "roc", "roc": roc, "place": r.position, "normale": r.normal, "texte": "Détacher des pierres"}
+	if cible.is_empty() and partie.inventaire.outil() == "pelle":
+		var s := vue.frappe.sous_la_pelle()
+		if not s.is_empty():
+			cible = {"quoi": "sol", "texte": {"argile": "Clic : creuser de l'argile", "sable": "Clic : creuser du sable", "gele": "Le sol est gelé ici"}.get(s[0], "Clic : creuser la terre")}
 
 
 ## Le cercle suit la plante visée, posé sur la pente ; il apparaît et disparaît en douceur.
@@ -197,7 +201,7 @@ func eau_devant(yeux: Vector3, sens: Vector3, portee: float) -> Dictionary:
 		if h > p.y:
 			var outil := partie.inventaire.outil()
 			var seau := Objets.famille(outil) == "seau" and int(partie.inventaire.case_en_main().etat) < int(Objets.fiche(outil).eau)
-			return {"quoi": "eau", "place": Vector3(p.x, h, p.z), "texte": ("Remplir l'arrosoir" if outil == "arrosoir" else "Remplir le seau") if seau else "Boire"}
+			return {"quoi": "eau", "place": Vector3(p.x, h, p.z), "texte": {"arrosoir": "Remplir l'arrosoir", "gourde": "Remplir la gourde"}.get(outil, "Remplir le seau") if seau else "Boire"}
 		if p.y < 0.2 and Carte.eau(p.x, p.z) > p.y:
 			return {"quoi": "mer", "place": p, "texte": ""}
 		pas += 0.12
@@ -330,33 +334,34 @@ func fauche() -> int:
 	var plat := Vector3(sens.x, 0, sens.z).normalized()
 	var milieu := yeux + plat * 1.25
 	var n := 0
+	var large := 1.45 if partie.inventaire.outil() == "machette" else 1.0
 	var places := []
 	_panier = {}
-	for p: Dictionary in partie.vegetation.flore.autour(milieu, 1.15):
+	for p: Dictionary in partie.vegetation.flore.autour(milieu, 1.15 * large):
 		places.append(p.place)
 		donne(p.espece, p.place, 1.4)
 		n += 1
 	if not places.is_empty():
 		partie.vegetation.flore.cueille(places)
-	for b: Dictionary in partie.vegetation.buissons_autour(milieu, 1.3):
+	for b: Dictionary in partie.vegetation.buissons_autour(milieu, 1.3 * large):
 		if b.espece != "bananier":
 			b.quoi = "buisson"
 			prend(b, 1.5)
 			n += 1
-	for i: int in partie.ble.autour(milieu, 1.2):
+	for i: int in partie.ble.autour(milieu, 1.2 * large):
 		var place: Vector3 = partie.ble.places[i]
 		if partie.ble.coupe(i):
 			donne("ble_sauvage", place, 1.2)
 			n += 1
 	# Et le blé mûr de nos parcelles.
-	for p: Piece in partie.batiments.pieces_autour(milieu, 1.9):
+	for p: Piece in partie.batiments.pieces_autour(milieu, 1.9 * large):
 		if p.culture and p.culture.mure():
 			p.culture.recolte(partie, 1.5)
 			n += 1
 	var gerbe: Dictionary = _panier
 	_panier = null
 	for quoi: String in gerbe:
-		partie.gagne(quoi, gerbe[quoi] * partie.inventaire.rendement(), milieu + Vector3(randf_range(-0.5, 0.5), -1.0, randf_range(-0.5, 0.5)), Vector3.UP)
+		partie.gagne(quoi, gerbe[quoi] * partie.inventaire.rendement() * (1.35 if large > 1.0 else 1.0), milieu + Vector3(randf_range(-0.5, 0.5), -1.0, randf_range(-0.5, 0.5)), Vector3.UP)
 	if n > 0:
 		Sons.joue(self, "cueille", milieu, 4.0, 0.88)
 		Effets.feuilles(partie.monde, milieu + Vector3.DOWN * 1.2, Vector3(0.7, 0.2, 0.7), "saule", 12, 1.4)

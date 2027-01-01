@@ -37,6 +37,8 @@ func _ready() -> void:
 		niveau = Options.qualite
 	applique()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	RenderingServer.frame_pre_draw.connect(func() -> void: _dessin_debut = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func() -> void: _dessin = (Time.get_ticks_usec() - _dessin_debut) / 1000.0)
 	if not actif:
 		return
 	await mesure_les_effets()
@@ -58,6 +60,8 @@ func _process(_delta: float) -> void:
 		return
 	_images += 1
 	_temps.append((maintenant - _avant) / 1000.0)
+	if _temps[-1] > 45.0:
+		raconte(_temps[-1], maintenant)
 	_depuis_ligne += (maintenant - _avant) / 1e6
 	_avant = maintenant
 	_scripts = maxf(_scripts, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
@@ -115,6 +119,26 @@ func version() -> String:
 ## Une ligne toutes les 30 secondes, au plus 200 par partie : la moyenne, les pires images, et ce qui prend du temps.
 static var _travaux := {}                # ce qui a pris du temps : nom → le pire, en millisecondes
 
+# Une saccade : à quel moment, combien a duré le dessin, et ce qui venait de se passer.
+var _dessin_debut := 0
+var _dessin := 0.0
+var _saccades := PackedStringArray()
+static var _faits := {}                  # « nuages », « reflets », « sauvegarde »… → quand, en microsecondes
+
+static func fait(nom: String) -> void:
+	_faits[nom] = Time.get_ticks_usec()
+
+
+func raconte(ms: float, maintenant: int) -> void:
+	if _saccades.size() >= 4:
+		return
+	var l := PackedStringArray()
+	for nom: String in _faits:
+		if maintenant - _faits[nom] < (ms + 60.0) * 1000.0:
+			l.append(nom)
+	_saccades.append("%.0f ms à %.1f s, dessin %.0f, scripts %.0f, physique %.0f%s" % [ms, maintenant / 1e6, _dessin, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 - _dessin, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, " (" + ", ".join(l) + ")" if not l.is_empty() else ""])
+
+
 ## Une fonction lourde dit combien de temps elle a pris : ça permet de retrouver ce qui fait une saccade chez le joueur.
 static func mesure(nom: String, microsecondes: int) -> void:
 	_travaux[nom] = maxf(_travaux.get(nom, 0.0), microsecondes / 1000.0)
@@ -145,6 +169,10 @@ func note() -> void:
 		RenderingServer.viewport_get_measured_render_time_gpu(ecran), RenderingServer.viewport_get_measured_render_time_cpu(ecran) + RenderingServer.get_frame_setup_time_cpu(),
 		_scripts, _physique, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, ici.x, ici.z, ", en vol" if get_parent().personnage.vol else "",
 		", lourd : " + ", ".join(lourds.slice(0, 5).map(func(n: String) -> String: return "%s %.0f" % [n, _travaux[n]])) if not lourds.is_empty() else ""]
+	if not _saccades.is_empty():
+		texte += "    saccades : " + "  |  ".join(_saccades) + "\n"
+		_saccades.clear()
+	fait("note")
 	_travaux.clear()
 	if _fil != null:
 		_fil.wait_to_finish()

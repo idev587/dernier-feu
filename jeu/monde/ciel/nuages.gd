@@ -109,6 +109,8 @@ func _process(delta: float) -> void:
 ## Demande un morceau de la carte en cours. Pendant le chargement, de grandes bandes ; en jeu, un petit carreau.
 func peins() -> void:
 	var p := _peintres[_en_cours]
+	if _morceau == 0:
+		Fluidite.fait("nuages")
 	if _morceau == 0:                    # la lumière de l'heure qu'il est, la même pour toute la carte
 		var d := Journee.lumieres()
 		var m: ShaderMaterial = p.material

@@ -17,6 +17,7 @@ const RARES := {
 	"bois": [["champignon", 0.28, 1, 2], ["resine", 0.08, 1, 2]],
 	"roc": [["cristal", 0.055, 1, 2], ["minerai", 0.05, 1, 3]],
 	"gisement": [["cristal", 0.13, 1, 2]],
+	"sol": [["cristal", 0.035, 1, 2], ["vieux_plan", 0.010, 1, 1], ["minerai", 0.05, 1, 3]],
 	"plante": [["champignon", 0.030, 1, 2], ["vieux_plan", 0.0025, 1, 1]],
 }
 

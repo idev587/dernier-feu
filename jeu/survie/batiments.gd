@@ -53,10 +53,15 @@ func pieces_autour(place: Vector3, rayon: float) -> Array[Piece]:
 
 ## A-t-on un toit ou un plancher au-dessus de la tête ?
 func a_l_abri(yeux: Vector3) -> bool:
+	return au_dessus(yeux) != null
+
+
+## La pièce juste au-dessus de cet endroit : un toit, un étage...
+func au_dessus(yeux: Vector3) -> Piece:
 	if groupes.is_empty():
-		return false
+		return null
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(yeux, yeux + Vector3.UP * 7.0, 1))
-	return not r.is_empty() and r.collider is Piece
+	return r.collider as Piece if not r.is_empty() else null
 
 
 # ---------------------------------------------------------------- les bords d'une case
@@ -365,13 +370,17 @@ func place_libre(quoi: String, yeux: Vector3, sens: Vector3, tours: int, lacet: 
 	if vu.is_empty():
 		c.refus = "Trop loin"
 		return c
+	if quoi == "echelle":
+		return contre_la_paroi(c, vu)
+	if Pieces.FICHES[quoi].get("mural", false):
+		return accroche_au_mur(c, quoi, vu)
 	c.place.origin = vu.position
 	var sur_piece: bool = vu.collider is Piece
 	var terrain: bool = not sur_piece and absf(vu.position.y - hauteur(vu.position)) < 0.35
 
-	if quoi == "barriere":                 # elle se colle au bout de la barrière d'à côté
+	if quoi in Pieces.CLOTURES:            # elle se colle au bout de la clôture d'à côté
 		for p in libres:
-			if p.quoi != "barriere":
+			if not p.quoi in Pieces.CLOTURES:
 				continue
 			for bout: float in [-1.5, 1.5]:
 				var coin := p.global_transform * Vector3(bout, 0, 0)
@@ -382,9 +391,13 @@ func place_libre(quoi: String, yeux: Vector3, sens: Vector3, tours: int, lacet: 
 					angle = droit + roundf((angle - droit) / (PI / 8.0)) * PI / 8.0          # par crans, pour des angles bien nets
 					c.place = Transform3D(Basis(Vector3.UP, angle), coin + Basis(Vector3.UP, angle) * Vector3(1.5, 0, 0))
 					c.place.origin.y = hauteur(c.place.origin)
-	if vu.normal.y < (0.62 if quoi in ["barriere", "jeune", "torche"] else 0.84):
+	if quoi == "dalles" and terrain:       # un chemin suit la pente
+		var n: Vector3 = vu.normal
+		var x := c.place.basis.x.slide(n).normalized()
+		c.place.basis = Basis(x, n, x.cross(n))
+	if vu.normal.y < (0.62 if quoi in Pieces.CLOTURES or quoi in ["jeune", "torche", "drapeau", "dalles"] else 0.84):
 		c.refus = "C'est trop en pente"
-	elif not terrain and quoi in ["parcelle", "jeune", "compost", "barriere", "puits", "epouvantail"]:
+	elif not terrain and (quoi in Pieces.CLOTURES or quoi in ["parcelle", "jeune", "compost", "puits", "epouvantail", "arroseur", "dalles"]):
 		c.refus = "Il faut le poser sur la terre"
 	elif quoi == "puits" and vu.position.y > 120.0:
 		c.refus = "Trop haut dans la montagne : pas d'eau ici"
@@ -402,6 +415,51 @@ func place_libre(quoi: String, yeux: Vector3, sens: Vector3, tours: int, lacet: 
 	return c
 
 
+## Un tableau, un miroir, une lampe : à plat contre le mur qu'on regarde, centré là où on vise.
+func accroche_au_mur(c: Choix, quoi: String, vu: Dictionary) -> Choix:
+	var n: Vector3 = vu.normal
+	if not vu.collider is Piece or absf(n.y) > 0.2:
+		c.refus = "Vise un mur de ta maison"
+		c.place.origin = vu.position
+		return c
+	n = Vector3(n.x, 0, n.z).normalized()
+	var taille: Vector3 = Pieces.FICHES[quoi].large
+	c.place = Transform3D(Basis(Vector3.UP.cross(n), Vector3.UP, n), vu.position + n * (taille.z / 2.0 + 0.012) - Vector3.UP * taille.y / 2.0)
+	c.refus = gene(quoi, c)
+	return c
+
+
+## L'échelle se dresse contre ce qu'on regarde, les pieds par terre. Au-dessus d'une autre échelle, elle la continue.
+func contre_la_paroi(c: Choix, vu: Dictionary) -> Choix:
+	var n: Vector3 = vu.normal
+	if vu.collider is Piece and vu.collider.quoi == "echelle":
+		var dessous: Piece = vu.collider
+		c.place = dessous.global_transform.translated_local(Vector3.UP * 3.25)
+		for p in libres:
+			if p.quoi == "echelle" and p.global_position.distance_to(c.place.origin) < 0.5:
+				c.refus = "Il y a déjà une échelle au-dessus"
+		return c
+	if absf(n.y) > 0.45:
+		c.refus = "Vise un mur, ou une paroi de rocher"
+		c.place.origin = vu.position
+		return c
+	n = Vector3(n.x, 0, n.z).normalized()
+	var ici: Vector3 = vu.position + n * 0.07
+	var r := regarde_en_bas(ici + n * 0.10)
+	if r.is_empty():
+		c.refus = "Trop haut"
+	else:
+		ici.y = r.position.y
+	c.place = Transform3D(Basis(Vector3.UP.cross(n), Vector3.UP, n), ici)
+	if c.refus == "":
+		c.refus = gene("echelle", c)
+	return c
+
+
+func regarde_en_bas(ou: Vector3, loin := 7.0) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ou, ou + Vector3.DOWN * loin, 1, [partie.joueur.get_rid()]))
+
+
 ## Quelque chose occupe-t-il déjà cette place ? Rend l'explication, ou "".
 func gene(quoi: String, c: Choix) -> String:
 	var genre := Pieces.genre(quoi)
@@ -414,11 +472,16 @@ func gene(quoi: String, c: Choix) -> String:
 		q.transform = c.place * Transform3D(Basis.IDENTITY, Vector3.UP * 1.12)
 	elif Pieces.est_libre(quoi) or genre == Pieces.Genre.BARRIERE and c.groupe == null:
 		var taille: Vector3 = {"feu": Vector3(0.9, 0.5, 0.9), "coffre": Vector3(1.0, 0.4, 0.48), "lit": Vector3(1.0, 0.6, 2.0), "torche": Vector3(0.1, 1.2, 0.1),
-			"parcelle": Vector3(1.9, 0.5, 1.9), "compost": Vector3(1.15, 0.7, 1.15), "barriere": Vector3(2.5, 0.5, 0.05), "jeune": Vector3(0.4, 1.0, 0.4)}.get(quoi, Pieces.FICHES[quoi].get("large", Vector3.ONE * 0.3))
+			"parcelle": Vector3(1.9, 0.5, 1.9), "compost": Vector3(1.15, 0.7, 1.15), "barriere": Vector3(2.5, 0.5, 0.05), "portillon": Vector3(2.5, 0.5, 0.05), "muret": Vector3(2.5, 0.5, 0.2), "jeune": Vector3(0.4, 1.0, 0.4)}.get(quoi, Pieces.FICHES[quoi].get("large", Vector3.ONE * 0.3))
 		var b := BoxShape3D.new()
 		b.size = taille
 		q.shape = b
-		q.transform = c.place * Transform3D(Basis.IDENTITY, Vector3.UP * (taille.y / 2.0 + (0.42 if quoi in ["parcelle", "barriere", "compost"] else 0.12)))
+		var monte := 0.42 if quoi in Pieces.CLOTURES or quoi in ["parcelle", "compost"] else 0.12
+		if Pieces.FICHES[quoi].get("mural", false) or quoi == "echelle":      # déjà contre un mur : on ne regarde que ce qu'il y a devant
+			b.size = Vector3(taille.x - 0.08, taille.y - 0.24, 0.03)
+			q.transform = c.place * Transform3D(Basis.IDENTITY, Vector3(0, taille.y / 2.0, 0.04))
+		else:
+			q.transform = c.place * Transform3D(Basis.IDENTITY, Pieces.FICHES[quoi].get("milieu", Vector3.ZERO) + Vector3.UP * (taille.y / 2.0 + monte))
 	elif genre == Pieces.Genre.PERRON or genre == Pieces.Genre.ESCALIER:
 		return ""
 	else:
@@ -461,7 +524,7 @@ func pose(quoi: String, c: Choix, donnees := {}) -> Piece:
 
 ## Rien ne pousse sous une construction.
 func rayon_nu(quoi: String) -> float:
-	return {"fondation": 2.0, "fondation_pierre": 2.0, "parcelle": 1.35, "compost": 0.9, "feu": 0.85, "lit": 1.1, "coffre": 0.6, "perron": 0.0, "jeune": 0.35}.get(quoi, Pieces.FICHES[quoi].get("nu", 0.0))
+	return {"fondation": 2.0, "fondation_pierre": 2.0, "fondation_brique": 2.0, "parcelle": 1.35, "compost": 0.9, "feu": 0.85, "lit": 1.1, "coffre": 0.6, "perron": 0.0, "jeune": 0.35}.get(quoi, Pieces.FICHES[quoi].get("nu", 0.0))
 
 
 func fait_la_place(p: Piece) -> void:
@@ -504,6 +567,13 @@ func fait_tomber(place: Vector3) -> void:
 	await get_tree().physics_frame                 # le temps que les pièces enlevées quittent la physique
 	for p in libres.duplicate():
 		if not is_instance_valid(p) or p.is_queued_for_deletion() or p.global_position.distance_to(place) > 9.0:
+			continue
+		if Pieces.FICHES[p.quoi].get("mural", false):      # plus de mur derrière : ce qui y était accroché revient dans le sac
+			var ou: Vector3 = p.global_transform * Vector3(0, Pieces.FICHES[p.quoi].large.y / 2.0, 0)
+			var mur := PhysicsRayQueryParameters3D.create(ou, ou - p.global_basis.z * 0.45, 1, [p.get_rid(), partie.joueur.get_rid()])
+			if get_world_3d().direct_space_state.intersect_ray(mur).is_empty():
+				partie.batir.rend(p, 1.0)
+				enleve(p)
 			continue
 		var q := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 0.30, p.global_position + Vector3.DOWN * 14.0, 1, [p.get_rid(), partie.joueur.get_rid()])
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
