@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage;
+render_mode cull_disabled, depth_draw_opaque;
 #include "res://monde/vent.gdshaderinc"
 #include "res://monde/carte/carte.gdshaderinc"
 // Une plante scannée, vue de près. Au-delà de quelques mètres, elle laisse la place à sa photo (cartes.gdshader).
@@ -31,8 +31,6 @@ void fragment() {
 	c.a *= 1.0 + max(textureQueryLod(couleur, UV).x, 0.0) * 0.12;
 	ALPHA = clamp(c.a, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
-	ALPHA_ANTIALIASING_EDGE = 0.30;
-	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(couleur, 0));
 	vec3 r = texture(relief, UV).rgb;
 	float ao = mix(0.52, 1.0, smoothstep(0.0, 0.55, haut));
 	vec3 vert = c.rgb * teinte * mix(0.84, 1.16, ici.z);

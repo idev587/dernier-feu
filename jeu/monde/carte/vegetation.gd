@@ -225,6 +225,22 @@ func fabrique(fichier: String) -> Arbre:
 			if n.name in ["Feuilles0", "Feuilles1"]:
 				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+	# Pareil pour les troncs : des formes simplifiées font l'ombre. C'était le plus gros travail de toute l'image.
+	var bois := a.get_node_or_null("Bois1") as MeshInstance3D
+	if bois:
+		_ombre_du_bois.shader = preload("res://monde/ombre_du_bois.gdshader")
+		for v in 2:
+			(a.get_node("Bois%d" % v) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var o := MeshInstance3D.new()
+			o.name = "OmbreDuBois%d" % v
+			o.mesh = forme_de_l_ombre(bois.mesh, 0.060 if v == 0 else 0.125)
+			o.material_override = _ombre_du_bois
+			o.extra_cull_margin = 0.5
+			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			o.visibility_range_begin = 0.0 if v == 0 else bois.visibility_range_begin
+			o.visibility_range_end = bois.visibility_range_begin if v == 0 else 42.0 * k
+			a.add_child(o)
+
 	# L'ombre du feuillage vient toujours de la version la plus légère : dix fois moins de triangles, et ça ne se voit pas.
 	var leger := a.get_node_or_null("Feuilles2") as MeshInstance3D
 	if leger:
@@ -244,6 +260,51 @@ func fabrique(fichier: String) -> Arbre:
 			ombre.set_surface_override_material(s, _ombres[m])
 		a.add_child(ombre)
 	return a
+
+
+static var _formes_des_ombres := {}
+var _ombre_du_bois := ShaderMaterial.new()
+
+## La même forme avec bien moins de triangles (le moteur a déjà calculé ces versions), et rien d'autre que les points qui servent.
+func forme_de_l_ombre(m: ArrayMesh, erreur: float) -> ArrayMesh:
+	var cle := [m, erreur]
+	if _formes_des_ombres.has(cle):
+		return _formes_des_ombres[cle]
+	var r := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var surface := RenderingServer.mesh_get_surface(m.get_rid(), s)
+		var t := m.surface_get_arrays(s)
+		var index: PackedInt32Array = t[Mesh.ARRAY_INDEX]
+		for l: Dictionary in surface.get("lods", []):
+			if l.edge_length <= erreur:
+				var octets: PackedByteArray = l.index_data
+				if surface.vertex_count > 65535:
+					index = octets.to_int32_array()
+				else:
+					index = PackedInt32Array()
+					index.resize(octets.size() / 2)
+					for i in index.size():
+						index[i] = octets.decode_u16(i * 2)
+		var points: PackedVector3Array = t[Mesh.ARRAY_VERTEX]
+		var normales: PackedVector3Array = t[Mesh.ARRAY_NORMAL]
+		var neuf := {}
+		var p := PackedVector3Array()
+		var n := PackedVector3Array()
+		for i in index.size():
+			var v := index[i]
+			if not neuf.has(v):
+				neuf[v] = p.size()
+				p.append(points[v])
+				n.append(normales[v])
+			index[i] = neuf[v]
+		var l_ := []
+		l_.resize(Mesh.ARRAY_MAX)
+		l_[Mesh.ARRAY_VERTEX] = p
+		l_[Mesh.ARRAY_NORMAL] = n
+		l_[Mesh.ARRAY_INDEX] = index
+		r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l_)
+	_formes_des_ombres[cle] = r
+	return r
 
 
 func retire(p: Plant) -> void:

@@ -108,6 +108,22 @@ func change_de_page(oui: bool) -> void:
 	_menu.visible = not oui
 	if not oui:
 		Options.garde()
+		if _apres.is_valid():                 # ouverts depuis l'écran titre : on y retourne
+			fond.visible = false
+			layer = 10
+			_apres.call()
+			_apres = Callable()
+
+
+var _apres := Callable()
+
+## Seulement les réglages, par-dessus l'écran titre.
+func reglages_seuls(apres: Callable) -> void:
+	_apres = apres
+	layer = 80
+	fond.visible = true
+	_reglages.visible = true
+	_menu.visible = false
 
 
 func curseur(ou: Container, nom: String, bas: float, haut: float, valeur: float, action: Callable) -> void:
@@ -177,6 +193,8 @@ func _input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):
 		if fond.visible and _reglages.visible:
 			change_de_page(false)
+		elif Accueil.ouvert:
+			pass
 		elif fond.visible:
 			reprend()
 		elif partie and partie.fenetre.ouverte:         # Échap ferme d'abord ce qui est ouvert
@@ -195,7 +213,7 @@ func _input(e: InputEvent) -> void:
 
 func _notification(quoi: int) -> void:
 	# On sort du jeu (Alt+Tab, touche Windows) : pause automatique.
-	if quoi == NOTIFICATION_APPLICATION_FOCUS_OUT and fond != null and not fond.visible:
+	if quoi == NOTIFICATION_APPLICATION_FOCUS_OUT and fond != null and not fond.visible and not Accueil.ouvert:
 		arrete()
 
 

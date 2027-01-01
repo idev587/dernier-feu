@@ -10,6 +10,7 @@ const ARRIVEE := deg_to_rad(163.0)      # vers où on regarde au début : la riv
 var terrain: Terrain
 var eau: Eau
 var herbe: Herbe
+var litiere: Litiere
 var vegetation: Vegetation
 var flocons: Flocons
 var ambiance: Ambiance
@@ -36,6 +37,8 @@ func _ready() -> void:
 	herbe = Herbe.new()
 	herbe.name = "Herbe"
 	add_child(herbe)
+	litiere = Litiere.new()
+	add_child(litiere)
 	vegetation = Vegetation.new()
 	vegetation.name = "Vegetation"
 	add_child(vegetation)
@@ -82,6 +85,9 @@ func _ready() -> void:
 	pause.partie = partie
 	add_child(pause)
 	add_child(Fluidite.new())
+	if Accueil.voulu:
+		Accueil.voulu = false
+		add_child(Accueil.new())
 
 
 func _process(delta: float) -> void:
@@ -91,6 +97,7 @@ func _process(delta: float) -> void:
 	chrono("terrain", terrain.suis, yeux)
 	eau.suis(yeux)
 	chrono("herbe", herbe.suis, yeux)
+	litiere.suis(yeux)
 	chrono("plantes", vegetation.suis, yeux)
 	flocons.suis(yeux, delta)
 	ambiance.suis(yeux, delta)
@@ -144,6 +151,9 @@ func chrono(nom: String, travail: Callable, yeux: Vector3) -> void:
 ## L'air est clair dans la plaine, et chargé d'humidité dans la jungle, sous les séquoias et dans le marais.
 func air_du_biome(yeux: Vector3, delta: float) -> void:
 	var voulu := lerpf(0.0004, 0.0044, Carte.sous_bois(yeux.x, yeux.z))
+	_couvert = lerpf(_couvert, sous_les_arbres(yeux), 1.0 if delta <= 0.0 else 1.0 - exp(-0.8 * delta))
+	voulu = maxf(voulu, lerpf(0.0004, 0.0036, _couvert))                  # dans n'importe quel bois, le soleil dessine des rayons
+	voulu += 0.0016 * Journee.brume_du_matin() * (1.0 - Journee.gris)
 	voulu = lerpf(voulu, 0.0105, Carte.lieu(yeux.x, yeux.z, 0))          # le marais fume
 	voulu += 0.0022 * Journee.pluie
 	var reglages: Environment = $Ciel.environment
@@ -161,11 +171,11 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 	ombre = maxf(ombre, _ombre * 0.80)
 	var touffu := Carte.sous_bois(yeux.x, yeux.z)           # en pleine jungle, encore plus
 	k = 1.0 if delta <= 0.0 else 1.0 - exp(-0.9 * delta)
-	var ouverture := lerpf(1.0, lerpf(1.60, 1.70, touffu), smoothstep(0.22, 0.86, ombre))
-	var clarte := lerpf(1.0, lerpf(2.7, 3.7, touffu), smoothstep(0.10, 0.80, ombre))      # à la lisière aussi, l'ombre reste lisible
+	var ouverture := lerpf(1.0, lerpf(1.46, 1.50, touffu), smoothstep(0.22, 0.86, ombre))
+	var clarte := lerpf(1.0, lerpf(2.7, 3.2, touffu), smoothstep(0.10, 0.80, ombre))      # à la lisière aussi, l'ombre reste lisible
 	if partie and partie.batiments.a_l_abri(yeux):          # dans une maison, l'œil s'ouvre encore plus
-		ouverture = 2.15
-		clarte = lerpf(3.0, 4.6, journee._dernier.jour)
+		ouverture = 1.92                                   # pas trop : il doit y faire plus sombre que dehors
+		clarte = lerpf(2.6, 2.9, journee._dernier.jour)
 	if Journee.nuit():                                     # la nuit, l'ombre des arbres ne compte plus
 		ouverture = lerpf(ouverture, 1.0, 0.6)
 		if partie and partie.vie.effets.has("nuit"):       # potion du chat
@@ -177,6 +187,17 @@ func air_du_biome(yeux: Vector3, delta: float) -> void:
 		k = 1.0 - exp(-2.4 * delta)
 	reglages.tonemap_exposure = lerpf(reglages.tonemap_exposure, EXPOSITION * ouverture, k)
 	reglages.ambient_light_energy = lerpf(reglages.ambient_light_energy, CLARTE * clarte, k)
+
+
+var _couvert := 0.0
+
+## Combien d'arbres il y a dans les 20 m autour : 0 en plaine, 1 en pleine forêt.
+func sous_les_arbres(yeux: Vector3) -> float:
+	var s := 0.0
+	for i in 8:
+		var v := Vector2.from_angle(i * TAU / 8.0) * (9.0 if i % 2 == 0 else 19.0)
+		s += Carte.sous_les_arbres(yeux.x + v.x, yeux.z + v.y)
+	return smoothstep(0.12, 0.60, s / 8.0)
 
 
 var _ombre := 0.0
@@ -220,7 +241,7 @@ func fait_le_soleil() -> void:
 	# Les bras ont ainsi des ombres très fines, sans projeter deux bras qui flottent sur le sol.
 	var soleil := une_lumiere("Soleil")
 	soleil.light_cull_mask = 1
-	soleil.shadow_caster_mask = 1
+	soleil.shadow_caster_mask = 1 | Silhouette.CALQUE
 	soleil.light_energy = 3.2
 	soleil.light_volumetric_fog_energy = 0.7
 	soleil.directional_shadow_max_distance = 85.0

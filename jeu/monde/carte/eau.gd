@@ -223,6 +223,7 @@ func embruns(place: Vector3, largeur: float) -> GPUParticles3D:
 	m.proximity_fade_enabled = true
 	m.proximity_fade_distance = 1.6
 	m.render_priority = 5
+	Journee.suit(m)
 	var q := QuadMesh.new()
 	q.material = m
 	g.draw_pass_1 = q

@@ -519,6 +519,7 @@ func rassemble(groupes: Array[MultiMeshInstance3D], yeux: Vector3, portee: float
 		groupes[v].visible = par.has(v)
 		if not par.has(v):
 			continue
+		mm.instance_count = 0                  # repartir de zéro : sinon le moteur croit que chaque plante a bougé depuis la place d'une autre
 		mm.instance_count = par[v].size() / 16
 		mm.buffer = par[v]
 		groupes[v].custom_aabb = boite

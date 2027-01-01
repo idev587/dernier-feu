@@ -17,7 +17,7 @@ instance uniform float graine : instance_index(6) = 0.0;   // chaque arbre a ses
 instance uniform float reste : instance_index(7) = 1.0;    // voir tronc.gdshaderinc
 varying vec3 pos;
 varying vec3 nor;
-varying flat vec2 ici;                  // neige et soleil à cet endroit de l'île
+varying flat vec3 ici;                  // neige, soleil, et ombre des voisins à cet endroit de l'île
 varying vec3 brut;                     // position d'origine dans le repère de l'arbre
 
 float al(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -31,7 +31,8 @@ void vertex() {
 	pos = VERTEX + vec3(graine * 37.0, 0.0, graine * 53.0);
 	nor = NORMAL;
 	brut = VERTEX;
-	ici = textureLod(carte_lumiere, sur_la_carte(MODEL_MATRIX[3].xz), 0.0).ar;
+	ici = textureLod(carte_lumiere, sur_la_carte(MODEL_MATRIX[3].xz), 0.0).arb;
+	ici.z = smoothstep(0.15, 0.75, ici.z) * smoothstep(30.0, 75.0, distance(oeil, MODEL_MATRIX[3].xyz));      // plus loin que les vraies ombres
 	VERTEX -= normalize(vec3(NORMAL.x, NORMAL.y * 0.3, NORMAL.z) + 0.0001) * entaille(brut);
 	VERTEX += vent_dans_l_arbre(brut, MODEL_MATRIX, graine, TIME) * agite;
 }
@@ -59,7 +60,7 @@ void fragment() {
 	vec3 mc = texture(mousse, q.zy).rgb * w.x + texture(mousse, q.xz).rgb * w.y + texture(mousse, q.xy).rgb * w.z;
 	mc = mc * teinte_mousse * mix(0.55, 1.6, br(pos * 14.0) * 0.6 + br(pos * 45.0) * 0.4);
 	float ao = COLOR.r * mix(0.55, 1.0, o.b);
-	ALBEDO = mix(c, mc, m * 0.96) * mix(1.0, COLOR.r, 0.35);
+	ALBEDO = mix(c, mc, m * 0.96) * mix(1.0, COLOR.r, 0.35) * mix(1.0, 0.45, ici.z * (1.0 - smoothstep(3.0, 9.0, brut.y)));
 	NORMAL_MAP = mix(n, vec3(0.5, 0.5, 1.0), m * 0.55);
 	NORMAL_MAP_DEPTH = 1.25;
 	ROUGHNESS = mix(clamp(o.g * 1.0, 0.55, 1.0), 0.97, m);

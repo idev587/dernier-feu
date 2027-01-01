@@ -130,7 +130,7 @@ func version_plate(vraie: Material) -> ShaderMaterial:
 	var fin := "\n\tvec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;\n\tvec3 sortie = passe == 1 ? nn * 0.5 + 0.5 : vec3(%s);\n\tif (passe > 0) ALBEDO = mix(sortie / 12.92, pow((sortie + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), sortie));\n}\n"
 	if vraie is ShaderMaterial:
 		var code: String = vraie.shader.code
-		code = code.replace("TIME", "0.0").replace("_anisotropic", "").replace("alpha_to_coverage", "unshaded").replace("\tALPHA_ANTIALIASING_EDGE = 0.30;\n", "").replace("\tALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(couleur, 0));\n", "")
+		code = code.replace("TIME", "0.0").replace("_anisotropic", "").replace("depth_draw_opaque", "depth_draw_opaque, unshaded").replace("\tALPHA_ANTIALIASING_EDGE = 0.30;\n", "").replace("\tALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(couleur, 0));\n", "")
 		if not "unshaded" in code:
 			code = code.replace("shader_type spatial;\n", "shader_type spatial;\nrender_mode unshaded;\n")
 		code = code.replace("shader_type spatial;", "shader_type spatial;\nuniform int passe = 0;")

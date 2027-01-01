@@ -33,7 +33,7 @@ func travaille() -> void:
 			var vraie: ShaderMaterial = n.mesh.surface_get_material(0)
 			var m := ShaderMaterial.new()
 			m.shader = Shader.new()
-			var code: String = vraie.shader.code.replace("TIME", "0.0").replace("_anisotropic", "").replace("alpha_to_coverage", "unshaded").replace("\tALPHA_ANTIALIASING_EDGE = 0.30;\n", "").replace("\tALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(couleur, 0));\n", "").replace("ALBEDO = vert * ao;", "ALBEDO = vert;")
+			var code: String = vraie.shader.code.replace("TIME", "0.0").replace("_anisotropic", "").replace("depth_draw_opaque", "depth_draw_opaque, unshaded").replace("\tALPHA_ANTIALIASING_EDGE = 0.30;\n", "").replace("\tALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(couleur, 0));\n", "").replace("ALBEDO = vert * ao;", "ALBEDO = vert;")
 			m.shader.code = code
 			for u in vraie.shader.get_shader_uniform_list():
 				var p = vraie.get_shader_parameter(u.name)

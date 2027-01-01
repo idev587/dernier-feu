@@ -50,6 +50,7 @@ func _ready() -> void:
 	m.albedo_color = Color(0.93, 0.96, 1.0, 0.95)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
+	Journee.suit(m)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * 0.034
 	q.material = m

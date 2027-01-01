@@ -51,7 +51,7 @@ vec3 ciel_de_nuit(vec3 d) {
 	vec2 uv = vers_carte(vec3(r.x, abs(r.y), r.z)) + step(r.y, 0.0) * 3.0;
 	float bande = exp(-pow(dot(r, normalize(vec3(0.62, 0.35, 0.70))) * 3.1, 2.0));
 	float voile = doux(uv * 9.0) * 0.5 + doux(uv * 23.0 + 5.0) * 0.3 + doux(uv * 61.0 + 9.0) * 0.2;
-	vec3 c = etoiles(uv, 210.0, 0.085, 0.15) * 1.5 + etoiles(uv + 7.0, 430.0, 0.08 + 0.30 * bande * voile, 0.24) * 0.40;
+	vec3 c = etoiles(uv, 210.0, 0.085, 0.115) * 1.9 + etoiles(uv + 7.0, 430.0, 0.08 + 0.30 * bande * voile, 0.20) * 0.50;
 	c += vec3(0.0105, 0.0125, 0.0200) * bande * smoothstep(0.25, 0.80, voile);
 	return c * smoothstep(0.0, 0.22, d.y);
 }

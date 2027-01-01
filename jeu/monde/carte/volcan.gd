@@ -143,6 +143,7 @@ func fumee(bord: float) -> GPUParticles3D:
 	m.distance_fade_min_distance = 6.0
 	m.distance_fade_max_distance = 45.0
 	m.render_priority = 6
+	Journee.suit(m)
 	var q := QuadMesh.new()
 	q.material = m
 	g.draw_pass_1 = q

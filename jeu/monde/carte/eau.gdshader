@@ -54,11 +54,9 @@ vec3 ciel(vec3 d) {
 
 float bruit_doux(vec2 p) { return sin(p.x + sin(p.y * 1.7)) * 0.5 + sin(p.y * 1.3 + sin(p.x * 0.9)) * 0.5; }
 
-// L'image de l'écran ne contient pas encore les feuillages (ils sont dessinés plus tard) : là où ils manquent, on met un vert d'arbre.
+// L'image de l'écran, feuillages compris (ils sont dessinés avant l'eau).
 vec3 lis_l_ecran(vec2 uv, float flou, vec3 sinon) {
-	vec3 c = textureLod(ecran, uv, flou).rgb;
-	float k = clarte_du_jour();
-	return mix(sinon * k, c, smoothstep(0.002 * k, 0.03 * k, max(c.r, max(c.g, c.b))));
+	return textureLod(ecran, uv, flou).rgb;
 }
 
 vec3 relief(vec2 p, float e) { return (texture(vagues, p).xyz * 2.0 - 1.0) * vec3(e, e, 1.0); }
@@ -80,15 +78,21 @@ vec3 algues(vec2 p, float creux, float loin) {
 	float tapis = smoothstep(0.50, 0.58, plaque + (fin_ - 0.5) * 0.16);
 	vec3 r = vec3(tapis * 0.94, fin_ * 0.75, 0.35 + fin_ * 0.55);
 	// par-dessus, et tout autour, de petites feuilles rondes posées au hasard
-	for (int k = 0; k < 3; k++) {
-		float t = k == 0 ? 0.050 : k == 1 ? 0.075 : 0.130;
+	// (les deux premières tailles : des lentilles d'eau minuscules, qui font tout le tapis)
+	for (int k = 0; k < 5; k++) {
+		float t = k == 0 ? 0.017 : k == 1 ? 0.026 : k == 2 ? 0.045 : k == 3 ? 0.070 : 0.115;
+		if (k < 2 && loin > 9.0) continue;
 		float an = float(k) * 1.1 + 0.4;
-		vec2 q = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * p / t + float(k) * 17.0;
+		vec2 pk = p;
+		if (k < 2) pk += vec2(doux_(p * 9.0 + 5.0), doux_(p * 9.0 + 41.0)) * 0.11 + vec2(doux_(p * 31.0), doux_(p * 31.0 + 7.0)) * 0.03;      // sinon on voit qu'elles sont rangées
+		vec2 q = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * pk / t + float(k) * 17.0;
 		vec2 i = floor(q);
 		vec2 c = fract(q) - 0.5 - (vec2(des(i + 5.3), des(i.yx + 91.7)) - 0.5) * 0.62;
-		float la = step(des(i + 1.7), smoothstep(0.40, 0.60, plaque) * (k == 2 ? 0.30 : 0.55));
+		float la = step(des(i + 1.7), smoothstep(0.40, 0.60, plaque) * (k < 2 ? 0.80 : k == 4 ? 0.10 : 0.26));
 		float f = la * (1.0 - smoothstep(0.17 + 0.15 * des(i + 3.1), 0.24 + 0.15 * des(i + 3.1), length(c)));
-		if (f > 0.3) r = vec3(max(f, r.x), des(i + 2.0), 0.75 + 0.35 * des(i + 8.0));
+		float fente = smoothstep(0.02, 0.05, abs(c.x * cos(des(i + 6.1) * 6.3) + c.y * sin(des(i + 6.1) * 6.3)) + step(0.0, c.x * sin(des(i + 6.1) * 6.3) - c.y * cos(des(i + 6.1) * 6.3)));
+		if (k > 1) f *= fente;
+		if (f > 0.3) r = vec3(max(f, r.x), des(i + 2.0), (0.70 + 0.42 * des(i + 8.0)) * (1.08 - 1.5 * dot(c, c) * 2.2));
 	}
 	return mix(r, vec3(smoothstep(0.46, 0.60, plaque) * 0.9, 0.5, 0.7), smoothstep(9.0, 28.0, loin));
 }
@@ -212,12 +216,12 @@ void fragment() {
 	ALBEDO = vec3(0.0);
 	METALLIC = 0.0;
 	ROUGHNESS = mix(0.17, 0.28, smoothstep(20.0, 400.0, loin));      // plus lisse, un seul reflet du soleil peut devenir infini (point noir)
-	SPECULAR = 0.5 * (1.0 - blanc) * ombre;
+	SPECULAR = 0.42 * (1.0 - blanc) * ombre * smoothstep(0.02, 0.16, epais);
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	if (genre == 3 && epais > 0.02) {
 		vec3 al = algues(p, creux, loin);
-		vec3 vert = mix(vec3(0.095, 0.150, 0.014), vec3(0.235, 0.260, 0.026), al.y) * mix(0.6, 1.05, al.z);
-		vert = mix(vert, vec3(0.230, 0.125, 0.020), step(0.90, al.y) * 0.8);          // quelques feuilles rousses
+		vec3 vert = mix(vec3(0.048, 0.082, 0.012), vec3(0.128, 0.150, 0.024), al.y) * mix(0.45, 1.12, al.z);
+		vert = mix(vert, vec3(0.150, 0.088, 0.022), step(0.955, al.y) * 0.7);          // quelques feuilles rousses
 		float al_ = al.x * smoothstep(0.02, 0.06, epais);
 		ALBEDO = vert * al_;
 		EMISSION = mix(EMISSION, vert * vec3(0.30, 0.34, 0.36) * ombre * clarte, al_);

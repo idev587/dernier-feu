@@ -9,6 +9,12 @@ const IMAGES := ["res://carte/carte.res", "res://carte/biomes.png", "res://carte
 static var _images: Array[Resource] = []       # gardées, pour que le monde les retrouve déjà chargées
 
 var barre: ProgressBar
+var _image: Control
+
+const ASTUCES := ["Vise le point qui brille : les bons coups s'enchaînent et rapportent bien plus.", "Un lit et une maison bien meublée : tu te réveilles reposé, et tu travailles mieux.",
+	"Les coffres à moins de 14 mètres servent tout seuls quand tu fabriques ou que tu construis.", "Plonge avec C. Il y a des coffres au fond de l'eau.", "La nuit, regarde le ciel : certaines étoiles tombent vraiment.",
+	"Un toit au-dessus du feu, et la pluie ne l'éteint plus.", "Au bord de l'eau douce, les cultures s'arrosent toutes seules.", "Dans une serre, les cultures grandissent bien plus vite.", "Chaque arbre abattu donne des graines : replante, rien ne repousse tout seul.",
+	"M ouvre la carte. Clique dessus pour poser un repère.", "P pour voler, si tu veux voir l'île d'en haut.", "Accroupis-toi en pleine course pour glisser."]
 
 
 func _ready() -> void:
@@ -50,6 +56,8 @@ func _ready() -> void:
 	while not nuages.fini:
 		await get_tree().process_frame
 	await get_tree().process_frame
+	Accueil.voulu = not Partie.nouvelle and not Touches.essai
+	Partie.nouvelle = false
 	get_tree().change_scene_to_file("res://monde/monde.tscn")
 
 
@@ -130,15 +138,31 @@ func ouvre_les_gros_fichiers() -> void:
 
 func dessine() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
-	var fond := ColorRect.new()
-	fond.color = Color(0.03, 0.035, 0.04)
-	fond.set_anchors_preset(PRESET_FULL_RECT)
+	Accueil.image = -1
+	Accueil.zoom = 0.0
+	var fond := Accueil.tableau()
+	_image = fond.get_node_or_null("Image")
 	add_child(fond)
+
+	var bas := VBoxContainer.new()
+	bas.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
+	bas.grow_vertical = GROW_DIRECTION_BEGIN
+	bas.offset_left = 120
+	bas.offset_bottom = -74
+	bas.add_theme_constant_override("separation", 12)
+	add_child(bas)
+	bas.add_child(Accueil.titre(76))
+	bas.add_child(Style.ombre(Style.texte(ASTUCES.pick_random(), 21, Color(1, 1, 1, 0.78))))
 
 	barre = ProgressBar.new()
 	barre.show_percentage = false
-	barre.custom_minimum_size = Vector2(360, 5)
-	barre.set_anchors_and_offsets_preset(PRESET_CENTER)
+	barre.custom_minimum_size = Vector2(0, 4)
+	barre.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	barre.grow_vertical = GROW_DIRECTION_BEGIN
+	barre.offset_left = 120
+	barre.offset_right = -120
+	barre.offset_top = -48
+	barre.offset_bottom = -44
 	barre.add_theme_stylebox_override("background", trait_fin(Color(1, 1, 1, 0.10)))
 	barre.add_theme_stylebox_override("fill", trait_fin(Color(0.98, 0.52, 0.16)))
 	add_child(barre)
@@ -147,9 +171,16 @@ func dessine() -> void:
 	version.text = "Version %s" % ProjectSettings.get_setting("application/config/version")
 	version.modulate = Color(1, 1, 1, 0.35)
 	version.add_theme_font_size_override("font_size", 18)
-	version.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 36)
-	version.grow_horizontal = GROW_DIRECTION_BOTH
+	version.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 28)
+	version.grow_horizontal = GROW_DIRECTION_BEGIN
 	add_child(version)
+
+
+## L'image avance très doucement pendant que ça charge.
+func _process(delta: float) -> void:
+	if _image:
+		Accueil.zoom += minf(delta, 0.05) * 0.0045
+		Accueil.avance(_image)
 
 
 func trait_fin(couleur: Color) -> StyleBoxFlat:

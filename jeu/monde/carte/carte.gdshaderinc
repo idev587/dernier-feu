@@ -8,10 +8,22 @@ global uniform sampler2D carte_lieux : filter_linear_mipmap, repeat_disable;    
 
 global uniform sampler2D carte_maisons : filter_linear, repeat_disable;             // 1 : une construction, rien ne pousse dessous
 
+global uniform sampler2D carte_eau : filter_nearest, repeat_disable;                // le niveau de l'eau, tous les 2 m (-100 : pas d'eau)
+
 vec2 sur_la_carte(vec2 p) { return (p + 1408.5) / 2816.0; }
 
 float hauteur(vec2 p) { return textureLod(carte_hauteurs, sur_la_carte(p), 0.0).r; }
 float hauteur_floue(vec2 p, float flou) { return textureLod(carte_hauteurs, sur_la_carte(p), flou).r; }
+
+// Le niveau de l'eau la plus proche, à moins de 6 m. Sert à mouiller les rives.
+float niveau_de_l_eau(vec2 p) {
+	float n = -100.0;
+	for (int i = 0; i < 9; i++) {
+		vec2 e = i == 8 ? vec2(0.0) : vec2(cos(float(i) * 0.7854), sin(float(i) * 0.7854)) * (i % 2 == 0 ? 5.5 : 3.0);
+		n = max(n, textureLod(carte_eau, (p + e + 1408.0) / 2816.0, 0.0).r);
+	}
+	return n;
+}
 
 // Vers où pointe le sol. e : à quelle finesse on regarde, en mètres.
 vec3 normale_du_sol(vec2 p, float e) {

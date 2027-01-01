@@ -22,6 +22,7 @@ func joue() -> void:
 	RenderingServer.render_loop_enabled = false
 	Fluidite.actif = false
 	memoire('ciel')
+	Accueil.voulu = OS.has_environment("ACCUEIL")
 	monde = load("res://monde/monde.tscn").instantiate()
 	root.add_child(monde)
 	memoire('monde')
@@ -30,6 +31,13 @@ func joue() -> void:
 	root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	if OS.get_environment('ECHELLE') != '': root.scaling_3d_scale = float(OS.get_environment('ECHELLE'))    # moins de mémoire
+	match OS.get_environment('LISSE'):
+		'non': root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	for n in monde.get_children():
+		if n is Fluidite:
+			n.niveau = 0
+			n.applique()
+	if OS.get_environment('ECHELLE') != '': root.scaling_3d_scale = float(OS.get_environment('ECHELLE'))
 	monde.get_node('Ciel').environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	# ma machine d'essai n'a pas de carte graphique : on remplace les images compressées par les originales, plus rapides à lire
 	images_de(monde.terrain.grille.material_override)
@@ -61,7 +69,10 @@ func joue() -> void:
 			'veg': monde.vegetation.visible = false
 			'eau': monde.eau.visible = false
 			'sol': monde.get_node('Terrain').visible = false
-			'bras': monde.get_node('Personnage/Vue/Camera/Bras').visible = false
+			'bras': monde.get_node('Personnage/Vue/Camera').cull_mask &= ~2
+			'ecran':
+				for n in root.find_children('*', 'CanvasLayer', true, false):
+					if n.layer > 0: n.process_mode = Node.PROCESS_MODE_DISABLED; n.visible = false
 	if OS.get_environment('MESURE') != '': cache_tout()
 	printerr('chargé ', Time.get_ticks_msec())
 	root.disable_3d = true                      # entre deux photos, on ne dessine pas le monde : c'est cent fois plus rapide
@@ -187,11 +198,15 @@ func joue() -> void:
 			"p":
 				RenderingServer.render_loop_enabled = true
 				root.disable_3d = false
-				for i in 3: await process_frame
+				var combien := int(OS.get_environment('IMAGES')) if OS.has_environment('IMAGES') else 9      # avec un lissage dans le temps, il faut plusieurs images
+				for i in combien:
+					if _tourne != 0.0: vue.lacet += _tourne
+					await process_frame
 				printerr(r, ' ', Time.get_ticks_msec(), ' exposition ', snappedf(monde.get_node('Ciel').environment.tonemap_exposure, 0.01), ' clarté ', snappedf(monde.get_node('Ciel').environment.ambient_light_energy, 0.01), ' ombre ', snappedf(monde._ombre, 0.01), ' arbres ', Carte.sous_les_arbres(p.global_position.x, p.global_position.z), ' soleil ', Carte.soleil(p.global_position.x, p.global_position.z), ' ici ', p.global_position.snappedf(0.1))
 				root.get_texture().get_image().save_jpg("/jeu/.essais/%s.jpg" % r, 0.92)
 				RenderingServer.render_loop_enabled = false
 				root.disable_3d = true
+			"!": _tourne = deg_to_rad(float(r))      # pendant les images d'une photo, la caméra tourne de tant de degrés par image
 			"T":                                    # pose d'essai : Tmain;poignet;pointe;dos;plis[;ecart]  (main = d ou g)
 				var l := r.split(";")
 				var v := func(i): var f: PackedFloat64Array = l[i].split_floats(","); return Vector3(f[0], f[1], f[2])
@@ -218,6 +233,7 @@ func joue() -> void:
 				printerr("hauteur ", snappedf(h, 0.01))
 			"M":                                    # qui coûte cher ? les triangles, en cachant un groupe à la fois
 				RenderingServer.render_loop_enabled = true
+				root.disable_3d = false
 				var so: DirectionalLight3D = monde.get_node("Soleil")
 				for g in _groupes:
 					montre(g, true)
@@ -377,6 +393,7 @@ func allege_les_shaders(dossier: String) -> void:
 		allege_les_shaders(dossier + "/" + d)
 
 
+var _tourne := 0.0
 var _etages := {}
 func etages(t: TextureLayered) -> Texture2DArray:
 	if not _etages.has(t.resource_path):
@@ -430,7 +447,7 @@ func brute(n: String) -> ImageTexture:
 
 
 var monde: Node
-var _groupes := ["rien", "herbe", "terrain", "eau", "touffes", "flore", "lointains", "bois", "feuilles", "rochers", "scans", "buissons"]
+var _groupes := ["rien", "herbe", "terrain", "eau", "flore", "lointains", "bois", "feuilles", "rochers", "scans", "buissons", "litiere"]
 
 func cache_tout() -> void:
 	for g in _groupes: montre(g, false)
@@ -441,6 +458,7 @@ func montre(g: String, oui: bool) -> void:
 		"herbe": monde.herbe.visible = oui
 		"terrain": monde.terrain.grille.visible = oui
 		"eau": monde.eau.visible = oui
+		"litiere": monde.litiere.visible = oui
 		"flore": v.flore.visible = oui
 		"touffes":
 			for t in v._touffes: t.visible = oui
@@ -451,7 +469,7 @@ func montre(g: String, oui: bool) -> void:
 			for o in v.get_children():
 				if o is Arbre:
 					for n in o.get_children():
-						if n is MeshInstance3D and n.name.begins_with("Bois") == (g == "bois"): n.visible = oui
+						if n is MeshInstance3D and (n.name.begins_with("Bois") or n.name.begins_with("OmbreDuBois")) == (g == "bois"): n.visible = oui
 		"rochers":
 			for o in v.get_children():
 				if o is StaticBody3D and not o is Arbre: o.visible = oui

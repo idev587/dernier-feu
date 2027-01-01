@@ -101,6 +101,13 @@ func coupe_en_deux(arbre: Arbre) -> void:
 	var dents := clampf(c.w * 0.75, 0.05, DENTS)
 	var bout := disque(arbre, hauteur)
 
+	# l'ombre simplifiée ne sait pas se couper : le vrai tronc reprend la sienne
+	for v in 2:
+		var simple := arbre.get_node_or_null("OmbreDuBois%d" % v)
+		if simple:
+			simple.free()
+			arbre.get_node("Bois%d" % v).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
 	# La souche : une copie du tronc, dont on ne garde que le bas.
 	var souche := arbre.get_node("Bois0").duplicate() as MeshInstance3D
 	souche.name = "Souche"

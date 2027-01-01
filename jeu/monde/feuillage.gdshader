@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage;
+render_mode cull_disabled, depth_draw_opaque;
 #include "res://monde/vent.gdshaderinc"
 #include "res://monde/carte/carte.gdshaderinc"
 // Feuillage : rameaux découpés, lumière qui traverse, intérieur de l'arbre plus sombre.
@@ -19,6 +19,7 @@ instance uniform float reste : instance_index(7) = 1.0;    // un arbre abattu pe
 varying vec3 nv;
 varying vec3 tv;
 varying vec3 bv;
+varying float masse;                     // les rameaux se groupent en boules : certaines dans la lumière, d'autres en retrait
 varying flat vec2 ici;                  // neige et soleil à cet endroit de l'île
 void vertex() {
 	ici = textureLod(carte_lumiere, sur_la_carte(MODEL_MATRIX[3].xz), 0.0).ar;
@@ -30,6 +31,8 @@ void vertex() {
 	tv = normalize((MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz);
 	bv = normalize((MODELVIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz);
 
+	vec3 o = VERTEX * 1.15 + graine * 31.0;
+	masse = 0.5 + 0.5 * sin(o.x * 1.25 + sin(o.y * 1.9) * 1.3) * sin(o.z * 1.35 + sin(o.x * 0.8 + o.y * 1.1) * 1.2);
 	vec3 p = VERTEX;
 	p += vent_dans_l_arbre(VERTEX, MODEL_MATRIX, graine, TIME) * attache;
 	p += pousse * bout * 0.35;
@@ -54,14 +57,13 @@ void fragment() {
 	c.a *= smoothstep(0.04, 0.22, face);
 	ALPHA = clamp(c.a, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = seuil;
-	ALPHA_ANTIALIASING_EDGE = 0.30;
-	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(couleur, 0));
 	vec3 n = vec3(texture(relief, UV).rg * 2.0 - 1.0, 0.0);
 	n.z = sqrt(max(1.0 - dot(n.xy, n.xy), 0.0));
 	NORMAL = normalize(nv * (0.35 + n.z) + tv * n.x * 0.85 - bv * n.y * 0.85);
 	float var = fract(COLOR.g + graine * 0.37);
 	vec3 t = mix(teinte, teinte2, var);
 	vec3 alb = c.rgb * t * mix(0.88, 1.12, fract(var * 7.31)) * eclat;
+	alb *= mix(vec3(0.66, 0.78, 0.80), vec3(1.26, 1.18, 1.04), masse);
 	float ao = COLOR.r;
 	// en zone froide, la neige se dépose sur les rameaux
 	float haut = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage;
+render_mode cull_disabled, depth_draw_opaque;
 #include "res://monde/vent.gdshaderinc"
 #include "res://monde/carte/carte.gdshaderinc"
 // Les mêmes plantes vues d'un peu plus loin : deux photos croisées, de face et de côté. UV2.x : 0 face, 1 côté.
@@ -39,8 +39,6 @@ void fragment() {
 	c.a *= 1.0 + max(textureQueryLod(photos, place).x, 0.0) * 0.22;
 	ALPHA = clamp(c.a, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.38;
-	ALPHA_ANTIALIASING_EDGE = 0.30;
-	ALPHA_TEXTURE_COORDINATE = place * vec2(textureSize(photos, 0));
 	float ao = mix(0.45, 1.0, smoothstep(0.0, 0.6, haut));
 	vec3 vert = c.rgb * mix(0.84, 1.16, ici.z);
 	vert = mix(vert, BLANC_NEIGE, neige_posee(ici.x * 0.75, haut * 0.6 + 0.2, ici.z) * 0.8) * mix(0.56, 1.0, ici.y);

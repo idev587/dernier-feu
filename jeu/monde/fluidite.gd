@@ -1,7 +1,10 @@
 class_name Fluidite
 extends Node
 ## Garde le jeu fluide : si l'image descend sous 52 par seconde pendant quelques secondes, on allège un peu le rendu.
-## On ne remonte pas tout seul (sinon ça clignoterait) ; chaque nouvelle version du jeu repart au plus beau.
+## Quand tout va bien pendant une minute, on remonte d'un cran ; un niveau qui a raté deux fois n'est plus essayé.
+##
+## L'image est calculée plus petite, puis agrandie et lissée par FSR 2 avec les images d'avant : c'est plus net et plus stable
+## que l'image entière sans ça, et bien plus léger. Les feuillages comptent dessus : sans FSR 2, leurs bords seraient en escalier.
 ##
 ## Deux fichiers racontent comment le jeu tourne vraiment sur ce PC :
 ##   user://fluidite.txt  une ligne toutes les 30 secondes de jeu
@@ -9,7 +12,8 @@ extends Node
 
 const DUREE := 2.5                      # une mesure toutes les 2,5 secondes
 const TROP_LENT := 52.0
-const ECHELLES := [1.0, 0.90, 0.80, 0.70]
+const ECHELLES := [0.80, 0.72, 0.64, 0.56]
+const A_L_AISE := 78.0                  # au-dessus, on peut essayer plus beau
 
 static var actif := true                # les essais sans carte graphique le coupent
 
@@ -17,6 +21,9 @@ var niveau := 0
 var _images := 0
 var _debut := 0
 var _lentes := 0
+var _aisees := 0
+var occupee := true                      # les mesures du début (l'écran titre attend derrière son image)
+var _rates := [0, 0, 0, 0]               # combien de fois chaque niveau s'est montré trop lourd
 
 # Pour la ligne des 30 secondes
 var _temps: PackedFloat32Array = []     # durée de chaque image, en millisecondes
@@ -40,8 +47,10 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(func() -> void: _dessin_debut = Time.get_ticks_usec())
 	RenderingServer.frame_post_draw.connect(func() -> void: _dessin = (Time.get_ticks_usec() - _dessin_debut) / 1000.0)
 	if not actif:
+		occupee = false
 		return
 	await mesure_les_effets()
+	occupee = false
 	# les premières secondes ne comptent pas : tout s'installe
 	await get_tree().create_timer(5.0).timeout
 	_debut = Time.get_ticks_usec()
@@ -81,20 +90,28 @@ func _process(_delta: float) -> void:
 	if Options.qualite >= 0:                                 # le joueur a choisi lui-même
 		return
 	_lentes = _lentes + 1 if par_seconde < TROP_LENT else 0
+	_aisees = _aisees + 1 if par_seconde > A_L_AISE else 0
 	if _lentes >= 2 and niveau < 3:
-		_lentes = 0
-		niveau += 1
-		applique()
-		var c := ConfigFile.new()
-		c.set_value("jeu", "version", version())
-		c.set_value("jeu", "niveau", niveau)
-		c.save("user://fluidite.cfg")
+		_rates[niveau] += 1
+		change_de_niveau(niveau + 1)
+	elif _aisees >= 24 and niveau > 0 and _rates[niveau - 1] < 2:
+		change_de_niveau(niveau - 1)
 
 
-## Le nombre de points par pixel (MSAA) ne change jamais en jeu : il faudrait refaire tous les shaders, et ça saccade.
+func change_de_niveau(n: int) -> void:
+	_lentes = 0
+	_aisees = 0
+	niveau = n
+	applique()
+	var c := ConfigFile.new()
+	c.set_value("jeu", "version", version())
+	c.set_value("jeu", "niveau", niveau)
+	c.save("user://fluidite.cfg")
+
+
 func applique() -> void:
 	var ecran := get_viewport()
-	ecran.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if niveau == 0 else Viewport.SCALING_3D_MODE_FSR
+	ecran.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 	ecran.scaling_3d_scale = ECHELLES[niveau]
 	ecran.mesh_lod_threshold = [1.5, 2.1, 2.8, 3.6][niveau]      # de loin, des formes un peu plus simples : c'est surtout l'ombre des arbres qui coûte
 	if niveau >= 2:
@@ -103,6 +120,9 @@ func applique() -> void:
 			air.volumetric_fog_enabled = false        # plus de rayons de soleil dans la forêt
 	elif ciel():
 		ciel().volumetric_fog_enabled = true
+	if "terrain" in get_parent():
+		(get_parent().terrain.grille.material_override as ShaderMaterial).set_shader_parameter("profondeur", 1.0 if niveau <= 1 else 0.0)
+		get_parent().litiere.visible = niveau <= 2
 	var soleil := get_parent().get_node_or_null("Soleil") as DirectionalLight3D
 	if soleil:
 		soleil.directional_shadow_max_distance = [85.0, 78.0, 65.0, 56.0][niveau]
@@ -165,8 +185,8 @@ func note() -> void:
 	var ici := get_viewport().get_camera_3d().global_position
 	var lourds := _travaux.keys().filter(func(n: String) -> bool: return _travaux[n] > 2.0)
 	lourds.sort_custom(func(a: String, b: String) -> bool: return _travaux[a] > _travaux[b])
-	texte += "%s  %d images par seconde, 1 %% des pires %.0f ms, la pire %.0f ms, niveau %d, carte graphique %.1f ms, dessin %.1f ms, scripts au pire %.1f ms, physique au pire %.1f ms, %d dessins, %.1f M triangles, place %d %d%s%s\n" % [
-		Time.get_time_string_from_system(), roundi(1000.0 * l.size() / total), l[int(l.size() * 0.99)], l[-1], niveau,
+	texte += "%s  %d images par seconde, 1 %% des pires %.0f ms, la pire %.0f ms, niveau %d, mémoire vidéo %.1f Go, carte graphique %.1f ms, dessin %.1f ms, scripts au pire %.1f ms, physique au pire %.1f ms, %d dessins, %.1f M triangles, place %d %d%s%s\n" % [
+		Time.get_time_string_from_system(), roundi(1000.0 * l.size() / total), l[int(l.size() * 0.99)], l[-1], niveau, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1073741824.0,
 		RenderingServer.viewport_get_measured_render_time_gpu(ecran), RenderingServer.viewport_get_measured_render_time_cpu(ecran) + RenderingServer.get_frame_setup_time_cpu(),
 		_scripts, _physique, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, ici.x, ici.z, ", en vol" if get_parent().personnage.vol else "",
 		", lourd : " + ", ".join(lourds.slice(0, 5).map(func(n: String) -> String: return "%s %.0f" % [n, _travaux[n]])) if not lourds.is_empty() else ""]
@@ -211,10 +231,7 @@ func mesure_les_effets() -> void:
 		return
 	var voile := CanvasLayer.new()
 	voile.layer = 60
-	var noir := ColorRect.new()
-	noir.color = Color(0.035, 0.04, 0.045)
-	noir.set_anchors_preset(Control.PRESET_FULL_RECT)
-	voile.add_child(noir)
+	voile.add_child(Accueil.tableau())
 	add_child(voile)
 	# quoi qu'il arrive pendant les mesures, l'écran noir ne reste pas
 	var secours := Timer.new()
@@ -236,6 +253,7 @@ func mesure_les_effets() -> void:
 		["rayons de soleil", func(oui: bool) -> void: air.volumetric_fog_enabled = oui],
 		["halo", func(oui: bool) -> void: air.glow_enabled = oui],
 		["herbe", func(oui: bool) -> void: monde.herbe.visible = oui],
+		["feuilles mortes", func(oui: bool) -> void: monde.litiere.visible = oui],
 		["petites plantes", func(oui: bool) -> void: v.flore.visible = oui],
 		["arbres proches", arbres],
 		["arbres lointains", func(oui: bool) -> void: v.get_node("Lointains").visible = oui],
@@ -243,7 +261,7 @@ func mesure_les_effets() -> void:
 		["sol", func(oui: bool) -> void: monde.terrain.visible = oui],
 		["blé sauvage", func(oui: bool) -> void: monde.partie.ble.visible = oui],
 		["interface", func(oui: bool) -> void: monde.partie.tableau.visible = oui],
-		["image à 80 %", func(oui: bool) -> void: get_viewport().scaling_3d_scale = ECHELLES[niveau] if oui else 0.8],
+		["image à 60 %", func(oui: bool) -> void: get_viewport().scaling_3d_scale = ECHELLES[niveau] if oui else 0.6],
 	]
 	var ecran := get_viewport().get_viewport_rid()
 	for i in 30:

@@ -220,7 +220,15 @@ func installe(monde_: Node3D) -> void:
 	_joue_ici = true
 	cadeau_du_nouvel_an()
 	if _nouveau_systeme:
-		get_tree().create_timer(4.0, false).timeout.connect(func() -> void: tableau.annonce("Les schémas sont là", "Tab : dépense tes %d points de compétence et %d points de schéma" % [progres.points, progres.savoir]))
+		apres_l_accueil(4.0, func() -> void: tableau.annonce("Les schémas sont là", "Tab : dépense tes %d points de compétence et %d points de schéma" % [progres.points, progres.savoir]))
+
+
+## Un message du début : il attend que l'écran titre soit fermé.
+func apres_l_accueil(secondes: float, action: Callable) -> void:
+	while Accueil.voulu or Accueil.ouvert:
+		await get_tree().process_frame
+	await get_tree().create_timer(secondes, false).timeout
+	action.call()
 
 
 ## Le 31 décembre et les deux jours d'après, une seule fois : quelques feux d'artifice pour fêter ça.
@@ -230,7 +238,7 @@ func cadeau_du_nouvel_an() -> void:
 		return
 	fait.nouvel_an = 1
 	inventaire.sac.ajoute("feu_artifice", 8)
-	get_tree().create_timer(5.0, false).timeout.connect(func() -> void: tableau.annonce("Bonne année !", "8 feux d'artifice sont dans ton sac : clic droit dessus pour les lancer"))
+	apres_l_accueil(5.0, func() -> void: tableau.annonce("Bonne année !", "8 feux d'artifice sont dans ton sac : clic droit dessus pour les lancer"))
 
 
 func _process(delta: float) -> void:
@@ -967,12 +975,15 @@ func apprend_ce_qu_on_a() -> void:
 		fait.schema_hache = 1
 
 
+static var nouvelle := false            # on vient de tout effacer : on entre directement, sans repasser par l'écran titre
+
 func nouvelle_partie() -> void:
 	attend_l_ecriture()
 	for nom: String in [FICHIER, FICHIER + ".avant", FICHIER + ".neuf"]:
 		if FileAccess.file_exists(nom):
 			DirAccess.remove_absolute(nom)
 	_joue_ici = false
+	nouvelle = true
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://interface/chargement.tscn")
 

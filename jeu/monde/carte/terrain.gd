@@ -36,7 +36,10 @@ static func matiere() -> ShaderMaterial:
 
 
 func suis(yeux: Vector3) -> void:
-	grille.global_position = Vector3(roundf(yeux.x / PAS) * PAS, 0, roundf(yeux.z / PAS) * PAS)
+	var place := Vector3(roundf(yeux.x / PAS) * PAS, 0, roundf(yeux.z / PAS) * PAS)
+	if grille.global_position != place:
+		grille.global_position = place
+		RenderingServer.instance_teleport(grille.get_instance())      # la grille saute, mais le sol n'a pas bougé (voir FSR 2)
 	pose_les_solides(yeux)
 
 

@@ -13,6 +13,47 @@ global uniform vec3 oeil;
 uniform sampler2D ecume : filter_linear_mipmap, repeat_enable;
 
 varying vec3 monde;
+varying float niveau_eau;                   // le niveau de l'eau la plus proche
+uniform float profondeur = 1.0;             // 0 : sans le relief en profondeur (réglages allégés)
+
+// Le relief des photos de sol, à l'endroit p : 0 au creux, 1 en haut.
+float creux_du_sol(int e, vec2 p, float m, vec2 dx, vec2 dy) {
+	float t1 = SOL_METRES[e];
+	float h = textureGrad(couleurs, vec3(p / t1, float(e)), dx / t1, dy / t1).a;
+	float k = smoothstep(0.52, 0.66, m) * 0.85;
+	if (k > 0.01) {
+		mat2 r = mat2(vec2(0.819, 0.574), vec2(-0.574, 0.819));
+		h = mix(h, textureGrad(couleurs, vec3(r * p / (t1 * 2.1) + 0.37, float(e)), r * dx / (t1 * 2.1), r * dy / (t1 * 2.1)).a, k);
+	}
+	return h;
+}
+
+// Tout près, on suit le regard jusqu'au fond des creux : les cailloux et la mousse ont une vraie épaisseur.
+vec2 enfonce(vec2 p, vec3 regard, float loin, float m, int e, float epais) {
+	epais *= 1.0 - smoothstep(6.0, 13.0, loin);
+	if (epais <= 0.001) return p;
+	vec2 pas = regard.xz / max(-regard.y, 0.28) * epais;
+	vec2 dx = dFdx(p);
+	vec2 dy = dFdy(p);
+	const int N = 9;
+	float h0 = 1.0;
+	float z0 = 1.0;
+	float z = 1.0;
+	for (int i = 0; i < N; i++) {
+		z -= 1.0 / float(N);
+		float h = creux_du_sol(e, p + pas * (1.0 - z), m, dx, dy);
+		if (h >= z) {
+			float a = h - z;
+			float b = z0 - h0;
+			return p + pas * (1.0 - mix(z, z0, a / max(a + b, 0.0001)));
+		}
+		h0 = h;
+		z0 = z;
+	}
+	return p + pas;
+}
+
+float loin_des_yeux(vec2 p) { return distance(p, oeil.xz); }
 
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
@@ -26,6 +67,7 @@ void vertex() {
 
 	float h = hauteur_floue(p, max(log2(s) + k - 1.0, 0.0));
 	monde = vec3(p.x, h, p.y);
+	niveau_eau = loin_des_yeux(p) < 160.0 ? niveau_de_l_eau(p) : -100.0;
 	VERTEX = monde - centre;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
@@ -47,6 +89,15 @@ void fragment() {
 	vec3 nuance = mix(vec3(0.72, 0.80, 0.80), vec3(1.16, 1.08, 0.92), smoothstep(0.25, 0.75, plaque));
 
 	// le sol des plaines : une mousse rase et olive, usée par endroits jusqu'à la terre
+	if (profondeur > 0.0 && loin < 13.0) {        // quelle matière domine ici : c'est son relief qu'on suit
+		int e = b.b > 0.45 ? S_FEUILLES : t.r > 0.45 ? S_SEQUOIA : S_MOUSSE;
+		float epais = 0.050;
+		if (b.b < 0.45 && t.r < 0.45 && smoothstep(0.30, 0.56, n2 * 0.70 + choix * 0.30) > 0.5) e = S_PRE;
+		if (t.a * 0.62 + n1 * 0.42 + n2 * 0.20 - 0.10 > 0.70) { e = S_GALETS; epais = 0.075; }
+		else if (max(b.r, 1.0 - smoothstep(-0.5, 1.5, monde.y)) > 0.5) epais = 0.0;
+		p = enfonce(p, normalize(monde - oeil), loin, e == S_PRE ? n1 : choix, e, epais * profondeur * smoothstep(0.75, 0.93, N.y));
+	}
+
 	vec3 vert = couleur_du_biome(p, t, b.b) * nuance * mix(0.80, 0.92, smoothstep(5.0, 40.0, loin));
 	Matiere m = lis(S_MOUSSE, p, loin, choix);
 	m.c = mix(vec3(dot(m.c, vec3(0.30, 0.55, 0.15))), m.c, 0.78);
@@ -178,6 +229,17 @@ void fragment() {
 	if (monde.y < 0.0 && loin < 90.0) {
 		float ca = texture(ecume, p / 5.0 + TIME * vec2(0.013, 0.009)).g * texture(ecume, p / 6.3 - TIME * vec2(0.011, 0.014)).g;
 		m.c *= 1.0 + ca * 3.0 * smoothstep(-7.0, -0.8, monde.y) * (1.0 - smoothstep(-0.3, 0.0, monde.y));
+	}
+
+	// la rive : une bande de terre et de sable mouillés, bien plus sombre, que le clapotis vient de lécher
+	float au_dessus = monde.y - niveau_eau;
+	if (au_dessus > -0.3 && au_dessus < 1.0) {
+		float leche = sin(TIME * 0.8 + p.x * 0.35 + p.y * 0.28) * 0.018;
+		float trempe = 1.0 - smoothstep(0.03, 0.34, au_dessus + leche + (n1 - 0.5) * 0.22 + (choix - 0.5) * 0.08);
+		float luit = 1.0 - smoothstep(0.0, 0.13, au_dessus + leche + (n1 - 0.5) * 0.06);
+		m.c *= mix(1.0, 0.50, trempe);
+		m.r = mix(m.r, mix(0.42, 0.20, luit), trempe);
+		m.n.xy *= mix(1.0, 0.55, luit);
 	}
 
 	// après la pluie : la terre sombre et luisante, des flaques dans les creux du plat

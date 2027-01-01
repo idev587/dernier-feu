@@ -2,7 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 // Rend l'image plus nette, et assombrit doucement les coins comme un objectif de caméra.
 uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_nearest;
-uniform float nettete = 0.55;
+uniform float nettete = 0.22;
 uniform float coins = 0.42;
 uniform float sous_l_eau = 0.0;           // 1 : la caméra est sous la surface, l'image ondule et vire au bleu-vert
 

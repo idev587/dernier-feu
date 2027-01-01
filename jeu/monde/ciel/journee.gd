@@ -93,6 +93,11 @@ static func l_heure() -> String:
 	return "%d h %02d" % [int(heure), int(fmod(heure, 1.0) * 6.0) * 10]
 
 
+## La brume du petit matin, qui se lève vers dix heures.
+static func brume_du_matin(h := heure) -> float:
+	return smoothstep(5.0, 6.6, h) * (1.0 - smoothstep(7.8, 10.4, h))
+
+
 ## Hauteur du soleil dans le ciel, en degrés (négative la nuit).
 static func hauteur_du_soleil(h: float) -> float:
 	if h >= LEVER and h < COUCHER:
@@ -132,8 +137,8 @@ static func lumieres(h := heure, couvert := gris) -> Dictionary:
 		d.couleur = Color(0.60, 0.74, 1.0)
 		d.force = 0.21 * clair_de_lune
 	var nuit_ := 1.0 - jour
-	d.exposition = lerpf(1.0, 1.75, nuit_) * lerpf(1.0, 1.22, couvert * jour) * (1.0 + 0.12 * soir)
-	d.ambiante = (lerpf(0.23, 1.0, jour) + soir * 0.62) * lerpf(1.0, 1.5, couvert * jour)
+	d.exposition = lerpf(1.0, 1.75, nuit_) * lerpf(1.0, 1.34, couvert * jour) * (1.0 + 0.12 * soir)
+	d.ambiante = (lerpf(0.30, 1.0, jour) + soir * 0.62) * lerpf(1.0, 1.5, couvert * jour)
 	d.ambiante_couleur = Color(0.60, 0.62, 0.50).lerp(Color(0.52, 0.42, 0.50), soir).lerp(Color(0.22, 0.32, 0.58), nuit_ * (1.0 - soir)).lerp(Color(0.52, 0.58, 0.62), couvert * jour * 0.7)
 	var brume := Color(0.022, 0.036, 0.074).lerp(Color(0.47, 0.58, 0.76), jour)
 	brume = brume.lerp(Color(0.74, 0.44, 0.32), soir * 0.62)
@@ -146,8 +151,29 @@ static func lumieres(h := heure, couvert := gris) -> Dictionary:
 	return d
 
 
+# Les fumées, la poussière et les embruns n'ont pas d'ombre ni de lumière : sans ça, ils brilleraient en pleine nuit.
+static var _mates := []                 # [matière, sa couleur en plein jour]
+static var _mate := -1.0
+
+static func suit(m: StandardMaterial3D) -> void:
+	_mates.append([m, m.albedo_color])
+	_mate = -1.0
+
+
+func regle_les_fumees(d: Dictionary) -> void:
+	var clair := lerpf(0.045, 1.0, d.jour) * lerpf(1.0, 0.62, d.gris)
+	if absf(clair - _mate) < 0.008:
+		return
+	_mate = clair
+	for l: Array in _mates:
+		var c: Color = l[1]
+		var teinte := Color(0.80, 0.90, 1.15).lerp(Color.WHITE, d.jour)
+		l[0].albedo_color = Color(c.r * clair * teinte.r, c.g * clair * teinte.g, c.b * clair * teinte.b, c.a)
+
+
 func regle(tout := false) -> void:
 	var d := lumieres()
+	regle_les_fumees(d)
 	_dernier = d
 	exposition = d.exposition
 	ambiante = d.ambiante * (1.0 + eclair * 2.5)
@@ -158,6 +184,7 @@ func regle(tout := false) -> void:
 		l.light_color = d.couleur
 		l.light_energy = _lumieres[nom][1] * d.force
 		l.visible = d.force > 0.002
+		l.light_specular = lerpf(0.40, 1.0, d.jour)          # la lune se reflète sans éblouir
 	for nom: String in ["RenvoiDeLHerbe", "ClarteDuCiel"]:
 		var l: DirectionalLight3D = _lumieres[nom][0]
 		l.light_energy = _lumieres[nom][1] * d.appoint * (1.0 + eclair * 5.0)

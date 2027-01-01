@@ -85,6 +85,7 @@ func _ready() -> void:
 	vie.name = "Vie"
 	add_child(vie)
 	$Forme.shape = $Forme.shape.duplicate()
+	add_child(Silhouette.new())
 
 
 func _physics_process(delta: float) -> void:

@@ -49,6 +49,16 @@ static func regle(c: Vector3) -> Vector3:
 	c = c.lerp(Vector3(l, l * 1.03, l * 1.06), cyan * 0.35)
 	# un peu moins de couleur, surtout dans l'ombre
 	c = Vector3(l, l, l).lerp(c, lerpf(0.98, 0.94, smoothstep(0.05, 0.55, l)))
+	# les feuilles en plein soleil : un vert de feuille, pas un jaune citron
+	l = c.dot(Vector3(0.299, 0.587, 0.114))
+	var feuille := clampf((c.y - c.z) * 3.0, 0.0, 1.0) * clampf((c.y - c.x) * 9.0 + 0.35, 0.0, 1.0)
+	var haut := smoothstep(0.30, 0.65, l)
+	c.x -= feuille * (c.x - c.z) * 0.13
+	c.y -= feuille * (c.y - l) * 0.10 * (1.0 + haut)
+	c = c.lerp(Vector3(l, l, l), feuille * haut * 0.20)
+	# une ombre à peine bleutée, une lumière à peine dorée : comme au cinéma
+	var sombre := clampf(1.0 - l / 0.35, 0.0, 1.0) * smoothstep(0.0, 0.06, l)
+	c += Vector3(-0.010, 0.0, 0.015) * sombre + Vector3(0.012, 0.002, -0.014) * haut
 	# contraste : les ombres plongent, les lumières restent
 	return Vector3(courbe(c.x), courbe(c.y), courbe(c.z)) * Vector3(1.0, 0.995, 0.975)
 

@@ -33,6 +33,7 @@ static func charge() -> void:
 	donne("carte_hauteurs", ImageTexture.create_from_image(image))
 	for nom: String in ["biomes", "teintes", "lumiere", "lieux"]:
 		donne("carte_" + nom, load("res://carte/%s.png" % nom))
+	donne("carte_eau", ImageTexture.create_from_image(Image.create_from_data(COTE >> 1, COTE >> 1, false, Image.FORMAT_RF, r.get_meta("niveaux"))))
 	_maisons = Image.create_empty(COTE, COTE, false, Image.FORMAT_L8)
 	donne("carte_maisons", ImageTexture.create_from_image(_maisons))
 	_biomes = octets_de("carte_biomes")

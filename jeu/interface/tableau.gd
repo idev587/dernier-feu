@@ -5,8 +5,8 @@ extends CanvasLayer
 # [signe, nom dans Vie, couleur] ; le maximum s'appelle nom_max. L'oxygène et la torpeur ne se montrent que quand ils servent.
 const JAUGES := [["coeur", "sante", Color(0.80, 0.24, 0.21)], ["souffle", "endurance", Color(0.83, 0.64, 0.18)], ["faim", "faim", Color(0.82, 0.45, 0.17)], ["soif", "soif", Color(0.24, 0.52, 0.82)],
 	["oxygene", "oxygene", Color(0.20, 0.68, 0.76)], ["torpeur", "torpeur", Color(0.52, 0.30, 0.78)], ["poids", "poids", Color(0.46, 0.48, 0.52)]]
-const LONG := 236.0
-const HAUT := 23.0
+const LONG := 196.0
+const HAUT := 11.0
 
 var partie: Partie
 
@@ -117,7 +117,7 @@ func dessine_la_lunette() -> void:
 
 func dessine_les_jauges() -> void:
 	var colonne := VBoxContainer.new()
-	colonne.add_theme_constant_override("separation", 6)
+	colonne.add_theme_constant_override("separation", 7)
 	colonne.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	colonne.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	colonne.offset_left = 38
@@ -128,24 +128,28 @@ func dessine_les_jauges() -> void:
 		var rangee := HBoxContainer.new()
 		rangee.add_theme_constant_override("separation", 11)
 		colonne.add_child(rangee)
-		var signe := Style.image(load("res://interface/signes/%s.svg" % j[0]), 24)
+		var signe := Style.image(load("res://interface/signes/%s.svg" % j[0]), 22)
 		signe.modulate = Color(1, 1, 1, 0.92)
 		rangee.add_child(signe)
 		var fond := Panel.new()
 		fond.custom_minimum_size = Vector2(LONG, HAUT)
 		fond.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		fond.add_theme_stylebox_override("panel", Style.boite(Color(0.02, 0.025, 0.03, 0.60), 6))
+		fond.add_theme_stylebox_override("panel", Style.boite(Color(0.02, 0.025, 0.03, 0.58), 3))
 		rangee.add_child(fond)
 		var plein := Panel.new()
 		plein.position = Vector2(2, 2)
 		plein.size = Vector2(LONG - 4, HAUT - 4)
-		plein.add_theme_stylebox_override("panel", Style.boite(j[2], 4))
+		plein.add_theme_stylebox_override("panel", Style.boite(j[2], 2))
+		plein.clip_contents = true
 		fond.add_child(plein)
-		var chiffre := Style.ombre(Style.texte("", 16))
-		chiffre.set_anchors_preset(Control.PRESET_FULL_RECT)
-		chiffre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		chiffre.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		fond.add_child(chiffre)
+		var reflet := ColorRect.new()                  # le haut de la jauge prend un peu la lumière
+		reflet.color = Color(1, 1, 1, 0.16)
+		reflet.size = Vector2(LONG, (HAUT - 4) * 0.45)
+		plein.add_child(reflet)
+		var chiffre := Style.ombre(Style.texte("", 16, Color(1, 1, 1, 0.90)))
+		chiffre.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		chiffre.add_theme_constant_override("line_spacing", 0)
+		rangee.add_child(chiffre)
 		_jauges.append({"nom": j[1], "plein": plein, "signe": signe, "montre": 1.0, "couleur": j[2], "chiffre": chiffre, "rangee": rangee, "style": plein.get_theme_stylebox("panel")})
 
 

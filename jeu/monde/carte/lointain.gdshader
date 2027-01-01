@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque, alpha_to_coverage, skip_vertex_transform, shadows_disabled;      // sinon le carré se fait de l'ombre à lui-même
+render_mode cull_disabled, depth_draw_opaque, skip_vertex_transform, shadows_disabled;      // sinon le carré se fait de l'ombre à lui-même
 #include "res://monde/carte/carte.gdshaderinc"
 // Un arbre vu de loin : un simple carré qui regarde le joueur, avec les trois photos prises sous l'angle le plus proche.
 // INSTANCE_CUSTOM : espèce, debout (1) ou coupé (0), hasard.
@@ -23,6 +23,7 @@ varying flat vec3 poids;
 varying flat vec4 infos;                     // espèce, visible, hasard, soleil
 varying flat vec2 tourne;
 varying flat float neige;
+varying float bas;                           // 1 : le pied d'un arbre entouré d'autres arbres
 varying flat vec2 case1;
 varying flat vec2 case2;
 varying flat vec2 case3;
@@ -88,6 +89,7 @@ void vertex() {
 	vec4 l = textureLod(carte_lumiere, sur_la_carte(pied.xz), 0.0);
 	infos = vec4(float(e), v, INSTANCE_CUSTOM.z, l.r);
 	neige = l.a;
+	bas = (1.0 - smoothstep(0.24, 0.62, (point.y - pied.y) / (2.0 * rayon))) * smoothstep(0.15, 0.75, l.b);
 	tourne = angle;
 	VERTEX = (VIEW_MATRIX * vec4(point, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(vers, 0.0)).xyz;
@@ -114,8 +116,6 @@ void fragment() {
 	float alpha = plein * (1.0 + clamp(lod - 1.0, 0.0, 6.0) * 0.10);
 	ALPHA = clamp(alpha, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
-	ALPHA_ANTIALIASING_EDGE = 0.30;
-	ALPHA_TEXTURE_COORDINATE = uv1 * 256.0;
 	w /= max(plein, 0.001);
 
 	vec3 couleur = f1.rgb * w.x + f2.rgb * w.y + f3.rgb * w.z;
@@ -126,6 +126,7 @@ void fragment() {
 
 	float ombre = mix(0.50, 1.0, infos.w);
 	couleur *= mix(vec3(0.90, 0.92, 0.94), vec3(1.10, 1.06, 0.98), infos.z) * ombre;
+	couleur *= mix(1.0, 0.40, bas);
 	float blanc = neige_posee(neige * 0.74, n.y * 0.75 + 0.20, fract(infos.z * 7.0) * 0.3 + creux * 0.6) * 0.86;
 	couleur = mix(couleur, BLANC_NEIGE * ombre, blanc);
 	// au loin, une forêt est plus sombre qu'un arbre seul : les couronnes se font de l'ombre entre elles

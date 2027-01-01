@@ -165,6 +165,7 @@ static func nuage(parent: Node, place: Vector3, combien: int, duree: float, tail
 		m.billboard_keep_scale = true
 		m.proximity_fade_enabled = true
 		m.proximity_fade_distance = 0.25
+		Journee.suit(m)
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE
 		q.material = m

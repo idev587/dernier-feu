@@ -33,6 +33,7 @@ func suis(yeux: Vector3) -> void:
 			var place := Vector3((x + 0.5) * l, 0, (z + 0.5) * l)
 			place.y = Carte.hauteur(place.x, place.z)
 			c.carreaux[i].transform = Transform3D(Basis(Vector3.UP, quart * PI / 2.0), place)
+			RenderingServer.instance_teleport(c.carreaux[i].get_instance())
 			c.carreaux[i].visible = Carte.herbe_ici(place.x, place.z, int(l / 2))
 
 
