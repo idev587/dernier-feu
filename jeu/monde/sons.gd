@@ -36,6 +36,7 @@ static func prepare() -> void:
 static func pistes() -> void:
 	if AudioServer.get_bus_index(NATURE) >= 0:
 		return
+	AudioServer.lock()                     # le son tourne sur un autre fil : on ne touche pas à ses pistes pendant qu'il les lit
 	var limite := AudioEffectHardLimiter.new()
 	limite.ceiling_db = -1.0
 	limite.pre_gain_db = 4.0
@@ -53,6 +54,7 @@ static func pistes() -> void:
 	murs.db = AudioEffectFilter.FILTER_12DB
 	AudioServer.add_bus_effect(n, murs)
 	AudioServer.set_bus_effect_enabled(n, 0, false)
+	AudioServer.unlock()
 
 
 ## Sous l'eau, tout s'entend de loin et sourd.

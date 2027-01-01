@@ -47,13 +47,13 @@ const FICHES := {
 
 # Les races de vaches : couleur, blanc, part de couleur, blanc des pattes et de la tête, mufle (0 rose, 1 sombre), combien on en voit
 const RACES := {
-	"Pie noire": [Color("1b1816"), Color("e2ddd5"), 0.50, 0.90, 0.35, 5.0],
-	"Pie rouge": [Color("764d37"), Color("e5dfd3"), 0.60, 0.85, 0.05, 3.0],
-	"Fauve": [Color("a07757"), Color("d2b99d"), 1.30, 0.25, 1.0, 3.0],
+	"Pie noire": [Color("2b2723"), Color("e2ddd5"), 0.50, 0.90, 0.35, 5.0],
+	"Pie rouge": [Color("6f4f3d"), Color("e5dfd3"), 0.60, 0.85, 0.05, 3.0],
+	"Fauve": [Color("96765d"), Color("d2b99d"), 1.30, 0.25, 1.0, 3.0],
 	"Brune": [Color("524237"), Color("b39e87"), 1.30, 0.22, 1.0, 2.0],
-	"Noire": [Color("1a1716"), Color("c9c1b6"), 1.45, 0.15, 1.0, 1.5],
+	"Noire": [Color("2a2522"), Color("c9c1b6"), 1.45, 0.15, 1.0, 1.5],
 	"Blanche": [Color("d2cabc"), Color("e8e3da"), 0.30, 0.90, 0.0, 1.5],
-	"Tête blanche": [Color("683f2f"), Color("e5dfd3"), 1.10, 1.25, 0.0, 2.0],
+	"Tête blanche": [Color("624135"), Color("e5dfd3"), 1.10, 1.25, 0.0, 2.0],
 }
 # Les races de poules : corps, camail (cou), queue de la poule ; puis les mêmes pour le coq ; puis barres, liseré, reflets ; combien on en voit
 const PLUMAGES := {

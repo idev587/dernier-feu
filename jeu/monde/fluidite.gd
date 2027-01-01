@@ -144,6 +144,7 @@ static var _travaux := {}                # ce qui a pris du temps : nom → le p
 var _dessin_debut := 0
 var _dessin := 0.0
 var _saccades := PackedStringArray()
+var _prepares := 0
 static var _faits := {}                  # « nuages », « reflets », « sauvegarde »… → quand, en microsecondes
 
 static func fait(nom: String) -> void:
@@ -157,6 +158,13 @@ func raconte(ms: float, maintenant: int) -> void:
 	for nom: String in _faits:
 		if maintenant - _faits[nom] < (ms + 60.0) * 1000.0:
 			l.append(nom)
+	# des programmes de la carte graphique préparés en pleine partie ? (un objet dessiné pour la première fois)
+	var prepares := 0
+	for m in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		prepares += int(Performance.get_monitor(m))
+	if prepares > _prepares:
+		l.append("%d programmes préparés depuis la dernière saccade" % (prepares - _prepares))
+	_prepares = prepares
 	_saccades.append("%.0f ms à %.1f s, dessin %.0f, scripts %.0f, physique %.0f%s" % [ms, maintenant / 1e6, _dessin, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 - _dessin, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, " (" + ", ".join(l) + ")" if not l.is_empty() else ""])
 
 

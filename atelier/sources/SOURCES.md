@@ -17,3 +17,12 @@ Tout est CC0 1.0 (libre, aucune condition). Miroirs GitHub : `zuujis-cc0/polyhav
 Depuis la version 15, **tous** les sons viennent de vrais enregistrements, coupés et mélangés par `outils/sons_vrais.py`. Rien n'est synthétisé, il n'y a plus aucun jingle.
 - OpenGameArt, **CC0** (miroir `zuujis-cc0/opengameart-sound-effect-*`) : pas, coups, bois, pierre, métal, eau, papier, tissu, coffres, tonnerre, explosions, pelle, rouet, feux d'artifice. Auteurs des paquets principaux : rubberduck, qubodup, ezwa, Fantozzi, Kenney, Corsica_S, IgnasD, bart.
 - Projet Blanket (`rafaelmardojai/blanket`) : oiseaux (kvgarlic, CC0), vent (felix.blume, CC0), ruisseau (gluckose, CC0), nuit d'été (Lisa Redfern, domaine public), cheminée (ezwa, domaine public), et **vagues (Luftrum, CC BY, freesound.org/people/Luftrum/sounds/48412, retouchées par Porrumentzio)** : le seul son qui demande qu'on cite son auteur. C'est écrit en bas de la page « Réglages » du jeu.
+- **Animaux de la ferme (version 17)** : extraits d'ESC-50 (`karolpiczak/ESC-50`), en ne gardant que ceux qui viennent d'un enregistrement **CC0** de freesound.org (numéros freesound) :
+  - vaches : 81269 (ra_gun), 163727, 174860, 202111 (felix.blume), 194899 (lolamadeus), 181955 (qubodup) ;
+  - poules : 187549 (felix.blume), 197103 (musicradiocreative), 232495 (eksaa) ;
+  - coqs : 149189 (videog), 81270 (ra_gun), 200334 et 200339 (jsbarrett), 233160 (JarredGibb) ;
+  - poussins : 116135 (Barbamiz) ;
+  - cloche : paquet « 100 CC0 SFX » de rubberduck. La traite, la pâture, les ailes et la ponte sont montées avec les paquets CC0 déjà cités.
+
+## Animaux
+Vache, taureau, veau, poule, coq et poussin : **sculptés en Python** (`outils/bovins.py`, `outils/volailles.py`), aucun modèle extérieur. Poil, plumes, taches et couleurs : dessinés par le code.

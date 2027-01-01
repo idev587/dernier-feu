@@ -40,7 +40,7 @@ cat > /usr/local/bin/joue <<'F'
 # joue "scénario" [LxH] : joue une partie d'essai et prend des photos dans jeu/.essais/ (voir essai/photo.gd)
 rm -rf "/opt/stonk/root/.local/share/godot/app_userdata/Dernier Feu/vulkan" "/opt/stonk/root/.local/share/godot/app_userdata/Dernier Feu/shader_cache"      # ces caches s'abîment quand un essai est coupé, et le suivant reste bloqué
 timeout ${T:-115} gd --resolution ${2:-960x540} --windowed --fixed-fps 60 -s res://essai/photo.gd -- "$1" > /tmp/joue.log 2>&1
-grep -v "^$\|Godot Eng\|Vulkan 1\|Jolt Physics job\|CreateJob" /tmp/joue.log | cut -c1-220 | head -40; pkill godot; pkill Xvfb; true
+grep -v "^$\|Godot Eng\|Vulkan 1\|Jolt Physics job\|CreateJob" /tmp/joue.log | cut -c1-220 | head -40; pkill -f "^godot.*photo.gd"; pkill Xvfb; true
 F
 cat > /usr/local/bin/arb <<'F'
 #!/bin/sh

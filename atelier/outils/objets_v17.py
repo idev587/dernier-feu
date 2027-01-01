@@ -180,24 +180,65 @@ def fromage():
     return f
 
 
-def viande(chair=(.42, .045, .045), gras=(.80, .66, .56), marques=False):
-    """Une belle côte : la viande, son gras, son os."""
-    f = Forme(313); r = f.r; n = 40; a = np.linspace(0, 6.283, n + 1); g = .088 * (1 + .16 * np.cos(a - .6) + .10 * np.cos(2 * a + .4) + .04 * np.cos(3 * a)); H = .017
-    for k, (s, h0, h1, co) in enumerate(((1., -H, H, gras), (.90, -H * 1.10, H * 1.10, chair))):
-        Y = np.array([h0, h0 * .6, h1 * .6, h1]); S = np.array([s - .05, s, s, s - .05]); P = np.stack([np.cos(a)[None] * g[None] * S[:, None] * 1.15, np.repeat(Y[:, None], n + 1, 1) + .022, np.sin(a)[None] * g[None] * S[:, None]], -1); N = np.stack([np.cos(a)[None] * np.ones((4, 1)), np.repeat(np.array([-.7, 0, 0, .7])[:, None], n + 1, 1), np.sin(a)[None] * np.ones((4, 1))], -1); i = (np.arange(3)[:, None] * (n + 1) + np.arange(n)[None]).ravel(); f.ajoute('brillant', P.reshape(-1, 3), N.reshape(-1, 3), np.zeros((4 * n + 4, 2)), np.c_[i, i + n + 1, i + n + 2, i, i + n + 2, i + 1].ravel(), (*co, .0))
-        q = np.vstack([[0, h1 + .022, 0], P[3]]); j = np.arange(1, n + 1); f.ajoute('brillant', q, np.tile([0, 1., 0], (n + 2, 1)), np.zeros((n + 2, 2)), np.c_[0 * j, j + 1, j].ravel(), (*co, .0))
-    for _ in range(16): an = r.uniform(0, 6.283); q = r.uniform(.15, .78); c = np.array([np.cos(an) * .088 * q * 1.15, .0405, np.sin(an) * .088 * q]); boule(f, c, np.array([r.uniform(.006, .018), .0012, r.uniform(.0015, .003)]), np.array(gras) * .9, 'brillant', 1, rot('y', r.uniform(0, 180))); lueur(f, 0)
-    if marques:
-        for x in (-.05, -.018, .014, .046): f.ajoute('brillant', [[x, .0418, -.055], [x + .009, .0418, -.055], [x + .024, .0418, .055], [x + .015, .0418, .055]], np.tile([0, 1., 0], (4, 1)), np.zeros((4, 2)), [0, 2, 1, 0, 3, 2], (.045, .018, .010, 0))
-    tour(f, [(.0155, .0), (.0165, .004), (.0165, .040), (.0150, .043), (.0070, .043), (.0065, .036)], 'brillant', 20, (1, 1), (.84, .76, .64, 0), np.eye(3), (-.066, 0, .030)); return f
+def nuage(p, pas, graine):
+    """Un bruit doux dans l'espace, entre -1 et 1."""
+    r = np.random.default_rng(graine); q = np.asarray(p) / pas; i = np.floor(q).astype(int); t = q - i; t = t * t * (3 - 2 * t); g = r.uniform(-1, 1, (32, 32, 32)); v = 0
+    for c in range(8): o = np.array([c & 1, c >> 1 & 1, c >> 2]); j = (i + o) % 32; v = v + g[j[:, 0], j[:, 1], j[:, 2]] * np.prod(np.where(o, t, 1 - t), 1)
+    return v
 
 
-def volaille(peau=(.80, .58, .45)):
-    """Une poule prête à cuire : le corps, deux cuisses, deux ailes."""
-    f = Forme(314); P = np.array(peau)
-    def b(c, t, M=np.eye(3), k=1.): boule(f, np.array(c, float), np.array(t), P * k, 'brillant', 3, M); lueur(f, 0)
-    b((0, .050, 0), (.082, .047, .056)); b((-.030, .062, 0), (.052, .040, .050), k=1.03)
-    for z in (-1, 1): b((.046, .046, z * .046), (.044, .025, .024), rot('y', z * 24) @ rot('z', 16), .97); b((.088, .062, z * .058), (.022, .011, .011), rot('y', z * 18) @ rot('z', 34), .95); f.rondin((.100, .070, z * .062), (.126, .088, z * .069), .0052, .0066, 9, 2, 'brillant', 0, 1., False); lueur(f, 0, (.84, .76, .64)); b((-.040, .060, z * .054), (.034, .015, .012), rot('y', -z * 20) @ rot('z', -22), .96); b((-.018, .050, z * .064), (.026, .010, .010), rot('y', z * 30) @ rot('z', 12), .93)
+def chair_sculptee(f, d, bas, haut, pas, couleur, creux=.0):
+    """Une peau autour d'une forme (d : la distance à la forme), avec une couleur par point (0 à 1)."""
+    from skimage.measure import marching_cubes
+    g = np.stack(np.meshgrid(*[np.arange(bas[k], haut[k], pas) for k in range(3)], indexing='ij'), -1); P, F, _, _ = marching_cubes(d(g.reshape(-1, 3)).reshape(g.shape[:3]), 0., spacing=(pas,) * 3); P = P + np.array(bas)
+    e = pas * .5; N = np.stack([d(P + np.eye(3)[k] * e) - d(P - np.eye(3)[k] * e) for k in range(3)], 1)
+    if (np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) * N[F[:, 0]]).sum() < 0: F = F[:, ::-1]
+    f.ajoute('brillant', P, N, np.zeros((len(P), 2)), F.ravel(), np.c_[couleur(P), np.zeros(len(P))])
+
+
+def melange(a, b, t): t = np.clip(t, 0, 1)[:, None]; return np.asarray(a) * (1 - t) + np.asarray(b) * t
+def doux(a, b, k): h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * k / 4
+
+
+def viande(cuite=False):
+    """Une côte : la noix persillée, son gras jauni sur le bord, son os."""
+    f = Forme(313); H = .0115
+    def bord(p):                                                       # distance au bord de la tranche, vue de dessus (négative dedans)
+        a = np.arctan2(p[:, 2], p[:, 0]); g = .088 * (1 + .17 * np.cos(a - .6) + .11 * np.cos(2 * a + .4) + .035 * np.cos(3 * a) + .012 * np.sin(7 * a + 1)); return (np.hypot(p[:, 0] / 1.15, p[:, 2]) - g)
+    def d(p):
+        b = bord(p); h = H * (1 - .16 * np.exp(-((b + .011) / .004) ** 2)) + .0011 * nuage(p, .013, 3) + .0016 * nuage(p, .035, 4); y = np.abs(p[:, 1] - .016) - h; q = np.maximum(np.stack([b + .006, y + .006], 1), 0); return np.hypot(q[:, 0], q[:, 1]) + np.minimum(np.maximum(b + .006, y + .006), 0) - .006
+    def coul(p):
+        b = bord(p); q = p * np.array([1, .35, 1]); tordu = q + .010 * np.stack([nuage(q, .028, 5), 0 * b, nuage(q, .028, 6)], 1)
+        veine = np.clip(1 - np.abs(nuage(tordu, .017, 7)) * 9, 0, 1) * np.clip(nuage(q, .030, 8) * 2.2 + .55, 0, 1); coin = np.clip(1 - np.abs(nuage(tordu, .046, 9)) * 13, 0, 1); ton = 1 + .22 * nuage(q, .020, 10) + .16 * nuage(q, .006, 11)
+        maigre = melange((.155, .060, .028), (.245, .105, .045), nuage(q, .022, 12) * .5 + .5) if cuite else melange((.230, .026, .024), (.330, .052, .043), nuage(q, .022, 12) * .5 + .5)
+        gras = np.tile((.46, .27, .105) if cuite else (.62, .47, .34), (len(p), 1)); c = melange(maigre, gras, np.maximum(veine * .72, coin * .85)); c = melange(c, gras * .96, (b + .0125 + .003 * nuage(q, .02, 13)) / .0025) * ton[:, None]
+        if cuite:
+            s = (p[:, 0] + p[:, 2] * .28) / .030; raie = np.exp(-((s - np.round(s)) / .115) ** 2) * (p[:, 1] > .016) * np.clip(1.15 + nuage(q, .018, 14), 0, 1); c = melange(c, (.028, .014, .009), raie * .88)
+        return c
+    chair_sculptee(f, d, (-.140, -.002, -.125), (.140, .036, .125), .0029, coul)
+    os_ = np.array([-.064, 0, .030]); tour(f, [(.0135, .001), (.0150, .004), (.0152, .0285), (.0135, .0305), (.0075, .0300), (.0070, .024)], 'brillant', 24, (1, 1), (.50, .38, .24, 0) if cuite else (.66, .56, .44, 0), np.eye(3), os_); tour(f, [(.0072, .0275), (.0040, .0285), (.0005, .0287)], 'brillant', 16, (1, 1), (.20, .08, .04, 0) if cuite else (.42, .15, .11, 0), np.eye(3), os_); return f
+
+
+def volaille(rotie=False):
+    """Une poule prête à cuire : poitrine, cuisses repliées, ailes contre le corps."""
+    f = Forme(314)
+    def ell(p, c, t, lac=0., pen=0.):
+        M = rot('y', lac) @ rot('z', pen); q = (p - np.array(c)) @ M; t = np.array(t); k0 = np.linalg.norm(q / t, axis=1); k1 = np.linalg.norm(q / t ** 2, axis=1); return k0 * (k0 - 1) / np.maximum(k1, 1e-6)
+    def d(p):
+        z = np.abs(p[:, 2]); q = np.c_[p[:, 0], p[:, 1], z]
+        v = ell(p, (-.004, .050, 0), (.084, .047, .050)); v = doux(v, ell(p, (-.036, .064, 0), (.052, .040, .047)), .020); v = v + .0042 * np.exp(-(z / .0042) ** 2) * np.clip((p[:, 1] - .07) / .02, 0, 1)      # le creux du bréchet
+        v = doux(v, ell(q, (.040, .045, .046), (.046, .027, .0235), 18, 20), .010); v = doux(v, ell(q, (.082, .061, .044), (.030, .0135, .0130), -8, 30), .012); v = doux(v, ell(q, (.108, .077, .041), (.011, .0115, .0115)), .010)
+        v = doux(v, ell(q, (-.046, .055, .050), (.034, .013, .012), -14, -12), .008); v = doux(v, ell(q, (-.026, .047, .060), (.030, .010, .0085), 12, 10), .007); v = doux(v, ell(p, (-.084, .060, 0), (.022, .016, .017)), .016)
+        return v + .0009 * nuage(p, .012, 21) + .0005 * nuage(p, .0052, 22)
+    def coul(p):
+        q = p.copy(); q[:, 2] = np.abs(q[:, 2]); n1, n2, n3 = nuage(p, .030, 23), nuage(p, .011, 24), nuage(p, .0048, 25); haut = np.clip((p[:, 1] - .045) / .05, 0, 1); e = .006; creux = np.clip(-(d(p + np.array([0, e, 0])) - e * .2) / e, 0, 1)
+        if rotie:
+            c = melange((.50, .235, .062), (.235, .078, .018), haut * .55 + n1 * .5 + n2 * .28); c = melange(c, (.060, .022, .010), np.clip((p[:, 0] - .098) / .012, 0, 1) * .8 + np.clip(n2 * 1.6 - .75, 0, 1) * .5)
+        else:
+            c = melange((.66, .47, .345), (.60, .36, .265), .45 + n1 * .6 + n2 * .25); c = melange(c, (.52, .22, .17), np.clip((p[:, 0] - .095) / .016, 0, 1) * .6)
+        return c * (1 + .10 * n3 + .06 * n2)[:, None] * (1 - .30 * creux)[:, None]
+    chair_sculptee(f, d, (-.112, -.002, -.080), (.124, .112, .080), .0032, coul)
+    for z in (-1, 1): boule(f, np.array([.119, .083, z * .041]), np.array([.0058, .0052, .0052]), np.array([.62, .54, .42]), 'brillant', 2)
     return f
 
 
@@ -263,12 +304,12 @@ def cloche():
 
 
 TOUT = {'mangeoire': mangeoire, 'mangeoire_pleine': lambda: mangeoire(True), 'abreuvoir': abreuvoir, 'nichoir': nichoir, 'poulailler': poulailler, 'couveuse': couveuse, 'ob_caisse': caisse, 'ob_caisse_pleine': lambda: caisse(True), 'ob_oeuf': oeufs, 'ob_oeuf_seul': oeuf_seul, 'ob_oeuf_feconde': feconde,
-        'ob_lait': lait, 'ob_beurre': beurre, 'ob_fromage': fromage, 'ob_viande': viande, 'ob_steak': lambda: viande((.20, .070, .030), (.52, .30, .13), True), 'ob_volaille': volaille, 'ob_poulet_roti': lambda: volaille((.60, .255, .060)), 'ob_cuir': cuir, 'ob_plume': plume, 'ob_foin': foin, 'ob_grain': grain, 'ob_appat': appat,
+        'ob_lait': lait, 'ob_beurre': beurre, 'ob_fromage': fromage, 'ob_viande': viande, 'ob_steak': lambda: viande(True), 'ob_volaille': volaille, 'ob_poulet_roti': lambda: volaille(True), 'ob_cuir': cuir, 'ob_plume': plume, 'ob_foin': foin, 'ob_grain': grain, 'ob_appat': appat,
         'ob_oeuf_plat': oeuf_plat, 'ob_omelette': omelette, 'ob_crepes': crepes, 'ob_flan': flan, 'ob_cloche': cloche}
 if __name__ == '__main__':
     for n, g in TOUT.items():
         if sys.argv[1:] and n not in sys.argv[1:]: continue
-        f = g(); k = {'ob_appat': 1., 'couveuse': 1., 'ob_steak': .8}.get(n, .60)
+        f = g(); k = {'ob_appat': 1., 'couveuse': 1., 'ob_steak': .66, 'ob_viande': .62, 'ob_volaille': .48, 'ob_poulet_roti': .62, 'ob_lait': .34, 'ob_beurre': .42, 'ob_flan': .42, 'ob_oeuf_plat': .42}.get(n, .60)
         for mat, e in (('brillant', k), ('fruit', .70 if n in ('ob_oeuf', 'ob_oeuf_seul', 'ob_oeuf_feconde', 'ob_grain', 'ob_fromage') else 1.)):
             if mat in f.m: f.m[mat][3] = [np.array(c) * [e, e, e, 1] for c in f.m[mat][3]]
         f.ecrit(n)

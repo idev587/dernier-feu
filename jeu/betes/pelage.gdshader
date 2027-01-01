@@ -43,11 +43,12 @@ void fragment() {
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.25;
 	float bord = pow(1.0 - clamp(dot(NORMAL, vers), 0.0, 1.0), 3.0) * (1.0 - p.g) * (1.0 - t.a);
-	ALBEDO = mix(c, c * 1.25 + 0.035, bord);
+	float dessus = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0) * couleur * (1.0 - p.g) * (1.0 - t.a);      // le poil du dos prend la lumière du ciel : le noir garde son volume
+	ALBEDO = mix(c, c * 1.25 + 0.035, bord) + vec3(0.012, 0.012, 0.013) * dessus * (0.7 + ton);
 	float or_ = motif.w * couleur;
-	ROUGHNESS = mix(mix(mix(0.74, 0.50, p.g), 0.46, t.a), 0.34, etat.x * 0.8) - or_ * 0.28;
+	ROUGHNESS = mix(mix(mix(0.66, 0.50, p.g), 0.46, t.a), 0.34, etat.x * 0.8) - or_ * 0.28;
 	METALLIC = or_ * 0.35;
-	SPECULAR = mix(0.30, 0.45, p.g) * mix(0.5, 1.0, ombre);
+	SPECULAR = mix(0.38, 0.45, p.g) * mix(0.5, 1.0, ombre);
 	AO = mix(0.55, 1.0, ombre);
 	AO_LIGHT_AFFECT = 0.25;
 	BACKLIGHT = c * 0.035 * (1.0 - t.a);

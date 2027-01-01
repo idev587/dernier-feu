@@ -7,8 +7,8 @@
    leur contenu a changé : Ilyass ne les retélécharge pas pour rien."""
 import glob, hashlib, json, os, re, subprocess, sys
 S, JEU = '/home/claude/sortie/', '/home/claude/jeu/'
-GROS = {'arbres.pck': 'Arbres', 'rochers.pck': 'Rochers', 'nature.pck': 'Nature', 'flore.pck': 'Flore', 'falaises.pck': 'Falaises', 'prehisto.pck': 'Prehisto', 'rocs.pck': 'Rocs', 'geants.pck': 'Geants', 'objets.pck': 'Objets', 'objets_b.pck': 'ObjetsB', 'loin_a.pck': 'LoinA', 'loin_b.pck': 'LoinB', 'sols.pck': 'Sols', 'carte.pck': 'Carte'}
-DOSSIERS = {'arbres.pck': 'decor/arbres', 'rochers.pck': 'decor/rochers', 'nature.pck': 'decor/nature', 'flore.pck': 'decor/flore', 'falaises.pck': 'decor/falaises', 'prehisto.pck': 'decor/prehisto', 'rocs.pck': 'decor/rocs', 'geants.pck': 'decor/geants', 'objets.pck': 'decor/objets', 'objets_b.pck': 'decor/objets', 'loin_a.pck': 'decor/loin_a', 'loin_b.pck': 'decor/loin_b', 'sols.pck': 'sols', 'carte.pck': 'carte'}
+GROS = {'arbres.pck': 'Arbres', 'rochers.pck': 'Rochers', 'nature.pck': 'Nature', 'flore.pck': 'Flore', 'falaises.pck': 'Falaises', 'prehisto.pck': 'Prehisto', 'rocs.pck': 'Rocs', 'geants.pck': 'Geants', 'objets.pck': 'Objets', 'objets_b.pck': 'ObjetsB', 'loin_a.pck': 'LoinA', 'loin_b.pck': 'LoinB', 'sols.pck': 'Sols', 'carte.pck': 'Carte', 'betes.pck': 'Betes'}
+DOSSIERS = {'arbres.pck': 'decor/arbres', 'rochers.pck': 'decor/rochers', 'nature.pck': 'decor/nature', 'flore.pck': 'decor/flore', 'falaises.pck': 'decor/falaises', 'prehisto.pck': 'decor/prehisto', 'rocs.pck': 'decor/rocs', 'geants.pck': 'decor/geants', 'objets.pck': 'decor/objets', 'objets_b.pck': 'decor/objets', 'loin_a.pck': 'decor/loin_a', 'loin_b.pck': 'decor/loin_b', 'sols.pck': 'sols', 'carte.pck': 'carte', 'betes.pck': 'decor/betes'}
 # Les objets sont coupés en deux : les couleurs d'un côté, les formes et les reliefs de l'autre (mêmes filtres dans export_presets.cfg).
 MOITIES = {'objets.pck': lambda f: '_couleur.webp' not in f, 'objets_b.pck': lambda f: '_couleur.webp' in f}
 LIMITE = 100 * 2 ** 20                       # GitHub refuse les fichiers plus gros

@@ -33,7 +33,7 @@ func catalogue() -> void:
 	for e: String in Recolte.GAINS:
 		for g: Array in Recolte.GAINS[e]: a["baie_rouge" if g[0] == "baie" else "graine_rouge" if g[0] == "graine_baie" else g[0]] = true
 	for c: String in Recolte.COULEURS: a["baie_" + c] = true; a["graine_" + c] = true
-	for q: String in ["baie_noire", "baie_blanche", "resine", "champignon", "cristal", "vieux_plan", "pomme", "coco", "coquille", "perle", "pierre", "silex", "minerai"]: a[q] = true
+	for q: String in ["baie_noire", "baie_blanche", "resine", "champignon", "cristal", "vieux_plan", "pomme", "coco", "coquille", "perle", "pierre", "silex", "minerai", "lait", "oeuf", "oeuf_feconde", "viande", "volaille", "cuir", "plume"]: a[q] = true
 	var lieux := {"main": true}; var pieces := {}
 	for tour in 30:
 		if lieux.size() and pieces.has("mortier") and a.has("pioche_fer"): a["etoile"] = true
@@ -261,7 +261,9 @@ func potions() -> void:
 func chemin() -> void:
 	var ici := plat(p.global_position.x + 20, p.global_position.z + 60); partie.va(ici + Vector3(0, 0.1, 6)); vue.lacet = 0.0; vue.tangage = 0.0; await attends(0.3); partie.inventaire.habits.clear(); partie.progres.applique()
 	Input.action_press("avance"); await attends(0.8); var lent := p.vitesse_au_sol(); Input.action_release("avance")
-	for k in 7: pose_ici("dalles", ici.x, ici.z + 6 - k * 1.5)
+	for k in 7:
+		var pz := ici.z + 6 - k * 1.5; var pn := Carte.normale(ici.x, pz); var dc := Batiments.Choix.new(); var px := Vector3.RIGHT.slide(pn).normalized()
+		dc.place = Transform3D(Basis(px, pn, px.cross(pn)), Vector3(ici.x, Carte.hauteur(ici.x, pz), pz)); partie.batiments.pose("dalles", dc)      # couchées sur la pente, comme en jouant
 	partie.va(ici + Vector3(0, 0.15, 6)); await attends(0.3); Input.action_press("avance"); await attends(0.9); var vite := p.vitesse_au_sol(); Input.action_release("avance")
 	verifie("on va plus vite sur le chemin", vite > lent * 1.10, [lent, vite])
 

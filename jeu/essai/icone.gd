@@ -15,6 +15,7 @@ func _init() -> void:
 	v = SubViewport.new()
 	v.size = Vector2i(512, 512); v.transparent_bg = true; v.own_world_3d = true
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.msaa_3d = Viewport.MSAA_4X
+	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = 1.0      # FSR 2 (réglage du jeu) efface la transparence
 	root.add_child(v)
 	var e := Environment.new()
 	e.background_mode = Environment.BG_CLEAR_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
