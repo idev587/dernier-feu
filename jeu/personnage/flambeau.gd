@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 	_lumiere.global_position = camera.global_position + camera.global_basis * Vector3(0.30, 0.30, lerpf(-0.95, 0.10, _recul))
 	var vacille := 1.0 + 0.08 * sin(_t * 11.0) + 0.07 * sin(_t * 17.3 + 1.0) + 0.06 * sin(_t * 5.1)
 	if lampe:
-		vacille = lerpf(1.0, vacille, 0.25) * 1.25
+		vacille = lerpf(1.0, vacille, 0.25) * 0.85
 	_lumiere.light_energy = _force * lerpf(8.5, 5.0, _recul) * vacille * lerpf(1.0, 0.25, Journee.lumieres().jour)
 	_pour_les_bras.global_position = global_position + camera.global_basis * Vector3(-0.05, 0.10, 0.10)
-	_pour_les_bras.light_energy = _force * 0.55 * vacille * lerpf(1.0, 0.4, Journee.lumieres().jour)
+	_pour_les_bras.light_energy = _force * (0.20 if lampe else 0.55) * vacille * lerpf(1.0, 0.4, Journee.lumieres().jour)

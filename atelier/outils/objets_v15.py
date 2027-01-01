@@ -114,7 +114,7 @@ def fondation_brique():
 def toit_tuile():
     f = Forme(155); d = np.array([0, PENTE, -L]) / np.hypot(PENTE, L); n = np.array([0, L, PENTE]) / np.hypot(PENTE, L); a = np.array([0, 0, L / 2]) - d * .42; lg = np.hypot(PENTE, L) + .42
     for x in (-1.36, -.45, .45, 1.36): p = np.array([x, 0, 0]) + n * .02; poutre(f, a + p + d * .04, a + p + d * lg, .10, .13, n, .72)
-    for k in range(9): c = a + d * (.15 + k * (lg - .2) / 8) + n * .10; f.planche(c - np.array([1.5, 0, 0]), c + np.array([1.5, 0, 0]), .30, .026, n, .74)
+    for k in range(12): c = a + d * (.17 + k * (lg - .34) / 11) + n * .10; f.planche(c - np.array([1.5, 0, 0]), c + np.array([1.5, 0, 0]), (lg - .34) / 11 - .004, .026, n, .74)      # un plancher de planches jointives : on ne voit pas le ciel au travers
     pan(f, a + n * .150 + np.array([-1.5, 0, 0]), (1, 0, 0), d, 3, lg, n, 'tuile', .034, pas=.060, bord=False, carreau=(3.0, lg)); e = a + n * .125
     pan(f, e + np.array([-1.5, 0, 0]) - n * .02, (1, 0, 0), n, 3, .050, -d, 'tuile', .0, pas=.2, bord=False)
     for sg in (-1, 1): pan(f, e + np.array([sg * 1.5, 0, 0]) - n * .02, d, n, lg, .050, (sg, 0, 0), 'tuile', .0, pas=.3, bord=False, teinte=.8)

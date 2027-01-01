@@ -27,6 +27,7 @@ static var _matieres := {}
 static func prepare(parent: Node, place: Vector3) -> void:
 	var formes: Array[Mesh] = [eclat(0.052), eclat(0.017), une_feuille("chene"), PlancheVolante.forme(), caillou(0.022), goutte()]
 	etincelles(parent, place, Vector3.UP, 1)
+	mottes(parent, place, Color(0.30, 0.22, 0.15, 0.42))
 	for f in formes:
 		var g := grains(parent, place, 1, 0.5, f)
 		regle(g, {"taille": Vector2(0.01, 0.01), "epaisseur": -100.0, "gravite": 0.0})
@@ -35,7 +36,9 @@ static func prepare(parent: Node, place: Vector3) -> void:
 	var dedans := ShaderMaterial.new()
 	dedans.shader = Chute.DEDANS
 	var toutes: Array[Material] = [PlancheVolante.forme().surface_get_material(0), Chute.matiere_de_la_cassure(), dedans]
-	for f: String in ["ob_fibre", "ob_baie", "ob_pierre", "ob_fiole", "ob_etoile", "ob_charbon"]:       # ce qui vole vers le sac
+	for c: Color in Artifice.COULEURS:
+		toutes.append((Artifice.grain(c, 0.55) as QuadMesh).material)
+	for f: String in ["ob_fibre", "ob_baie", "ob_pierre", "ob_fiole", "ob_etoile", "ob_charbon", "ob_verre", "plante_pot"]:       # ce qui vole vers le sac
 		var forme := Modeles.forme(f)
 		for i in forme.get_surface_count():
 			toutes.append(forme.surface_get_material(i))

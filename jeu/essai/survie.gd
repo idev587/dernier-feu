@@ -121,7 +121,9 @@ func cueillette() -> void:
 func arbre_et_rocher() -> void:
 	print("--- outils")
 	for q in {"planche": 60, "fibre": 60, "pierre": 20, "silex": 12}: partie.inventaire.ajoute(q, {"planche": 60, "fibre": 60, "pierre": 20, "silex": 12}[q])
-	for r in Recettes.de("main").filter(func(q): return q.quoi != "longue_vue"): verifie("fabrique " + r.quoi, partie.inventaire.fabrique(r))
+	for r in Recettes.de("main").filter(func(q): return q.quoi != "longue_vue"):
+		for m: String in r.cout: partie.inventaire.ajoute(m, r.cout[m])
+		verifie("fabrique " + r.quoi, partie.inventaire.fabrique(r))
 	await attends(14.0)
 	verifie("les outils sont là", n("hache") == 1 and n("pioche") == 1 and n("faucille") == 1 and n("seau") == 1, etat())
 	for quoi in ["hache", "pioche"]:

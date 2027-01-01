@@ -106,7 +106,7 @@ const OFFRE := {"brasero": "feu"}
 const A_FEU := ["feu", "marmite", "four", "forge"]           # il faut que ça brûle
 
 # Les rayons de la page « Fabriquer ».
-const RAYONS := [["À la main", ""], ["Outils", "outils"], ["Matériaux", "materiaux"], ["Habits", "habits"], ["Cuisine", "cuisine"], ["Remèdes", "remedes"]]
+const RAYONS := [["À la main", ""], ["Outils", "outils"], ["Matières", "materiaux"], ["Habits", "habits"], ["Cuisine", "cuisine"], ["Remèdes", "remedes"]]
 
 
 ## Quel atelier est-ce ? (« feu » pour un feu de camp ou un brasero, "" si ce n'en est pas un)

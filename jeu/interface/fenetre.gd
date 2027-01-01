@@ -305,7 +305,7 @@ func reparations(liste: VBoxContainer) -> void:
 ## Tout ce qui se fabrique, rayon par rayon. Ce qui se fait ailleurs est là aussi, avec l'atelier qu'il faut.
 func page_fabriquer() -> void:
 	var rayons := HFlowContainer.new()
-	rayons.add_theme_constant_override("h_separation", 6)
+	rayons.add_theme_constant_override("h_separation", 4)
 	rayons.add_theme_constant_override("v_separation", 6)
 	rayons.custom_minimum_size.x = 590
 	_droite.add_child(rayons)
@@ -315,7 +315,7 @@ func page_fabriquer() -> void:
 			_defile = null
 			_hauteur = 0
 			_refaire = true
-			Sons.joue_ici(self, "clic"), 17)
+			Sons.joue_ici(self, "clic"), 15)
 		b.modulate = Color.WHITE if _rayon == f[1] else Color(1, 1, 1, 0.50)
 		rayons.add_child(b)
 	liste_des_recettes(Recettes.de("main") if _rayon == "" else Recettes.LISTE.filter(func(r: Dictionary) -> bool: return Recettes.rayon(r.quoi) == _rayon), 560.0)

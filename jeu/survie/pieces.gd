@@ -108,8 +108,8 @@ const FICHES := {
 	"applique": {"nom": "Lampe murale", "genre": Genre.LIBRE, "cout": {"lingot": 3, "verre": 2}, "large": Vector3(0.2, 0.86, 0.41), "mural": true, "aide": "S'accroche à un mur, dedans ou dehors."},
 	"brasero": {"nom": "Brasero", "genre": Genre.LIBRE, "cout": {"acier": 3, "pierre": 6}, "large": Vector3(0.55, 0.8, 0.55), "nu": 0.5, "aide": "Un grand feu dans un fût : il éclaire, et on y cuisine."},
 
-	"tapis_rouge": {"modele": "tapis", "teinte": Color(0.86, 0.20, 0.15), "nom": "Tapis rouge", "genre": Genre.LIBRE, "cout": {"tissu": 5, "baie_rouge": 10}, "large": Vector3(2.2, 0.03, 1.5), "aide": "Réchauffe une pièce d'un coup."},
-	"tapis_bleu": {"modele": "tapis", "teinte": Color(0.20, 0.40, 0.72), "nom": "Tapis bleu", "genre": Genre.LIBRE, "cout": {"tissu": 5, "baie_bleue": 10}, "large": Vector3(2.2, 0.03, 1.5), "aide": "Réchauffe une pièce d'un coup."},
+	"tapis_rouge": {"modele": "tapis", "teinte": Color(0.50, 0.125, 0.10), "nom": "Tapis rouge", "genre": Genre.LIBRE, "cout": {"tissu": 5, "baie_rouge": 10}, "large": Vector3(2.2, 0.03, 1.5), "aide": "Réchauffe une pièce d'un coup."},
+	"tapis_bleu": {"modele": "tapis", "teinte": Color(0.17, 0.30, 0.50), "nom": "Tapis bleu", "genre": Genre.LIBRE, "cout": {"tissu": 5, "baie_bleue": 10}, "large": Vector3(2.2, 0.03, 1.5), "aide": "Réchauffe une pièce d'un coup."},
 	"coussins": {"nom": "Coussins", "genre": Genre.LIBRE, "cout": {"tissu": 4, "fibre": 20}, "large": Vector3(0.7, 0.3, 0.34), "aide": "Par terre, sur un banc ou sur un lit."},
 	"plante_pot": {"nom": "Plante en pot", "genre": Genre.LIBRE, "cout": {"brique": 3, "fibre": 15}, "large": Vector3(0.4, 0.6, 0.4), "aide": "Un peu de vert dans la maison."},
 	"cactus": {"nom": "Petite plante grasse", "genre": Genre.LIBRE, "cout": {"brique": 2, "fibre": 8}, "large": Vector3(0.2, 0.3, 0.2), "aide": "Parfaite sur un meuble."},

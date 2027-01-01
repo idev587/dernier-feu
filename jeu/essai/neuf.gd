@@ -15,6 +15,8 @@ func _initialize() -> void:
 		for q: Dictionary in Schemas.LISTE: partie.progres.connus[q.cle] = true
 		partie.batir.ouvre(false); partie.fenetre.ferme(); partie.inventaire.sac.cases.fill(null); partie.inventaire.choisi = -1; partie.inventaire.sac.change.emit()
 		partie.vie.effets.clear(); partie.vie.sante = partie.vie.sante_max; partie.vie.faim = 80.0; partie.vie.soif = 80.0; Journee.heure = 11.0
+		for q: Piece in partie.batiments.toutes(): if is_instance_valid(q) and not q.is_queued_for_deletion(): partie.batiments.enleve(q)
+		await attends(0.1)
 		await call(nom)
 	print("=== ", "TOUT EST BON" if rates == 0 else "%d PROBLÈMES" % rates)
 	Partie.sauve = false

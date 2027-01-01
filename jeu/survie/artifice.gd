@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 		_tete.scale = Vector3.ONE * (2.0 + _force * 5.0)
 	else:
 		_force = maxf(_force - delta * 0.9, 0.0)
-	_lumiere.light_energy = _force * (9.0 if detresse else 16.0)
+	_lumiere.light_energy = _force * (14.0 if detresse else 60.0)
 	if _t > (21.0 if detresse else 9.0):
 		queue_free()
 
@@ -84,27 +84,35 @@ func eclate() -> void:
 	_tete.visible = false
 	var autre: Color = COULEURS.pick_random()
 	match randi() % 4:
-		0:                                  # une grande boule
-			fleur(420, 2.6, _couleur, Vector2(24.0, 27.0), 3.4)
-			fleur(160, 2.0, autre, Vector2(11.0, 13.0), 3.0)
+		0:                                  # une grande boule, et une plus petite dedans
+			fleur(230, 3.0, _couleur, Vector2(56.0, 62.0), 6.0)
+			fleur(90, 2.4, autre, Vector2(25.0, 29.0), 5.0)
 		1:                                  # un saule : des branches d'or qui retombent
-			fleur(460, 4.2, Color(1.0, 0.70, 0.30), Vector2(12.0, 22.0), 6.5)
+			fleur(210, 4.8, Color(1.0, 0.70, 0.30), Vector2(30.0, 52.0), 13.0)
 		2:                                  # deux couronnes
-			fleur(300, 2.3, _couleur, Vector2(25.0, 26.0), 3.0, 0.06)
-			fleur(200, 2.1, autre, Vector2(14.0, 15.0), 3.0, 0.06)
+			fleur(150, 2.7, _couleur, Vector2(60.0, 62.0), 5.0, 0.10)
+			fleur(100, 2.4, autre, Vector2(34.0, 36.0), 5.0, 0.10)
 		_:                                  # une boule, puis des petits éclats qui crépitent
-			fleur(300, 2.2, _couleur, Vector2(18.0, 24.0), 3.6)
-			await get_tree().create_timer(0.7).timeout
-			fleur(260, 1.5, Color(1.0, 0.96, 0.88), Vector2(20.0, 32.0), 2.0)
+			fleur(170, 2.6, _couleur, Vector2(44.0, 56.0), 6.0)
+			await get_tree().create_timer(0.8).timeout
+			fleur(150, 1.7, Color(1.0, 0.96, 0.88), Vector2(40.0, 78.0), 4.0)
 
 
-## Des étincelles qui partent de tous les côtés. plat : une couronne au lieu d'une boule.
+const TRAINE := 6                       # grains qui se suivent dans chaque branche
+
+## Des branches de lumière qui partent de tous les côtés. plat : une couronne au lieu d'une boule.
+## Chaque branche est une file de grains : même direction (même hasard), de moins en moins vite et de plus en plus petits.
 func fleur(combien: int, duree: float, couleur: Color, vitesse: Vector2, poids: float, plat := 1.0) -> void:
-	var g := gerbe(combien, duree, couleur, 0.55)
-	g.one_shot = true
-	g.explosiveness = 0.97
-	Effets.regle(g, {"boite": Vector3(1.0, plat, 1.0), "plat": plat, "direction": Vector3.UP, "ouverture": 1.0, "vitesse": vitesse, "taille": Vector2(0.6, 1.4), "gravite": poids, "frein": 1.5, "rebond": 0.0, "epaisseur": -900.0})
-	g.restart()
+	var hasard := randi()
+	for k in TRAINE:
+		var part := 1.0 - 0.055 * k
+		var g := gerbe(combien, duree * (1.0 - 0.07 * k), couleur, 0.95)
+		g.one_shot = true
+		g.explosiveness = 1.0
+		g.use_fixed_seed = true
+		g.seed = hasard
+		Effets.regle(g, {"boite": Vector3.ONE * 0.1, "plat": plat, "direction": Vector3.UP, "ouverture": 1.0, "vitesse": vitesse * part, "taille": Vector2(0.75, 1.2) * (1.0 - 0.11 * k), "gravite": poids, "frein": 1.5, "rebond": 0.0, "epaisseur": -900.0, "fondu": 0.45})
+		g.restart(true)
 
 
 func gerbe(combien: int, duree: float, couleur: Color, taille: float) -> GPUParticles3D:

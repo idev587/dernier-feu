@@ -1,1 +1,0 @@
-Sons : CC0 1.0. Kenney (kenney.nl) pour impact*, creak*, chop ; OpenGameArt pour wood_chop*, twig_snap*, leaves*. Paquet npm game-sound-effects 0.2.6.

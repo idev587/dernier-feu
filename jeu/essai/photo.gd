@@ -310,6 +310,16 @@ func joue() -> void:
 						var dr: Vector3 = Basis(Vector3.UP, vue.lacet) * Vector3(float(gg[2]), 0, -float(gg[3])) + p.global_position
 						var cp := Batiments.Choix.new(); cp.place = Transform3D(Basis(Vector3.UP, vue.lacet + deg_to_rad(float(gg[4]) if gg.size() > 4 else 0.0)), Vector3(dr.x, Carte.hauteur(dr.x, dr.z), dr.z))
 						monde.partie.batiments.pose(gg[1], cp)
+					"village": village(p.global_position + Vector3(float(gg[1]), 0, float(gg[2])))      # une maison meublée, un atelier et un jardin : gvillage,0,-12
+					"va":                               # gva,x,y,z,lacet,tangage : par rapport à la maison du village
+						var mb: Vector3 = monde.partie.batiments.groupes[0].base.origin
+						monde.partie.va(mb + Vector3(float(gg[1]), float(gg[2]), float(gg[3]))); vue.lacet = deg_to_rad(float(gg[4])); vue.tangage = deg_to_rad(float(gg[5])); vue._process(0.0)
+						monde.vegetation.flore.finis(vue.camera.global_position); monde._process(0.0)
+					"sac": monde.partie.inventaire.sac.ajoute(gg[1], int(gg[2])); if Objets.fiche(gg[1]).has("eau"): monde.partie.inventaire.sac.cases[monde.partie.inventaire.sac.cases.find_custom(func(c): return c != null and c.quoi == gg[1])].etat = 8
+					"utilise": monde.partie.utilise(monde.partie.inventaire.sac.cases.find_custom(func(c): return c != null and c.quoi == gg[1]))
+					"rayon": monde.partie.fenetre._rayon = gg[1]; monde.partie.fenetre._refaire = true
+					"artifice":                         # un feu d'artifice déjà éclaté depuis 0,9 s : gartifice,x,z,haut
+						var af := Artifice.lance(monde.partie, p.global_position + Vector3(float(gg[1]), float(gg[3]), float(gg[2]))); af._monte = 0.0; af._vitesse = Vector3.ZERO
 					"serie": monde.partie.serie.combien = int(gg[1]); monde.partie.serie.reste = 5.0
 					"gagne": monde.partie.gagne(gg[1], int(gg[2]), vue.camera.global_position - vue.camera.global_basis.z * 1.3, vue.camera.global_basis.z, gg.size() > 3)
 					"boum": Explosion.saute(monde.partie, p.global_position + Basis(Vector3.UP, vue.lacet) * Vector3(0, 0, -float(gg[1])))
@@ -473,3 +483,42 @@ func construit_une_maison(v: PackedFloat64Array) -> void:
 		var nom: String = suite[k][0]
 		if pierre: nom = {"toit": "toit_ardoise", "porte": "porte"}.get(nom, nom + "_pierre")
 		pose_ici.call(nom, suite[k][1])
+
+
+## Une maison de brique meublée, son atelier dehors et sa serre : de quoi tout voir d'un coup.
+func village(ici: Vector3) -> void:
+	ici = plat(ici.x, ici.z)
+	var b: Batiments = monde.partie.batiments
+	var g := Batiments.Groupe.new()
+	var haut := -1e6
+	for x in 8: for z in 8: haut = maxf(haut, Carte.hauteur(ici.x - 1.5 + x * 0.86, ici.z - 1.5 + z * 0.86))
+	g.base = Transform3D(Basis.IDENTITY, Vector3(ici.x, haut + 0.12, ici.z)); b.groupes.append(g)
+	var met := func(quoi: String, cle: Array) -> void:
+		var c := Batiments.Choix.new(); c.groupe = g; c.cle = cle; b.oriente(c, Pieces.genre(quoi), 0, 0.0); b.pose(quoi, c)
+	for i in 2: for j in 2: met.call("fondation_brique", ["sol", i, j, 0, 0])
+	for m: Array in [["mur_porte_brique", 0, 1, 0], ["mur_fenetre_brique", 1, 1, 0], ["mur_vitre", 1, 0, 1], ["mur_fenetre_brique", 1, 1, 1], ["mur_brique", 0, 0, 2], ["mur_brique", 1, 0, 2], ["mur_brique", 0, 0, 3], ["mur_fenetre_brique", 0, 1, 3]]: met.call(m[0], Batiments.bord(m[1], m[2], 0, m[3]))
+	for i in 2: for j in 2: met.call("toit_tuile", ["toit", i, j, 1, 0])
+	for m: Array in [[1, 0, 1], [1, 1, 1], [0, 0, 3], [0, 1, 3]]:
+		var cle := Batiments.bord(m[0], m[1], 1, m[2]); met.call("pignon_brique", cle)
+	met.call("porte_fer", ["porte"] + Batiments.bord(0, 1, 0, 0).slice(1)); (g.cases[["porte"] + Batiments.bord(0, 1, 0, 0).slice(1)] as Piece).ouvre(true, true)
+	met.call("perron", ["perron", 0, 1, 0, 0])
+	var o := g.base.origin
+	for l: Array in [["grand_lit", -0.55, 0, -0.35, 0], ["bibliotheque", 2.3, 0, -1.15, 0], ["horloge", 3.75, 0, -1.12, 0], ["armoire", -1.05, 0, 2.4, 90], ["table_ronde", 3.1, 0, 2.7, 0], ["chaise", 2.2, 0, 2.7, 90], ["chaise", 3.1, 0, 3.7, 180], ["bougie", 3.35, 0.78, 2.45, 0], ["the", 2.95, 0.78, 2.85, 20], ["tapis_rouge", 1.35, 0, 1.45, 0], ["fauteuil", 1.35, 0, 0.45, 10], ["plante_pot", 4.0, 0, 0.9, 30], ["tableau", 1.05, 1.35, -1.33, 0], ["miroir", -1.33, 1.0, 0.95, 90], ["commode", 0.85, 0, -0.98, 0], ["vase_bleu", 0.55, 0.85, -0.98, 0], ["livres", 1.1, 0.85, -1.0, 0], ["applique", 1.35, 1.5, 4.84, 0], ["applique", -1.25, 1.5, 4.84, 0]]:
+		var c := Batiments.Choix.new(); c.place = Transform3D(Basis(Vector3.UP, deg_to_rad(l[4])), o + Vector3(l[1], l[2], l[3])); b.pose(l[0], c)
+	for l: Array in [["forge", -5.5, 0.5, 40], ["brasero", -4.2, 3.6, 0], ["sechoir", -6.8, 3.4, 60], ["rouet", -4.0, 6.0, 30], ["etabli", -7.6, 6.2, 80], ["fut", -2.6, 1.0, 0], ["fut", -2.7, 1.8, 40], ["grand_coffre", -2.7, 3.2, 90], ["table_dehors", 2.6, 8.6, 15], ["drapeau", -2.6, 6.2, 0], ["dalles", 0.0, 6.9, 0], ["dalles", 0.1, 8.5, 5], ["dalles", 0.0, 10.1, -6], ["dalles", 0.1, 11.7, 0], ["parcelle", 7.5, 3.0, 0], ["parcelle", 9.7, 3.0, 0], ["arroseur", 8.6, 4.6, 0], ["tonneau", 6.2, 5.4, 0], ["muret", 8.0, 7.2, 0], ["portillon", 5.0, 7.2, 0], ["banc", 3.4, 5.6, 0]]:
+		var c := Batiments.Choix.new(); var v := o + Vector3(l[1], 0, l[2]); c.place = Transform3D(Basis(Vector3.UP, deg_to_rad(l[3])), Vector3(v.x, Carte.hauteur(v.x, v.z), v.z)); var q := b.pose(l[0], c)
+		if q.culture: q.culture.seme(["graine_melon", "graine_oignon"][int(l[1] > 8.0)]); q.culture.age = 0.97; q.culture.eau = 90.0; q.culture.montre()
+
+
+## Un coin plat, sec et dégagé, le plus près possible.
+func plat(x0: float, z0: float) -> Vector3:
+	for r in range(0, 500, 4):
+		for a in 16:
+			var x := x0 + cos(a * TAU / 16) * r; var z := z0 + sin(a * TAU / 16) * r
+			var bon := true
+			for i in range(-11, 15, 4):
+				for j in range(-5, 18, 4):
+					var h := Carte.hauteur(x + i, z + j)
+					if h < 2.0 or absf(h - Carte.hauteur(x, z)) > 1.1 or Carte.eau(x + i, z + j) > h - 0.4: bon = false
+			if bon and monde.vegetation.arbre_pres(Vector3(x + 1.5, 0, z + 5), 9.0) == null and monde.vegetation.scans.autour(Vector3(x + 1.5, 0, z + 4), 7.0).is_empty(): return Vector3(x, Carte.hauteur(x, z), z)
+	return Vector3.ZERO

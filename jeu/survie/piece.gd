@@ -28,7 +28,7 @@ const FLAMMES := {
 	"four": [0.62, Vector3(0, 0.18, 0.06), false, -1.0, Vector3(0, 0.25, 0.85), true],          # la lumière sort par la gueule du four
 	"marmite": [0.60, Vector3(0, 0.06, 0), true, -1.0, Vector3.ZERO, true],
 	"lanterne": [0.13, Vector3(0.34, 1.812, 0), false, 0.75, Vector3.ZERO, false],
-	"bougie": [0.065, Vector3(0, 0.262, 0), false, 0.30, Vector3.ZERO, false],
+	"bougie": [0.085, Vector3(0, 0.262, 0), false, 0.16, Vector3(0, 0.40, 0), false],
 	"brasero": [0.95, Vector3(0, 0.52, 0), true, -1.0, Vector3(0, 0.55, 0), true],
 	"forge": [0.72, Vector3(-0.42, 0.84, 0), false, -1.0, Vector3(0, 0.35, 0.45), true],
 }

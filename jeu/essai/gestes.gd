@@ -13,7 +13,7 @@ func _initialize() -> void:
 	vue = p.get_node("Vue"); bras = vue.get_node("Camera/Bras")
 	await process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	for outil: String in ["pioche", "hache", "pioche_fer", "hache_fer", "faucille", "flambeau", "seau", "arrosoir"]:
+	for outil: String in ["pioche", "hache", "pioche_fer", "hache_fer", "faucille", "flambeau", "seau", "arrosoir", "pelle", "machette", "gourde", "lampe", "hache_acier"]:
 		tiens(outil); await mesure(outil, "sortir", 0.8)
 		await mesure(outil, "repos", 0.6)
 		if Objets.famille(outil) != "seau":

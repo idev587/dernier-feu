@@ -32,7 +32,7 @@ static func fichiers() -> Array[String]:
 	return l
 
 
-const METAL := {"laiton": 0.70, "fer": 0.75, "acier": 0.70, "hache_fer": 0.12, "pioche_fer": 0.12, "arrosoir": 0.80, "filon": 0.12, "etoile": 0.35, "pelle": 0.30, "machette": 0.55, "brasero": 0.45, "applique": 0.40, "lampe": 0.55, "lanterne_bois": 0.10, "bouclier": 0.35}
+const METAL := {"laiton": 0.70, "fer": 0.75, "acier": 0.70, "hache_fer": 0.12, "pioche_fer": 0.12, "arrosoir": 0.80, "filon": 0.12, "etoile": 0.35, "pelle": 0.30, "machette": 0.55, "brasero": 0.45, "applique": 0.40, "lampe": 0.55, "lanterne_bois": 0.10, "bouclier": 0.35, "miroir": 1.0}
 const SANS_TEINTE := ["bol", "verre", "bois", "papier", "corde", "ecorce", "vitre"]     # le plat ou le remède change de couleur, pas son bol ni son bouchon
 const BRILLANTS := {"fruit": "fruit", "brillant": "brillant", "verre": "brillant", "vitre": "vitre"}       # sans photo : la couleur est dans les sommets
 const DECOUPES := ["plante_2"]
@@ -67,6 +67,7 @@ static func matiere(nom: String, teinte := Color.WHITE) -> Material:
 		m.set_shader_parameter("relief", load(DOSSIER + image + "_relief.webp"))
 		m.set_shader_parameter("teinte", teinte)
 		m.set_shader_parameter("metal", METAL.get(nom, 0.0))
+		m.set_shader_parameter("lisse", 0.12 if nom == "miroir" else 0.42)
 		m.set_shader_parameter("lueur", 3.2 if nom == "etoile" else 0.0)
 	m.resource_name = nom
 	_matieres[cle] = m

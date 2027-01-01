@@ -423,8 +423,12 @@ func dessine_le_chantier() -> void:
 
 	var onglets := HBoxContainer.new()
 	onglets.alignment = BoxContainer.ALIGNMENT_CENTER
-	onglets.add_theme_constant_override("separation", 8)
-	colonne.add_child(onglets)
+	onglets.add_theme_constant_override("separation", 4)
+	var bande := PanelContainer.new()           # un fond sombre : on lit les rayons même devant un mur clair
+	bande.add_theme_stylebox_override("panel", Style.boite(Color(0.03, 0.035, 0.04, 0.55), 14, 4))
+	bande.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bande.add_child(onglets)
+	colonne.add_child(bande)
 	for i in Pieces.FAMILLES.size():
 		var b := Style.bouton("%d   %s" % [i + 1, Pieces.FAMILLES[i][0]], func() -> void: pass, 18)
 		onglets.add_child(b)
@@ -500,7 +504,7 @@ func montre_le_chantier() -> void:
 	var fiche: Dictionary = Pieces.FICHES[b.quoi()]
 	_piece_nom.text = Objets.nom(b.graine) if plante else fiche.nom
 	_rangee.get_parent().visible = not plante
-	_familles[0].get_parent().visible = not plante
+	_familles[0].get_parent().get_parent().visible = not plante
 	if not plante:
 		montre_la_famille(Pieces.famille(b.quoi()), b.quoi())
 	for n in _piece_cout.get_children():
@@ -517,15 +521,16 @@ func montre_la_famille(f: int, choisie: String) -> void:
 		_pieces.clear()
 		for n in _rangee.get_children():
 			n.queue_free()
+		var cote := 74.0 if l.size() <= 14 else 60.0           # un long rayon ne doit pas passer sur les jauges
 		for q: String in l:
 			var p := Panel.new()
-			p.custom_minimum_size = Vector2(74, 74)
-			var i := Style.image(Pieces.image(q), 62)
+			p.custom_minimum_size = Vector2.ONE * cote
+			var i := Style.image(Pieces.image(q), cote - 12)
 			i.position = Vector2(6, 6)
-			i.size = Vector2(62, 62)
+			i.size = Vector2.ONE * (cote - 12)
 			p.add_child(i)
-			var v := Style.ombre(Style.texte("", 17))
-			v.position = Vector2(7, 49)
+			var v := Style.ombre(Style.texte("", 17 if cote > 70.0 else 14))
+			v.position = Vector2(7, cote - 25)
 			p.add_child(v)
 			_rangee.add_child(p)
 			_pieces.append(p)

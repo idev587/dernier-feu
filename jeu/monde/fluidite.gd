@@ -96,6 +96,7 @@ func applique() -> void:
 	var ecran := get_viewport()
 	ecran.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if niveau == 0 else Viewport.SCALING_3D_MODE_FSR
 	ecran.scaling_3d_scale = ECHELLES[niveau]
+	ecran.mesh_lod_threshold = [1.5, 2.1, 2.8, 3.6][niveau]      # de loin, des formes un peu plus simples : c'est surtout l'ombre des arbres qui coûte
 	if niveau >= 2:
 		var air := ciel()
 		if air:
@@ -104,7 +105,7 @@ func applique() -> void:
 		ciel().volumetric_fog_enabled = true
 	var soleil := get_parent().get_node_or_null("Soleil") as DirectionalLight3D
 	if soleil:
-		soleil.directional_shadow_max_distance = 65.0 if niveau >= 2 else 85.0
+		soleil.directional_shadow_max_distance = [85.0, 78.0, 65.0, 56.0][niveau]
 
 
 func ciel() -> Environment:
