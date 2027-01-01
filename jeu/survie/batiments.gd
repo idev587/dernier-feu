@@ -486,6 +486,12 @@ func gene(quoi: String, c: Choix) -> String:
 		return ""
 	else:
 		return ""
+	# Pas sur nos propres pieds : on se retrouverait coincé dedans. Un tapis ou un chemin, oui.
+	if Pieces.est_libre(quoi) and quoi != "echelle" and Pieces.FICHES[quoi].get("large", Vector3.ONE).y > 0.10:
+		var b := q.shape as BoxShape3D
+		var ici := q.transform.affine_inverse() * partie.joueur.global_position
+		if absf(ici.x) < b.size.x / 2.0 + 0.22 and absf(ici.z) < b.size.z / 2.0 + 0.22 and ici.y < b.size.y / 2.0 - 0.10 and ici.y > -b.size.y / 2.0 - 1.7:
+			return "Recule un peu"
 	for r in get_world_3d().direct_space_state.intersect_shape(q, 8):
 		if r.collider is Arbre:
 			return "Un arbre gêne : coupe-le d'abord"

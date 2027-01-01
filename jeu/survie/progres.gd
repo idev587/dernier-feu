@@ -286,6 +286,13 @@ func reprend(d: Dictionary) -> void:
 		for k: String in d.dons:
 			if DONS.has(k):
 				dons[k] = d.dons[k]
+		# Un niveau rapporte plus de points de schéma qu'avant : la différence est rendue.
+		var total := 0
+		for n in range(2, niveau + 1):
+			total += Schemas.points_du_niveau(n)
+		for k: String in connus:
+			total -= Schemas.fiche(k).points
+		savoir = maxi(savoir, total)
 	else:
 		reprend_l_ancien(d)
 	applique()

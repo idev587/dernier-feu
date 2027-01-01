@@ -29,15 +29,22 @@ const OBJECTIFS := [
 	["Prépare un remède ou un narcotique dans ton mortier", "remede", 1],
 	["Fabrique un lit : tu reviendras là si tu meurs", "dormir", 1],
 	["Fais ta première récolte", "recolter", 1],
+	["Tresse une corde  (Tab)", "fabriquer_corde", 1],
+	["Construis un rouet et tisse du tissu", "fabriquer_tissu", 1],
+	["Couds-toi un chapeau, et mets-le  (clic droit)", "habit", 1],
+	["Fabrique une pelle et creuse de l'argile près de l'eau", "argile", 8],
 	["Cuis un pain au feu de camp  (3 gerbes de blé)", "fabriquer_pain", 1],
 	["Suis une colonne de lumière et ouvre un colis", "balise", 1],
 	["Explore l'île : trouve 4 lieux  (M : la carte)", "lieu", 4],
 	["Lis un vieux carnet, posé sur des pierres", "carnet", 1],
 	["Construis un four", "four", 1],
+	["Cuis des briques dans ton four", "fabriquer_brique", 1],
 	["Trouve du minerai de fer dans les montagnes  (pioche)", "minerai", 10],
 	["Fonds des lingots de fer dans ton four", "lingot", 5],
 	["Construis un établi", "etabli", 1],
 	["Fabrique un outil en fer à l'établi", "outil_en_fer", 1],
+	["Meuble ta chambre, et réveille-toi bien reposé", "bien_repose", 1],
+	["Construis une forge, et fais de l'acier", "fabriquer_acier", 1],
 	["Plonge et ouvre une huître au fond de l'eau  (C pour descendre)", "coquillage", 1],
 	["Cuisine un vrai plat dans une marmite", "plat_de_marmite", 1],
 	["Une nuit, suis une étoile filante jusqu'à sa météorite", "meteorite", 1],
@@ -245,7 +252,7 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------- gagner quelque chose
-const COMPTES := ["pierre", "fibre", "silex", "minerai", "etoile"]
+const COMPTES := ["argile", "pierre", "fibre", "silex", "minerai", "etoile"]
 
 ## Ce qu'on récolte jaillit, puis vole jusqu'au sac ; le compte monte quand ça arrive. Rend ce qu'on a vraiment gagné.
 ## fort : c'était un point faible. tresor : le nombre est exact (trouvaille, graines), les bonus ne comptent pas.
@@ -370,6 +377,7 @@ func utilise(i: int) -> void:
 		Objets.Genre.HABIT:
 			var quoi: String = c.quoi
 			inventaire.porte(i)
+			a_fait("habit")
 			Sons.joue_ici(self, "fabrique_tissu", -4.0)
 			tableau.dit(Objets.nom(quoi) + "  ·  " + Objets.HABITS[quoi][2])
 		Objets.Genre.FETE:
@@ -497,7 +505,7 @@ func monte_dessus(p: Piece) -> void:
 	if not Pieces.genre(p.quoi) in [Pieces.Genre.FONDATION, Pieces.Genre.PLANCHER]:
 		return
 	var ici := p.global_transform.affine_inverse() * joueur.global_position
-	if absf(ici.x) < 1.95 and absf(ici.z) < 1.95 and ici.y < 0.02 and ici.y > -1.3:
+	if absf(ici.x) < 1.95 and absf(ici.z) < 1.95 and ici.y < 0.02 and ici.y > -2.2:
 		joueur.global_position.y = p.global_position.y + 0.03
 		joueur.velocity.y = 0.0
 		joueur.reset_physics_interpolation()
@@ -694,9 +702,14 @@ func s_endort() -> void:
 	dort(null)
 
 
+var endormi := false                    # les yeux fermés : rien d'autre ne doit arriver
+
 ## On s'endort jusqu'au matin : les cultures poussent, on guérit, on a un peu faim en se levant.
 ## Sans lit (narcotique) : pareil la nuit, mais une sieste de trois heures en plein jour.
 func dort(p: Piece) -> void:
+	if endormi:
+		return
+	endormi = true
 	if p != null:
 		lit = p
 	var sieste := p == null and Journee.heure > Journee.LEVER and Journee.heure < 18.8
@@ -717,11 +730,13 @@ func dort(p: Piece) -> void:
 	while not Nuages.installe(get_tree()).fini and Time.get_ticks_msec() - debut < 4000:
 		await get_tree().process_frame
 	joueur.fige = false
+	endormi = false
 	vie.torpeur = 0.0
 	var doux := confort(p) if p != null and is_instance_valid(p) else 0
 	if doux >= DOUILLET:
 		vie.effets.repose = 60.0 * minf(8.0 + doux, 30.0)
 		vie.effets_changes.emit()
+		a_fait("bien_repose")
 	enregistre()
 	Sons.joue_ici(self, "pose_douce", -3.0)
 	t = create_tween()

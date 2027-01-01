@@ -76,12 +76,19 @@ func donne() -> void:
 		if partie.inventaire.combien_de(q) < 60: partie.inventaire.sac.ajoute(q, {"planche": 900, "fibre": 400, "pierre": 100, "silex": 30, "ble": 20, "graine_ble": 9, "graine_rouge": 9, "graine_mais": 9, "arbre_chene": 3, "arbre_bouleau": 3}[q])
 	for o in ["hache", "pioche", "faucille", "seau"]:
 		if partie.inventaire.combien_de(o) < 1: partie.inventaire.ajoute(o, 1)
+	# et n'importe quoi d'autre : matières, habits, plats, fusées
+	var tout := Objets.FICHES.keys()
+	for k in 7:
+		var q: String = tout[h.randi() % tout.size()]
+		if Objets.fiche(q).genre != Objets.Genre.ARBRE and partie.inventaire.combien_de(q) < 3: partie.inventaire.sac.ajoute(q, 200 if Objets.fiche(q).genre == Objets.Genre.MATIERE else 1)
+	for q: String in ["brique", "verre", "tissu", "corde", "acier", "clou", "lingot", "resine"]:
+		if h.randf() < 0.3 and partie.inventaire.combien_de(q) < 50: partie.inventaire.sac.ajoute(q, 100)
 
 func batit() -> void:
 	arrete(); donne()
 	partie.batir.ouvre(true)
 	for k in h.randi_range(2, 9):
-		partie.batir.choisit(h.randi() % (Pieces.ORDRE.size() if h.randf() < 0.5 else 9)); partie.batir.tours = h.randi() % 4
+		partie.batir.choisit(h.randi() % (Pieces.ORDRE.size() if h.randf() < 0.8 else 9)); partie.batir.tours = h.randi() % 4
 		for essai in 10:
 			vue.lacet += h.randf_range(-0.7, 0.7); vue.tangage = h.randf_range(-0.9, 0.5)
 			for i in 3: await process_frame
@@ -168,7 +175,7 @@ func controle(quoi: String) -> void:
 	var q := p.global_position
 	if not q.is_finite(): dis("position impossible", q)
 	if q.y < Carte.hauteur(q.x, q.z) - 0.6: dis("sous le sol", [q, Carte.hauteur(q.x, q.z), quoi])
-	if partie.vie.vivant and p.fige != partie.fenetre.ouverte: dis("figé sans fenêtre (ou l'inverse)", [p.fige, partie.fenetre.ouverte, quoi])
+	if partie.vie.vivant and not partie.endormi and p.fige != partie.fenetre.ouverte: dis("figé sans fenêtre (ou l'inverse)", [p.fige, partie.fenetre.ouverte, quoi])
 	if partie.batir.ouvert and partie.fenetre.ouverte: dis("construit avec le sac ouvert", quoi)
 	if vue.frappe.construit != partie.batir.ouvert: dis("clic et construction pas d'accord", quoi)
 	for s in [partie.inventaire.sac] + partie.batiments.libres.filter(func(x): return x.sac != null).map(func(x): return x.sac):

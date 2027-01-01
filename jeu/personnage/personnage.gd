@@ -167,6 +167,13 @@ func _physics_process(delta: float) -> void:
 	au_sol = touche
 	if touche or nage:
 		_dernier_sol = global_position.y
+	# Filet de sécurité : jamais sous la terre, quoi qu'il arrive (une construction posée sur nous peut nous y pousser).
+	if not Carte.hauteurs.is_empty():
+		var terre := Carte.hauteur(global_position.x, global_position.z)
+		if global_position.y < terre - 0.9:
+			global_position.y = terre + 0.05
+			velocity = Vector3.ZERO
+			reset_physics_interpolation()
 
 
 # ---------------------------------------------------------------- passer, grimper, glisser

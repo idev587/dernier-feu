@@ -12,6 +12,9 @@ var _pour_les_bras: OmniLight3D         # les mains sont tout près du feu : ell
 var _t := randf() * 10.0
 var _force := 0.0
 var _recul := 0.0
+var _dedans := 0.0                     # dans une maison, les murs renvoient la lumière : il en faut moins
+var _regarde := 0.0
+var _toit := false
 
 
 func _ready() -> void:
@@ -58,11 +61,17 @@ func _process(delta: float) -> void:
 	# la lumière part d'un peu plus haut que la main : le sol devant nous est éclairé, pas seulement le bras
 	# contre un mur, elle recule : sinon il serait tout blanc
 	var devant: float = (camera.get_parent() as Vue).frappe.devant if camera.get_parent() is Vue else 9.0
+	_regarde -= delta
+	if _regarde <= 0.0 and camera.get_parent() is Vue:
+		_regarde = 0.5
+		var partie: Partie = (camera.get_parent() as Vue).frappe.partie
+		_toit = partie != null and partie.batiments.a_l_abri(camera.global_position)
+	_dedans = move_toward(_dedans, 1.0 if _toit else 0.0, delta * 2.0)
 	_recul = move_toward(_recul, 1.0 if devant < 1.2 else 0.0, delta * 4.0)
 	_lumiere.global_position = camera.global_position + camera.global_basis * Vector3(0.30, 0.30, lerpf(-0.95, 0.10, _recul))
 	var vacille := 1.0 + 0.08 * sin(_t * 11.0) + 0.07 * sin(_t * 17.3 + 1.0) + 0.06 * sin(_t * 5.1)
 	if lampe:
 		vacille = lerpf(1.0, vacille, 0.25) * 0.85
-	_lumiere.light_energy = _force * lerpf(8.5, 5.0, _recul) * vacille * lerpf(1.0, 0.25, Journee.lumieres().jour)
+	_lumiere.light_energy = lerpf(1.0, 0.45, _dedans) * _force * lerpf(8.5, 5.0, _recul) * vacille * lerpf(1.0, 0.25, Journee.lumieres().jour)
 	_pour_les_bras.global_position = global_position + camera.global_basis * Vector3(-0.05, 0.10, 0.10)
 	_pour_les_bras.light_energy = _force * (0.20 if lampe else 0.55) * vacille * lerpf(1.0, 0.4, Journee.lumieres().jour)
