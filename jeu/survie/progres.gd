@@ -21,7 +21,8 @@ const DONS := {
 
 # L'expérience que donne chaque chose. « fabriquer » et « construire » dépendent du prix.
 const GAINS := {"coup": 1.0, "bon_coup": 0.6, "arbre": 10.0, "roc": 7.0, "plante": 1.3, "tresor": 12.0, "manger": 0.6, "planter": 6.0, "semer": 3.0, "arroser": 1.0,
-	"recolter": 12.0, "lieu": 60.0, "nuit": 30.0, "balise": 80.0, "carnet": 60.0, "lingot": 5.0, "plat": 9.0, "remede": 7.0, "coquillage": 9.0, "meteorite": 150.0}
+	"recolter": 12.0, "lieu": 60.0, "nuit": 30.0, "balise": 80.0, "carnet": 60.0, "lingot": 5.0, "plat": 9.0, "remede": 7.0, "coquillage": 9.0, "meteorite": 150.0,
+	"apprivoiser": 90.0, "naissance": 70.0, "traire": 8.0, "ramasser_oeuf": 4.0, "caresse": 2.0, "endormir": 10.0, "chasse": 12.0}
 
 # clé → [nom, ce qu'il faut faire, les trois paliers]
 const DEFIS := [
@@ -40,6 +41,10 @@ const DEFIS := [
 	["planter", "Forestier", "Planter %d arbres", [3, 20, 80]],
 	["coquillage", "Plongeur", "Ouvrir %d huîtres", [5, 30, 100]],
 	["meteorite", "Chasseur d'étoiles", "Trouver %d météorites", [1, 5, 15]],
+	["apprivoiser", "Ami des bêtes", "Apprivoiser %d bêtes", [1, 6, 20]],
+	["naissance", "Éleveur", "Voir naître %d petits", [1, 8, 30]],
+	["traire", "Laitier", "Traire %d fois", [3, 25, 100]],
+	["ramasser_oeuf", "Gardien du poulailler", "Ramasser %d œufs", [5, 50, 250]],
 	["lieu", "Explorateur", "Découvrir %d lieux", [4, 10, 17]],
 	["km", "Marcheur", "Parcourir %d km", [2, 15, 60]],
 	["nuit", "Survivant", "Vivre %d nuits", [1, 7, 30]],

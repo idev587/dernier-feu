@@ -7,6 +7,7 @@ func _initialize() -> void:
 func joue() -> void:
 	allege_les_shaders('res://monde')
 	allege_les_shaders('res://survie')
+	allege_les_shaders('res://betes')
 	Partie.sauve = OS.has_environment("SAUVE")      # SAUVE=/jeu/.essais/partie.save : ouvre une vraie partie
 	if Partie.sauve:
 		var f := FileAccess.open(Partie.FICHIER, FileAccess.WRITE)
@@ -58,6 +59,8 @@ func joue() -> void:
 	for f in Modeles.fichiers():
 		if f.ends_with(".glb"): Modeles.forme(f.get_file().get_basename())
 	for nom: String in Modeles._matieres: images_de(Modeles._matieres[nom])
+	Betes.prepare()
+	for nom: String in Peaux._matieres: images_de(Peaux._matieres[nom])
 	for fo in monde.vegetation.scans.formes.values(): images_de(fo.surface_get_material(0))
 	memoire('images')
 	var e: Environment = monde.get_node('Ciel').environment
@@ -330,6 +333,20 @@ func joue() -> void:
 						var dr: Vector3 = Basis(Vector3.UP, vue.lacet) * Vector3(float(gg[2]), 0, -float(gg[3])) + p.global_position
 						var cp := Batiments.Choix.new(); cp.place = Transform3D(Basis(Vector3.UP, vue.lacet + deg_to_rad(float(gg[4]) if gg.size() > 4 else 0.0)), Vector3(dr.x, Carte.hauteur(dr.x, dr.z), dr.z))
 						monde.partie.batiments.pose(gg[1], cp)
+					"ferme":                            # un enclos garni, au plus près de x,z ; on le regarde de 11 m : gferme,0,-60[,lacet]
+						var fm := plat(float(gg[1]), float(gg[2])); vue.lacet = deg_to_rad(float(gg[3]) if gg.size() > 3 else 150.0); vue.tangage = -0.1
+						var fp: Vector3 = fm + Basis(Vector3.UP, vue.lacet) * Vector3(0, 0, 11.0); ferme(fm, vue.lacet)
+						monde.partie.va(Vector3(fp.x, Carte.hauteur(fp.x, fp.z) + 0.1, fp.z)); vue._process(0.0); monde.vegetation.flore.finis(vue.camera.global_position); monde._process(0.0); printerr("ferme en ", fm)
+					"bete":                             # gbete,vache,f,à droite,devant,angle[,âge[,race[,geste]]]
+						var bb: Betes = monde.partie.betes; var ba := Animal.new(); ba.numero = bb.nouveau_numero(); ba.espece = gg[1]; ba.sexe = gg[2]; var bh := RandomNumberGenerator.new(); bh.seed = bb.animaux.size() * 7 + 3
+						ba.genes = Especes.genes(gg[1], bh, gg[7].replace("_", " ") if gg.size() > 7 and gg[7] != "" else ""); ba.age = float(gg[6]) if gg.size() > 6 and gg[6] != "" else 1.0; ba.a_nous = true; ba.nom = bb.un_nom(ba); ba.vie = ba.vie_max(); ba.ordre = "reste"
+						var bp: Vector3 = Basis(Vector3.UP, vue.lacet) * Vector3(float(gg[3]), 0, -float(gg[4])) + p.global_position; ba.place = Vector3(bp.x, Carte.hauteur(bp.x, bp.z), bp.z); ba.lacet = vue.lacet + deg_to_rad(float(gg[5])); bb.animaux.append(ba)
+						ba.bete = Bete.cree(ba, bb); bb.add_child(ba.bete); ba.bete.reste = 999.0
+						if gg.size() > 8: ba.bete.etat = "occupe"; ba.bete.couchee = gg[8] in ["couche", "dort"]; ba.bete.joue(gg[8], 0.0)
+					"fiche": monde.partie.fenetre.ouvre_une_bete(monde.partie.betes.a_nous()[int(gg[1])])
+					"troupeau":                         # gtroupeau,vache,0,12 : va devant un troupeau sauvage, à 12 m
+						var tt: Betes.Troupeau = monde.partie.betes.troupeaux.filter(func(t): return t.espece == gg[1])[int(gg[2])]; var tl: float = vue.lacet
+						var tp: Vector3 = tt.centre + Basis(Vector3.UP, tl) * Vector3(0, 0, float(gg[3])); monde.partie.va(Vector3(tp.x, Carte.hauteur(tp.x, tp.z) + 0.1, tp.z)); vue._process(0.0); monde.vegetation.flore.finis(vue.camera.global_position); monde._process(0.0)
 					"village": village(p.global_position + Vector3(float(gg[1]), 0, float(gg[2])))      # une maison meublée, un atelier et un jardin : gvillage,0,-12
 					"va":                               # gva,x,y,z,lacet,tangage : par rapport à la maison du village
 						var mb: Vector3 = monde.partie.batiments.groupes[0].base.origin
@@ -530,6 +547,19 @@ func village(ici: Vector3) -> void:
 	for l: Array in [["forge", -5.5, 0.5, 40], ["brasero", -4.2, 3.6, 0], ["sechoir", -6.8, 3.4, 60], ["rouet", -4.0, 6.0, 30], ["etabli", -7.6, 6.2, 80], ["fut", -2.6, 1.0, 0], ["fut", -2.7, 1.8, 40], ["grand_coffre", -2.7, 3.2, 90], ["table_dehors", 2.6, 8.6, 15], ["drapeau", -2.6, 6.2, 0], ["dalles", 0.0, 6.9, 0], ["dalles", 0.1, 8.5, 5], ["dalles", 0.0, 10.1, -6], ["dalles", 0.1, 11.7, 0], ["parcelle", 7.5, 3.0, 0], ["parcelle", 9.7, 3.0, 0], ["arroseur", 8.6, 4.6, 0], ["tonneau", 6.2, 5.4, 0], ["muret", 8.0, 7.2, 0], ["portillon", 5.0, 7.2, 0], ["banc", 3.4, 5.6, 0]]:
 		var c := Batiments.Choix.new(); var v := o + Vector3(l[1], 0, l[2]); c.place = Transform3D(Basis(Vector3.UP, deg_to_rad(l[3])), Vector3(v.x, Carte.hauteur(v.x, v.z), v.z)); var q := b.pose(l[0], c)
 		if q.culture: q.culture.seme(["graine_melon", "graine_oignon"][int(l[1] > 8.0)]); q.culture.age = 0.97; q.culture.eau = 90.0; q.culture.montre()
+
+
+## Un enclos, sa mangeoire, son poulailler, et toute une petite famille.
+func ferme(m: Vector3, face: float) -> void:
+	var b: Batiments = monde.partie.batiments; var be: Betes = monde.partie.betes
+	var met := func(quoi: String, x: float, z: float, angle: float) -> Piece:
+		var v := m + Basis(Vector3.UP, face) * Vector3(x, 0, z)
+		var c := Batiments.Choix.new(); c.place = Transform3D(Basis(Vector3.UP, face + deg_to_rad(angle)), Vector3(v.x, Carte.hauteur(v.x, v.z), v.z)); return b.pose(quoi, c)
+	for k in 5:
+		var x := (k - 2) * 3.0; met.call("portillon" if k == 2 else "barriere", x, 6.0, 0.0); met.call("barriere", x, -6.0, 180.0)
+		if k < 4: met.call("barriere", -7.5, (k - 1.5) * 3.0, 90.0); met.call("barriere", 7.5, (k - 1.5) * 3.0, -90.0)
+	var q: Piece = met.call("mangeoire", -3.2, -4.6, 0.0); q.sac.ajoute("foin", 40); q = met.call("abreuvoir", 0.2, -4.7, 0.0); q.eau = 85.0; q.montre_l_eau()
+	met.call("poulailler", 5.6, -3.6, -28.0); q = met.call("nichoir", 5.9, 1.0, -90.0); q.sac.ajoute("oeuf", 4); q.montre_les_oeufs()
 
 
 ## Un coin plat, sec et dégagé, le plus près possible.

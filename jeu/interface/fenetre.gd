@@ -8,6 +8,7 @@ const COLONNES := 9
 var partie: Partie
 var ouverte := false
 var piece: Piece = null                 # le coffre, le feu... qu'on a ouvert (vide : juste son sac)
+var animal: Animal = null               # la bête dont on s'occupe
 
 var _fond: ColorRect
 var _corps: HBoxContainer
@@ -134,9 +135,17 @@ func ouvre(p: Piece = null) -> void:
 	montre()
 
 
+## La fiche d'une de nos bêtes, à droite du sac.
+func ouvre_une_bete(a: Animal) -> void:
+	animal = a
+	_certain = false
+	ouvre()
+
+
 func ferme() -> void:
 	if not ouverte:
 		return
+	animal = null
 	if is_instance_valid(piece) and piece.sac and piece.sac.change.is_connected(_marque):
 		piece.sac.change.disconnect(_marque)
 	piece = null
@@ -159,6 +168,8 @@ func regarde(p: Piece) -> bool:
 func _input(e: InputEvent) -> void:
 	if partie == null or not partie.vie.vivant or get_tree().paused:
 		return
+	if get_viewport().gui_get_focus_owner() is LineEdit and ouverte:       # on écrit un nom : les lettres ne ferment pas la fenêtre
+		return
 	if e is InputEventKey and (e.alt_pressed or e.meta_pressed):         # Alt + Tab change de fenêtre, il n'ouvre pas le sac
 		return
 	if ouverte and (e.is_action_pressed("inventaire") or e.is_action_pressed("interagir")):
@@ -175,6 +186,16 @@ func _process(_delta: float) -> void:
 	if piece != null and not is_instance_valid(piece) or piece != null and piece.global_position.distance_to(partie.joueur.global_position) > 7.0:
 		ferme()
 		return
+	if animal != null:
+		if animal.morte or animal.en_caisse or animal.place.distance_to(partie.joueur.global_position) > 8.0 and animal.bete != null:
+			ferme()
+			return
+		if animal.bete != null:
+			animal.bete.attend_un_peu()
+		_rafraichis -= _delta
+		if _rafraichis <= 0.0 and not get_viewport().gui_get_focus_owner() is LineEdit:
+			_rafraichis = 0.5
+			regle_la_fiche()
 	if _refaire:
 		_refaire = false
 		montre()
@@ -206,6 +227,9 @@ func montre_la_droite() -> void:
 	_autres.clear()
 	_barre_feu = null
 	var quoi := piece.quoi if piece else ""
+	if animal != null:
+		page_d_une_bete()
+		return
 	if piece != null and piece.sac != null:
 		page_d_un_coffre(quoi)
 		return
@@ -255,6 +279,145 @@ func page_d_un_coffre(quoi: String) -> void:
 		boutons.add_child(Style.bouton("Tout déposer", tout_deposer))
 		boutons.add_child(Style.bouton("Ranger", func() -> void: piece.sac.trie()))
 	montre()
+
+
+# ---------------------------------------------------------------- une bête
+var _jauges := {}
+var _mots: Label
+var _rafraichis := 0.0
+var _certain := false                   # « Abattre » demande deux clics
+
+func page_d_une_bete() -> void:
+	var a := animal
+	var b := partie.betes
+	_jauges.clear()
+	var tete := HBoxContainer.new()
+	tete.add_theme_constant_override("separation", 12)
+	_droite.add_child(tete)
+	tete.add_child(Style.image(load("res://interface/signes/%s.svg" % a.espece), 44))
+	var nom := LineEdit.new()
+	nom.text = a.nom
+	nom.max_length = 18
+	nom.add_theme_font_size_override("font_size", 30)
+	nom.add_theme_stylebox_override("normal", Style.boite(Color(1, 1, 1, 0.05), 10, 8))
+	nom.add_theme_stylebox_override("focus", Style.bordee(Color(1, 1, 1, 0.08), Style.AMBRE, 10, 2))
+	nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nom.tooltip_text = "Clique pour changer son nom"
+	nom.text_submitted.connect(func(_t: String) -> void: nom.release_focus())
+	nom.focus_exited.connect(func() -> void:
+		if nom.text.strip_edges() != "":
+			a.nom = nom.text.strip_edges())
+	tete.add_child(nom)
+	_droite.add_child(Style.texte("%s  ·  %s%s" % [a.genre(), a.genes.race, "  ·  doré : produit moitié plus" if a.genes.or else ""], 20, Style.GRIS))
+
+	var l := [["vie", "Santé", Style.ROUGE], ["faim", "Nourriture", Color(0.95, 0.62, 0.26)], ["soif", "Eau", Color(0.36, 0.66, 1.0)], ["joie", "Bonheur", Color(0.98, 0.48, 0.58)]]
+	if a.petit():
+		l += [["age", "Grandit", Style.VERT], ["attache", "Attaché à toi", Style.AMBRE]]
+	elif a.sexe == "f":
+		l.append(["lait", "Lait", Color(0.95, 0.94, 0.88)] if a.espece == "vache" else ["oeuf", "Prochain œuf", Color(0.95, 0.80, 0.62)])
+	for q: Array in l:
+		var rangee := HBoxContainer.new()
+		rangee.add_theme_constant_override("separation", 12)
+		_droite.add_child(rangee)
+		var t := Style.texte(q[1], 19)
+		t.custom_minimum_size.x = 150
+		rangee.add_child(t)
+		var j := barre(0.0, 1.0, 12, q[2])
+		j.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		j.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rangee.add_child(j)
+		_jauges[q[0]] = j
+
+	var dons := HBoxContainer.new()
+	dons.add_theme_constant_override("separation", 20)
+	_droite.add_child(dons)
+	for d: Array in [["prod", "Lait" if a.espece == "vache" and a.sexe == "f" else "Ponte" if a.sexe == "f" else "Lignée"], ["force", "Vigueur"], ["vite", "Vitesse"]]:
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		dons.add_child(v)
+		v.add_child(Style.texte(d[1], 17, Style.GRIS))
+		var etoiles := HBoxContainer.new()
+		etoiles.add_theme_constant_override("separation", 1)
+		v.add_child(etoiles)
+		for i in 5:
+			var e := Style.image(load("res://interface/signes/etoile.svg"), 20)
+			e.modulate = Style.AMBRE if i < Especes.etoiles(a.genes[d[0]]) else Color(1, 1, 1, 0.16)
+			etoiles.add_child(e)
+	_mots = Style.texte(" ", 18, Style.GRIS)
+	_mots.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mots.custom_minimum_size.x = 540
+	_droite.add_child(_mots)
+
+	var quoi := b.a_a_manger(a)
+	var soins := HBoxContainer.new()
+	soins.add_theme_constant_override("separation", 10)
+	_droite.add_child(soins)
+	var nourrir := Style.bouton("Donner : %s  (%d)" % [Objets.nom(quoi).to_lower(), partie.inventaire.combien_de(quoi)] if quoi != "" else "Rien à lui donner", func() -> void:
+		b.nourris(a, quoi)
+		_refaire = true, 20)
+	nourrir.disabled = quoi == "" or a.faim > 97.0
+	soins.add_child(nourrir)
+	soins.add_child(Style.bouton("Caresser", func() -> void: b.caresse(a), 20))
+
+	_droite.add_child(Style.texte("Lui dire de", 19, Style.GRIS))
+	var ordres := HBoxContainer.new()
+	ordres.add_theme_constant_override("separation", 10)
+	_droite.add_child(ordres)
+	for o: Array in [["suis", "Me suivre"], ["reste", "Rester ici"], ["libre", "Se promener"]]:
+		var bouton := Style.bouton(o[1], func() -> void:
+			b.ordonne(a, o[0])
+			Sons.joue_ici(self, "clic")
+			if o[0] == "suis":
+				ferme()
+			else:
+				_refaire = true, 20)
+		bouton.modulate = Color(1.0, 0.86, 0.60) if a.ordre == o[0] else Color(1, 1, 1, 0.75)
+		ordres.add_child(bouton)
+
+	var reste := HBoxContainer.new()
+	reste.add_theme_constant_override("separation", 10)
+	_droite.add_child(reste)
+	if not a.petit():
+		reste.add_child(Style.bouton("Petits : %s" % ("oui" if a.peut_reproduire else "non"), func() -> void:
+			a.peut_reproduire = not a.peut_reproduire
+			_refaire = true, 19))
+	var caisses := partie.inventaire.combien_de("caisse_vide")
+	var caisse := Style.bouton("Mettre en caisse  (%d)" % caisses, func() -> void:
+		if b.met_en_caisse(a):
+			ferme(), 19)
+	caisse.disabled = caisses < 1
+	caisse.tooltip_text = "Il faut une caisse de transport (sac, Fabriquer)"
+	reste.add_child(caisse)
+	var abattre := Style.bouton("Sûr ?" if _certain else "Abattre", func() -> void:
+		if not _certain:
+			_certain = true
+			_refaire = true
+			return
+		b.meurt(a)
+		ferme(), 19)
+	abattre.modulate = Color(1.0, 0.55, 0.48) if _certain else Color(1, 1, 1, 0.55)
+	reste.add_child(abattre)
+	regle_la_fiche()
+
+
+func regle_la_fiche() -> void:
+	var a := animal
+	if a == null or _jauges.is_empty():
+		return
+	for q: String in _jauges:
+		if is_instance_valid(_jauges[q]):
+			_jauges[q].value = a.vie / a.vie_max() if q == "vie" else a.get(q) / 100.0 if q in ["faim", "soif"] else a.get(q)
+	var l: Array[String] = [a.humeur() + ("  ·  " + a.plainte() if a.plainte() != "" else "")]
+	if a.enclos != null:
+		l.append("Enclos de %d m²  ·  %d bête%s%s" % [roundi(a.enclos.aire()), a.enclos.betes.size(), "s" if a.enclos.betes.size() > 1 else "", "  ·  trop serré : agrandis-le" if a.enclos.serre else ""])
+	elif a.ordre != "suis":
+		l.append("Pas d'enclos fermé autour : des barrières et un portillon en font un")
+	var p := partie.betes.pourquoi_pas(a)
+	if p != "":
+		l.append(p)
+	if a.petit():
+		l.append("Caresse-%s toutes les 2 ou 3 minutes : plus tard, %s donnera 25 %% de plus" % ["la" if a.sexe == "f" else "le", "elle" if a.sexe == "f" else "il"])
+	_mots.text = "\n".join(l)
 
 
 ## Un feu, un four, un établi, une forge...

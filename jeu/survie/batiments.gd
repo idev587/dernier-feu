@@ -525,7 +525,14 @@ func pose(quoi: String, c: Choix, donnees := {}) -> Piece:
 	p.transform = c.place
 	add_child(p)
 	fait_la_place(p)
+	previens_les_betes(quoi)
 	return p
+
+
+## Une clôture, un mur, une porte : les enclos ne sont peut-être plus les mêmes.
+func previens_les_betes(quoi: String) -> void:
+	if partie.betes != null and (quoi in Pieces.CLOTURES or quoi in ["mangeoire", "abreuvoir"] or Pieces.genre(quoi) in [Pieces.Genre.MUR, Pieces.Genre.PORTE]):
+		partie.betes.clotures_changees()
 
 
 ## Rien ne pousse sous une construction.
@@ -588,6 +595,7 @@ func fait_tomber(place: Vector3) -> void:
 
 
 func oublie(p: Piece) -> void:
+	previens_les_betes(p.quoi)
 	if p.groupe != null:
 		p.groupe.cases.erase(p.cle)
 	else:

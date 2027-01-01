@@ -14,6 +14,7 @@ _lus = {}
 
 def chemin(q):
     if q.startswith('~'): return B + q[1:]
+    if q.startswith('@'): return '/home/claude/esc/audio/' + q[1:] + '.wav'          # ESC-50 : seulement les prises CC0 (voir SOURCES.md)
     c = [f for f in TOUS if q.lower() in f.lower()]
     assert c, 'introuvable : ' + q
     c.sort(key=lambda f: (not f.endswith(('.wav', '.flac')), len(f))); return c[0]
@@ -286,6 +287,31 @@ def fete():
     serie('fusee', -24, [couches((passe(lis('shot_0%d.ogg' % i), 60), 0, 0), (etagere(passe(lis('air_move.wav', .12, .95, v), 180), 1200, 6), .03, -3), (etagere(passe(lis('air_move.wav', .12, .95, v * .8), 250), 1500, 7), .38, -6)) for i, v in ((1, .62), (2, .70), (3, .55))], fin=.5)
     petille = passe(lis('fw_04.ogg', .62, 1.78), 700)
     serie('artifice', -17, [couches((passe(lis(a + '.ogg'), 35), 0, 0), (passe(lis('Chunky Explosion', 0, 1.6, v), 28, 900), 0, -5), (petille, .42, -9), (petille[::-1], .95, -14)) for a, v in (('bang_06', 1.), ('bang_10', .9), ('fw_06', 1.1), ('cannon_02', .95))], fin=.7)
+
+
+# ------------------------------------------------------------------------------------------------ la ferme
+@famille
+def ferme_():
+    """De vraies vaches, de vraies poules, de vrais coqs (prises CC0). Un veau : la même voix, dans une plus petite gorge."""
+    meuh = [('1-81269-A-3', .02, 1.86), ('3-163727-A-3', .02, 2.02), ('5-194899-C-3', .62, 2.56), ('5-194899-D-3', .55, 2.28), ('5-194899-B-3', 1.38, 2.52), ('4-174860-B-3', .22, 1.78)]
+    prise = lambda f, a, b, v=1., bas=70: passe(lis('@' + f, a, b, v), bas)
+    serie('meuh', -23, [prise(*m) for m in meuh], stereo=False, fin=.22)
+    serie('meuh_bas', -27, [prise('5-194899-A-3', .62, 1.28), prise('5-194899-D-3', 3.62, 4.42), prise('4-181955-A-3', 3.55, 4.68, 1., 90)], stereo=False, fin=.2)
+    serie('taureau', -22, [prise('1-202111-A-3', .58, 1.98, 1., 45), prise('1-202111-A-3', 3.0, 4.36, 1., 45)], stereo=False, fin=.2)
+    serie('veau', -26, [prise(f, a, b, v, 130) for (f, a, b), v in zip((meuh[1], meuh[4], meuh[3], ('5-194899-A-3', .62, 1.28)), (1.62, 1.55, 1.70, 1.85))], stereo=False, fin=.15)
+    cot = [('3-187549-B-6', .12, .36), ('3-187549-B-6', .58, .84), ('3-187549-A-6', .22, .66), ('4-197103-A-6', .22, .70), ('4-232495-A-6', .78, .98), ('4-232495-A-6', 1.95, 2.48), ('4-232495-A-6', 2.32, 2.92)]
+    serie('cot', -34, [prise(f, a, b, 1., 260) for f, a, b in cot], stereo=False, fin=.06)
+    serie('caquete', -28, [prise('3-187549-B-6', 1.38, 2.18, 1., 220), prise('3-187549-B-6', 4.02, 4.96, 1., 220), prise('4-232495-A-6', .78, 1.52, 1., 220), prise('4-197103-A-6', .88, 1.60, 1., 260), prise('3-187549-A-6', 2.36, 3.46, 1., 220)], stereo=False, fin=.1)
+    serie('cocorico', -23, [prise(f, a, b, 1., 200) for f, a, b in (('3-149189-A-1', 1.66, 3.36), ('2-81270-A-1', 1.92, 4.14), ('5-200334-B-1', .52, 2.42), ('5-200339-A-1', 1.30, 3.24), ('5-233160-A-1', .24, 1.94))], stereo=False, fin=.12)
+    def piou(a, b, v=1.): x = lis('@3-116135-A-1', a, b); x = sosfilt(butter(8, 2450, 'high', fs=F, output='sos'), x, axis=0); return x if v == 1. else np.stack([np.interp(np.arange(0, len(x) - 1, v), np.arange(len(x)), x[:, c]) for c in (0, 1)], 1)
+    un_, deux, trois = piou(1.47, 1.66), piou(1.87, 2.07), piou(.15, .30)
+    serie('piou', -37, [couches((un_, 0, 0), (deux, .24, -2)), deux, couches((trois, 0, -2), (un_, .19, 0), (piou(1.47, 1.66, 1.06), .42, -3)), un_, couches((piou(1.87, 2.07, 1.08), 0, 0), (trois, .27, -3))], stereo=False, fin=.04)
+    jet = lambda a, v, q='loop_water_03': couches((passe(lis(q, a, a + .26, v), 700), 0, 0), (passe(lis(q, a + .3, a + .5, v * .8), 350, 2600), .05, -6))
+    serie('trait', -33, [fondu(jet(a, v), .03, .16) for a, v in ((.2, 1.25), (.55, 1.35), (.9, 1.2), (1.1, 1.4))], stereo=False, fin=.14)
+    herbe = [colle(lis(R % i)) for i in (9, 15, 17, 18)]; serie('arrache', -38, [couches((etagere(passe(h[:int(.22 * F)], 400), 6000, -6), 0, 0), (passe(lis('eating.wav', a, a + .35), 200, 3500), .16, -7)) for h, a in zip(herbe, (.0, .55, 1.0, .3))], stereo=False, fin=.12)
+    serie('aile', -33, [couches(*[(passe(lis(f'step_cloth{1 + (k + j) % 4}.ogg', 0, .16, 1.15), 180), .085 * k, -1.2 * k) for k in range(5)]) for j in range(3)], stereo=False, fin=.1)
+    ecrit('cloche_1', couches((lis('CC0-SFX_0/bell_01', v=.50), 0, 0), (lis('CC0-SFX_0/bell_02', v=.52), .30, -2), (lis('CC0-SFX_0/bell_01', v=.51), .58, -2)), -29, stereo=False, fin=.5)
+    serie('oeuf', -36, [couches((colle(lis('wood_05.ogg', v=1.5))[:int(.1 * F)], 0, 0), (etagere(colle(lis(R % i))[:int(.3 * F)], 5000, -8), .02, -2)) for i in (10, 12)], stereo=False, fin=.1)
 
 
 if __name__ == '__main__':

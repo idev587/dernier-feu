@@ -108,6 +108,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		for i in 9:
 			if e.is_action_pressed("barre_%d" % (i + 1)):
 				ouvre_famille(i)
+		if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_0:      # le dixième rayon
+			ouvre_famille(9)
 
 
 func _process(delta: float) -> void:

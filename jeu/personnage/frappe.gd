@@ -101,7 +101,7 @@ func _physics_process(_delta: float) -> void:
 func regarde(loin: float, angle := 0.0) -> Dictionary:
 	var c := vue.camera
 	var sens := (-c.global_basis.z).rotated(Vector3.UP, deg_to_rad(angle))
-	var q := PhysicsRayQueryParameters3D.create(c.global_position, c.global_position + sens * loin, 1, [joueur.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(c.global_position, c.global_position + sens * loin, 1 | Betes.CALQUE_PETITES, [joueur.get_rid()])
 	return vue.get_world_3d().direct_space_state.intersect_ray(q)
 
 
@@ -110,7 +110,7 @@ func vise() -> Dictionary:
 	var portee := PORTEE if outil == "" else PORTEE_OUTIL
 	for angle: float in [0.0, 4.0, -4.0, 8.0, -8.0, 12.0, -12.0, 16.0, -16.0]:
 		var r := regarde(portee, angle)
-		if not r.is_empty() and (angle == 0.0 or r.collider is Arbre and r.collider.coups_restants > 0 or roc_de(r) != null and roc_de(r).cassable()):
+		if not r.is_empty() and (angle == 0.0 or r.collider is Bete or r.collider is Arbre and r.collider.coups_restants > 0 or roc_de(r) != null and roc_de(r).cassable()):
 			return r
 	return {}
 
@@ -216,6 +216,12 @@ func touche() -> void:
 	var sens := -vue.camera.global_basis.z
 	var roc := roc_de(r)
 	_part = 1.0
+	if r.collider is Bete:
+		vue.tremble(0.16)
+		arret = 0.05
+		partie.betes.frappe(r.collider, r.position, sens)
+		use_l_outil()
+		return
 	var recolte := partie != null and se_recolte(r, roc)
 	if recolte:
 		_part = partie.serie.coup(r, vue.camera)

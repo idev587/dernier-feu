@@ -42,6 +42,8 @@ func ajoute(quoi: String, combien: int, etat := -1, q := 0) -> int:
 				cases[i].etat = etat if etat >= 0 else int(Objets.fiche(quoi).get("usure", 0) * Objets.QUALITES[q][1])
 				if q > 0:
 					cases[i].q = q
+			elif etat >= 0:                                # une caisse avec sa bête, un œuf fécondé : lequel est-ce ?
+				cases[i].etat = etat
 			combien -= ici
 	change.emit()
 	return combien

@@ -64,7 +64,7 @@ func montre(choisie := false) -> void:
 	_style.border_color = Style.AMBRE if choisie else Color(Objets.QUALITES[q][2], 0.75) if q > 0 else Color(1, 1, 1, 0.0)
 	_image.texture = Objets.image(c.quoi) if c != null else null
 	_nombre.text = str(c.combien) if c != null and c.combien > 1 else ""
-	_usure.visible = c != null and c.has("etat")
+	_usure.visible = c != null and c.has("etat") and (Objets.fiche(c.quoi).has("usure") or Objets.fiche(c.quoi).has("eau"))
 	if _usure.visible:
 		var f := Objets.fiche(c.quoi)
 		var part: float = float(c.etat) / (float(f.get("usure", f.get("eau", 1))) * (Objets.QUALITES[q][1] if f.has("usure") else 1.0))

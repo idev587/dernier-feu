@@ -29,6 +29,12 @@ const OBJECTIFS := [
 	["Prépare un remède ou un narcotique dans ton mortier", "remede", 1],
 	["Fabrique un lit : tu reviendras là si tu meurs", "dormir", 1],
 	["Fais ta première récolte", "recolter", 1],
+	["Approche une poule sauvage, accroupi (C), et donne-lui des graines ou des baies  (E)", "apprivoiser", 1],
+	["Construis une mangeoire et un nichoir  (B, puis 0)", "nichoir", 1],
+	["Entoure tes bêtes de barrières, et ramasse un œuf", "ramasser_oeuf", 1],
+	["Apprivoise une vache des plaines  (blé, maïs, carottes ou pommes)", "apprivoiser_vache", 1],
+	["Trais ta vache, le seau à la main  (E)", "traire", 1],
+	["Fais naître un petit : une femelle, un mâle, de la place et à manger", "naissance", 1],
 	["Tresse une corde  (Tab)", "fabriquer_corde", 1],
 	["Construis un rouet et tisse du tissu", "fabriquer_tissu", 1],
 	["Couds-toi un chapeau, et mets-le  (clic droit)", "habit", 1],
@@ -78,6 +84,7 @@ var serie: Serie
 var chiffres: Chiffres
 var fonds: Fonds
 var meteores: Meteores
+var betes: Betes
 
 var lit: Piece = null
 var fait := {}                          # objectif → combien de fois
@@ -162,6 +169,11 @@ func installe(monde_: Node3D) -> void:
 	meteores.partie = self
 	monde.add_child(meteores)
 
+	Betes.prepare()
+	betes = Betes.new()
+	betes.partie = self
+	monde.add_child(betes)
+
 	exploration = Exploration.new()
 	exploration.partie = self
 	monde.add_child(exploration)
@@ -226,9 +238,14 @@ func installe(monde_: Node3D) -> void:
 ## Un message du début : il attend que l'écran titre soit fermé.
 func apres_l_accueil(secondes: float, action: Callable) -> void:
 	while Accueil.voulu or Accueil.ouvert:
+		if not is_inside_tree():
+			return
 		await get_tree().process_frame
+	if not is_inside_tree():                           # on a commencé une nouvelle partie entre-temps
+		return
 	await get_tree().create_timer(secondes, false).timeout
-	action.call()
+	if is_inside_tree():
+		action.call()
 
 
 ## Le 31 décembre et les deux jours d'après, une seule fois : quelques feux d'artifice pour fêter ça.
@@ -390,6 +407,26 @@ func utilise(i: int) -> void:
 			tableau.dit(Objets.nom(quoi) + "  ·  " + Objets.HABITS[quoi][2])
 		Objets.Genre.FETE:
 			lance_une_fusee(i)
+		Objets.Genre.ELEVAGE:
+			match c.quoi:
+				"caisse_pleine": betes.ouvre_la_caisse(i)
+				"appat": betes.pose_un_appat(i)
+				"caisse_vide": tableau.dit("Regarde une de tes bêtes : E, puis « Mettre en caisse »")
+				"cloche": sonne_la_cloche()
+				_: tableau.dit(Objets.aide(c.quoi))
+
+
+var _cloche := 0.0
+
+func sonne_la_cloche() -> void:
+	if temps < _cloche:
+		return
+	_cloche = temps + 2.0
+	fenetre.ferme()
+	(joueur.get_node("Vue") as Vue).frappe.geste("cueille")
+	Sons.joue_ici(self, "cloche")
+	var n := betes.sonne()
+	tableau.dit("Aucune de tes bêtes n'est assez près" if n == 0 else "%d bête%s te sui%s" % [n, "s" if n > 1 else "", "vent" if n > 1 else "t"])
 
 
 ## Une fusée part juste devant nous. Sous un toit, non.
@@ -683,7 +720,7 @@ func reperes() -> Array:
 	elif not batiments.groupes.is_empty():
 		l.append(["maison", batiments.groupes[0].base.origin, Style.AMBRE])
 	for p in batiments.libres:
-		if p.quoi == "sac" and is_instance_valid(p) and p.sac != null and not p.sac.est_vide():
+		if p.quoi == "sac" and is_instance_valid(p) and p.sac != null and not p.sac.est_vide() and not p.est_un_oeuf():
 			l.append(["sac", p.global_position, Color(1.0, 0.55, 0.45)])
 	for p in batiments.libres:
 		if p.quoi == "drapeau":
@@ -770,6 +807,7 @@ func passe_le_temps(secondes: float, en_dormant := false) -> void:
 		if p.quoi == "jeune":
 			p.age = minf(p.age + secondes / Piece.DUREE_ARBRE, 0.999)
 			p.montre_l_arbre()
+	betes.avance(secondes)
 	if en_dormant:
 		vie.sante = minf(vie.sante + 60.0, vie.sante_max)
 		vie.endurance = vie.endurance_max
@@ -798,7 +836,7 @@ func pose_un_sac(objets: Array, place := joueur.global_position) -> void:
 		elif place.y < h + 0.6:
 			place.y = h
 	for p in batiments.libres:                                            # un sac déjà juste à côté : on complète celui-là
-		if p.quoi == "sac" and p.global_position.distance_to(place) < 1.5 and objets.size() == 1:
+		if p.quoi == "sac" and p.global_position.distance_to(place) < 1.5 and objets.size() == 1 and p.est_un_oeuf() == (objets[0].quoi in ["oeuf", "oeuf_feconde"]):
 			p.sac.ajoute(objets[0].quoi, objets[0].combien, objets[0].get("etat", -1), objets[0].get("q", 0))
 			return
 	var c := Batiments.Choix.new()
@@ -858,7 +896,7 @@ func enregistre(tout_de_suite := false) -> void:
 		"place": joueur.global_position if vie.vivant else Carte.arrivee, "lacet": (joueur.get_node("Vue") as Vue).lacet, "vol": joueur.vol, "vivant": vie.vivant,
 		"vie": vie.donnees(), "sac": inventaire.sac.donnees(), "choisi": inventaire.choisi,
 		"batiments": batiments.donnees(), "coupes": coupes, "rocs": rocs, "fait": fait,
-		"ciel": Meteo.donnees(), "exploration": exploration.donnees(), "progres": progres.donnees(), "gisements": gisements.donnees(), "carnets": carnets.lus.keys(), "dernier_feu": dernier_feu.donnees(), "colis": largage.reste, "fonds": fonds.donnees(), "meteores": meteores.donnees(), "epingle": inventaire.epingle, "habits": inventaire.habits,
+		"ciel": Meteo.donnees(), "exploration": exploration.donnees(), "progres": progres.donnees(), "gisements": gisements.donnees(), "carnets": carnets.lus.keys(), "dernier_feu": dernier_feu.donnees(), "colis": largage.reste, "fonds": fonds.donnees(), "meteores": meteores.donnees(), "betes": betes.donnees(), "epingle": inventaire.epingle, "habits": inventaire.habits,
 		"plantes": plantes.filter(func(p: Vegetation.Plant) -> bool: return not coupes.has(Vector2(p.place.x, p.place.z))).map(func(p: Vegetation.Plant) -> Dictionary: return {"espece": p.espece, "place": p.place, "angle": p.angle, "taille": p.taille}),
 	}
 	var octets := var_to_bytes(d)
@@ -931,6 +969,7 @@ func reprend() -> void:
 	largage.reste = d.get("colis", largage.reste)
 	fonds.reprend(d.get("fonds", []))
 	meteores.reprend(d.get("meteores", {}))
+	betes.reprend(d.get("betes", {}))
 
 	# Les arbres coupés ne sont plus là, ceux qu'on a plantés y sont.
 	var coupes := {}

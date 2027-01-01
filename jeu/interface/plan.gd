@@ -187,6 +187,8 @@ func _dessine() -> void:
 		ou += Vector2(-large / 2.0, 6 if nom != "cratere" else 30)
 		_dessus.draw_string_outline(police, ou, l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, Color(0.05, 0.07, 0.07, 0.75))
 		_dessus.draw_string(police, ou, l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1, 0.98, 0.92))
+	for r: Array in partie.betes.signes():
+		signe(r[0], sur_le_cadre(r[1]), r[2], 26.0)
 	for r: Array in partie.reperes():
 		signe(r[0], sur_le_cadre(r[1]), r[2], 30.0)
 	# nous : une flèche qui montre où on regarde

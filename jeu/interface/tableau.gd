@@ -434,7 +434,7 @@ func dessine_le_chantier() -> void:
 	bande.add_child(onglets)
 	colonne.add_child(bande)
 	for i in Pieces.FAMILLES.size():
-		var b := Style.bouton("%d   %s" % [i + 1, Pieces.FAMILLES[i][0]], func() -> void: pass, 18)
+		var b := Style.bouton("%d   %s" % [(i + 1) % 10, Pieces.FAMILLES[i][0]], func() -> void: pass, 18)
 		onglets.add_child(b)
 		_familles.append(b)
 
@@ -450,7 +450,7 @@ func dessine_le_chantier() -> void:
 	touches.alignment = BoxContainer.ALIGNMENT_CENTER
 	touches.add_theme_constant_override("separation", 10)
 	colonne.add_child(touches)
-	for t: Array in [["Molette", "choisir"], ["1 à 9", "rayon"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
+	for t: Array in [["Molette", "choisir"], ["0 à 9", "rayon"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
 		touches.add_child(Style.touche(t[0], 16))
 		touches.add_child(Style.ombre(Style.texte(t[1] + "    ", 17, Color(1, 1, 1, 0.80))))
 

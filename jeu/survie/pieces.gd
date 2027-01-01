@@ -17,11 +17,12 @@ const FAMILLES := [
 	["Décorer", ["tapis_rouge", "tapis_bleu", "coussins", "plante_pot", "cactus", "vase", "vase_bleu", "tableau", "miroir", "horloge", "livres", "the", "echecs", "cible", "bouclier", "elephant", "cheval", "coquillage", "drapeau"]],
 	["Ateliers", ["mortier", "feu", "four", "rouet", "sechoir", "etabli", "marmite", "forge", "compost", "baril"]],
 	["Champ", ["parcelle", "epouvantail", "arroseur", "tonneau", "puits"]],
+	["Élevage", ["mangeoire", "abreuvoir", "nichoir", "poulailler", "couveuse", "barriere", "portillon"]],
 ]
 static var ORDRE: Array = FAMILLES.reduce(func(l: Array, f: Array) -> Array: return l + f[1], [])
 
 # Combien de cases a chaque rangement.
-const CASES := {"coffre": 36, "etagere": 18, "caisse": 12, "panier": 12, "fut": 24, "commode": 24, "bibliotheque": 24, "armoire": 48, "grand_coffre": 72}
+const CASES := {"coffre": 36, "etagere": 18, "caisse": 12, "panier": 12, "fut": 24, "commode": 24, "bibliotheque": 24, "armoire": 48, "grand_coffre": 72, "mangeoire": 12, "nichoir": 6, "poulailler": 12, "couveuse": 4}
 const SIEGES := ["chaise", "tabouret", "banc", "fauteuil"]
 const LITS := ["lit", "grand_lit"]
 const CLOTURES := ["barriere", "portillon", "muret"]
@@ -72,6 +73,11 @@ const FICHES := {
 	"puits": {"nom": "Puits", "genre": Genre.LIBRE, "cout": {"pierre": 40, "planche": 16, "ciment": 8}, "large": Vector3(1.6, 1.6, 1.6), "nu": 1.1, "aide": "De l'eau douce partout, sans fin."},
 	"epouvantail": {"nom": "Épouvantail", "genre": Genre.LIBRE, "cout": {"planche": 5, "fibre": 30}, "large": Vector3(0.4, 1.4, 0.3), "nu": 0.3, "aide": "Les cultures à moins de 10 m poussent un quart plus vite."},
 
+	"mangeoire": {"nom": "Mangeoire", "genre": Genre.LIBRE, "cout": {"planche": 14, "fibre": 6}, "large": Vector3(1.86, 0.48, 0.64), "nu": 1.0, "aide": "Mets-y du foin, du blé, du grain : tes bêtes se servent toutes seules."},
+	"abreuvoir": {"nom": "Abreuvoir", "genre": Genre.LIBRE, "cout": {"planche": 16, "pierre": 8, "fibre": 4}, "large": Vector3(1.9, 0.5, 0.64), "nu": 1.0, "aide": "Se remplit au seau, avec la pluie, ou tout seul près d'un puits ou de la rivière."},
+	"nichoir": {"nom": "Nichoir", "genre": Genre.LIBRE, "cout": {"planche": 12, "fibre": 20}, "large": Vector3(1.0, 0.95, 0.56), "nu": 0.7, "aide": "Deux nids de paille. Les poules y pondent, et couvent les œufs fécondés."},
+	"poulailler": {"nom": "Poulailler", "genre": Genre.LIBRE, "cout": {"planche": 46, "fibre": 30, "clou": 10}, "large": Vector3(1.9, 1.9, 1.3), "nu": 1.5, "aide": "12 poules y dorment la nuit et y pondent. Leurs œufs restent au sec."},
+	"couveuse": {"nom": "Couveuse", "genre": Genre.LIBRE, "cout": {"planche": 20, "verre": 4, "lingot": 3, "tissu": 2}, "large": Vector3(0.8, 0.74, 0.56), "nu": 0.5, "aide": "Fait éclore 4 œufs fécondés, sans poule, et un tiers plus vite."},
 	"portillon": {"nom": "Portillon", "genre": Genre.BARRIERE, "cout": {"planche": 8, "fibre": 4}, "aide": "Une barrière qui s'ouvre. Se colle aux clôtures. E pour l'ouvrir."},
 	"echelle": {"nom": "Échelle", "genre": Genre.LIBRE, "cout": {"planche": 8, "corde": 2}, "large": Vector3(0.5, 3.0, 0.1), "aide": "Vise un mur ou une paroi. Avance contre elle pour monter."},
 	"plancher_pierre": {"nom": "Étage en pierre", "genre": Genre.PLANCHER, "cout": {"pierre": 18, "planche": 6}, "aide": "Un sol dallé, posé sur les murs."},
@@ -160,7 +166,7 @@ static func matiere(quoi: String) -> String:
 
 
 static func bruit(quoi: String) -> String:
-	return "pose_douce" if quoi in ["lit", "torche", "epouvantail", "tapis_rouge", "tapis_bleu", "coussins", "panier", "plante_pot", "cactus", "livres", "drapeau"] else "pose_pierre" if matiere(quoi) == "pierre" else "pose"
+	return "pose_douce" if quoi in ["lit", "torche", "epouvantail", "tapis_rouge", "tapis_bleu", "coussins", "panier", "plante_pot", "cactus", "livres", "drapeau", "nichoir"] else "pose_pierre" if matiere(quoi) == "pierre" else "pose"
 
 
 static func famille(quoi: String) -> int:
@@ -297,6 +303,10 @@ static func fabrique(quoi: String) -> Array:
 			return [cylindre(0.31, 0.88)]
 		"lampe_etoile":
 			return [cylindre(0.20, 0.5), [cylindre(0.05, 1.7)[0], Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 0))]]
+		"mangeoire", "abreuvoir":
+			return [boite(Vector3(1.86, 0.46, 0.62), Vector3(0, 0.23, 0))]
+		"poulailler":
+			return [boite(Vector3(1.90, 1.0, 1.30), Vector3(0, 1.0, 0)), boite(Vector3(0.10, 0.52, 1.24), Vector3(-0.86, 0.26, 0)), boite(Vector3(0.10, 0.52, 1.24), Vector3(0.86, 0.26, 0)), boite(Vector3(2.1, 0.45, 1.5), Vector3(0, 1.65, 0))]
 		"caisse":
 			return [boite(Vector3(0.9, 0.88, 0.9), Vector3(0, 0.44, 0))]
 		"mur":

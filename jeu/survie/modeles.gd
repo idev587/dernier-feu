@@ -12,7 +12,7 @@ static func forme(nom: String, teinte := Color.WHITE) -> Mesh:
 	var cle := nom if teinte == Color.WHITE else nom + str(teinte)
 	if _formes.has(cle):
 		return _formes[cle]
-	var scene: Node = load(DOSSIER + nom + ".glb").instantiate()
+	var scene: Node = load(chemin(nom)).instantiate()
 	var trouve: Array[Node] = scene.find_children("*", "MeshInstance3D", true, false)
 	var m: Mesh = (scene if scene is MeshInstance3D else trouve[0]).mesh
 	if teinte != Color.WHITE:
@@ -22,6 +22,12 @@ static func forme(nom: String, teinte := Color.WHITE) -> Mesh:
 	scene.free()
 	_formes[cle] = m
 	return m
+
+
+## Les objets de la ferme sont rangés avec les animaux.
+static func chemin(nom: String) -> String:
+	var ici := DOSSIER + nom + ".glb"
+	return ici if ResourceLoader.exists(ici) else Peaux.DOSSIER + nom + ".glb"
 
 
 ## Tous les fichiers de decor/objets/, pour les charger d'avance.
@@ -42,6 +48,9 @@ const DECOUPES := ["plante_2"]
 static func prepare() -> void:
 	for f in fichiers():
 		if f.ends_with(".glb"):
+			forme(f.get_file().get_basename())
+	for f in Peaux.fichiers():
+		if f.ends_with(".glb") and not f.get_file().get_basename() in Peaux.CORPS:
 			forme(f.get_file().get_basename())
 
 

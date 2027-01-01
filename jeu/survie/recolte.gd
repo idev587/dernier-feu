@@ -130,6 +130,11 @@ func cherche(tolere := 0.12) -> void:
 		if texte != "":
 			cible = {"quoi": "piece", "piece": r.collider, "texte": texte}
 			return
+	var bete := bete_devant(yeux, sens, r)
+	if bete != null:
+		var mots := partie.betes.texte(bete)
+		cible = {"quoi": "bete", "bete": bete, "texte": mots[0], "ligne": mots[1]}
+		return
 	if not r.is_empty() and r.collider is DernierFeu:
 		cible = {"quoi": "dernier_feu", "texte": r.collider.texte(), "ligne": r.collider.ligne()}
 		return
@@ -179,6 +184,26 @@ func cherche(tolere := 0.12) -> void:
 			cible = {"quoi": "sol", "texte": {"argile": "Clic : creuser de l'argile", "sable": "Clic : creuser du sable", "gele": "Le sol est gelé ici"}.get(s[0], "Clic : creuser la terre")}
 
 
+## La bête qu'on regarde. Une poule est petite et bouge tout le temps : on n'a pas à viser juste.
+func bete_devant(yeux: Vector3, sens: Vector3, r: Dictionary) -> Bete:
+	if not r.is_empty() and r.collider is Bete:
+		return r.collider
+	var mieux: Bete = null
+	var ecart := 0.34
+	for a in partie.betes.animaux:
+		if a.bete == null or a.espece != "poule":
+			continue
+		var vers := a.bete.global_position + Vector3.UP * 0.20 * a.taille() - yeux
+		var d := vers.dot(sens)
+		if d < 0.3 or d > 3.3 or not r.is_empty() and d > yeux.distance_to(r.position) + 0.5:
+			continue
+		var e := (vers - sens * d).length()
+		if e < ecart:
+			ecart = e
+			mieux = a.bete
+	return mieux
+
+
 ## Le cercle suit la plante visée, posé sur la pente ; il apparaît et disparaît en douceur.
 func montre_le_repere(delta: float) -> void:
 	var montre: bool = libre() and cible.get("quoi", "") in ["plante", "buisson", "ble"]
@@ -216,6 +241,9 @@ func agit() -> void:
 	match cible.quoi:
 		"piece":
 			cible.piece.agit(partie)
+		"bete":
+			if is_instance_valid(cible.bete):
+				partie.betes.agit(cible.bete)
 		"dernier_feu":
 			partie.dernier_feu.agit()
 		"carnet":

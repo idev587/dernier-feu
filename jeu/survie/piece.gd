@@ -37,10 +37,11 @@ const LUEURS := {
 	"lampe_etoile": [Vector3(0, 1.95, 0), Color(0.55, 0.82, 1.0), 2.4, 22.0],
 	"lanterne_bois": [Vector3(0, 0.30, 0), Color(1.0, 0.72, 0.42), 1.5, 11.0],
 	"applique": [Vector3(0, 0.55, 0.26), Color(1.0, 0.80, 0.54), 1.9, 14.0],
+	"couveuse": [Vector3(0, 0.52, 0.10), Color(1.0, 0.62, 0.28), 0.8, 4.0],
 }
 # Comment on dit « ouvrir », pour chaque rangement.
 const OUVRIR := {"coffre": "Ouvrir le coffre", "etagere": "Ouvrir l'étagère", "caisse": "Ouvrir le colis", "sac": "Fouiller le sac", "panier": "Ouvrir le panier", "fut": "Ouvrir le fût", "commode": "Ouvrir la commode",
-	"bibliotheque": "Ouvrir la bibliothèque", "armoire": "Ouvrir l'armoire", "grand_coffre": "Ouvrir le grand coffre"}
+	"bibliotheque": "Ouvrir la bibliothèque", "armoire": "Ouvrir l'armoire", "grand_coffre": "Ouvrir le grand coffre", "mangeoire": "Remplir la mangeoire", "nichoir": "Ramasser les œufs", "poulailler": "Ramasser les œufs", "couveuse": "Ouvrir la couveuse"}
 # Et pour chaque atelier.
 const ATELIERS := {"compost": "Faire du compost", "mortier": "Écraser et mélanger", "etabli": "Se mettre à l'établi", "rouet": "Tisser et coudre", "sechoir": "Faire sécher"}
 const GOND_DU_PORTILLON := Vector3(-0.65, 0, 0)
@@ -63,7 +64,7 @@ func _ready() -> void:
 	collision_mask = 0
 	if quoi != "jeune":
 		modele = MeshInstance3D.new()
-		modele.mesh = Pieces.forme(nom_du_modele())
+		modele.mesh = Pieces.forme(nom_du_modele()) if not est_un_oeuf() else Modeles.forme("ob_oeuf_seul")
 		add_child(modele)
 		modele.visibility_range_end = 420.0 if groupe != null else 170.0
 		modele.lod_bias = 0.8
@@ -79,6 +80,11 @@ func _ready() -> void:
 			Modeles.pose(self, "portillon_poteaux").visibility_range_end = 170.0
 		"tonneau", "puits":
 			fait_l_eau()
+		"abreuvoir":
+			fait_l_eau()
+		"mangeoire":
+			_contenu = Modeles.pose(self, "mangeoire_pleine")
+			_contenu.visibility_range_end = 90.0
 		"parcelle":
 			culture = Culture.new()
 			add_child(culture)
@@ -88,6 +94,11 @@ func _ready() -> void:
 			montre_l_arbre()
 	if Pieces.CASES.has(quoi) or quoi == "sac":
 		sac = Sac.new(Pieces.CASES.get(quoi, Inventaire.CASES)) if sac == null else sac
+		if quoi == "mangeoire":
+			sac.change.connect(montre_la_mangeoire)
+			montre_la_mangeoire()
+		elif quoi in ["nichoir", "couveuse"]:
+			sac.change.connect(montre_les_oeufs)
 	if FLAMMES.has(quoi):
 		var f: Array = FLAMMES[quoi]
 		foyer = Foyer.new()
@@ -111,7 +122,12 @@ func _ready() -> void:
 	if quoi == "echelle":
 		Personnage.echelles.append(self)
 		tree_exiting.connect(func() -> void: Personnage.echelles.erase(self))
-	set_process(quoi in ["jeune", "sac", "tonneau", "caisse", "arroseur"] or _lueur != null)
+	set_process(quoi in ["jeune", "sac", "tonneau", "caisse", "arroseur", "abreuvoir"] or _lueur != null)
+
+
+## Un œuf pondu par terre : c'est un « sac » où il n'y a que lui.
+func est_un_oeuf() -> bool:
+	return quoi == "sac" and sac != null and not sac.est_vide() and sac.cases.all(func(c: Variant) -> bool: return c == null or c.quoi in ["oeuf", "oeuf_feconde"])
 
 
 func est_en_pierre() -> bool:
@@ -125,24 +141,75 @@ func nom_du_modele() -> String:
 ## La surface de l'eau dans un tonneau ou un puits.
 func fait_l_eau() -> void:
 	_surface = MeshInstance3D.new()
+	if quoi == "abreuvoir":
+		_surface.mesh = PlaneMesh.new()
+		_surface.mesh.size = Vector2(1.74, 0.50)
+		_surface.mesh.material = eau_sombre()
+		_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_surface)
+		montre_l_eau()
+		return
 	var d := CylinderMesh.new()
 	d.height = 0.004
 	d.radial_segments = 32
 	d.rings = 1
 	d.top_radius = 0.285 if quoi == "tonneau" else 0.62
 	d.bottom_radius = d.top_radius
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.035, 0.075, 0.080)
-	m.roughness = 0.06
-	m.metallic_specular = 0.75
-	d.material = m
+	d.material = eau_sombre()
 	_surface.mesh = d
 	_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_surface)
 	montre_l_eau()
 
 
+static func eau_sombre() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.035, 0.075, 0.080)
+	m.roughness = 0.06
+	m.metallic_specular = 0.75
+	return m
+
+
+## La mangeoire a l'air pleine ou vide ; les œufs se voient dans le nid.
+var _contenu: MeshInstance3D
+var _oeufs: Array[MeshInstance3D] = []
+
+func montre_la_mangeoire() -> void:
+	if _contenu == null or sac == null:
+		return
+	var n := 0
+	for c in sac.cases:
+		if c != null:
+			n += c.combien
+	_contenu.visible = n > 0
+	_contenu.position.y = lerpf(-0.10, 0.02, smoothstep(0.0, 40.0, n))
+
+
+func montre_les_oeufs() -> void:
+	for m in _oeufs:
+		m.queue_free()
+	_oeufs.clear()
+	if sac == null or quoi == "poulailler":
+		return
+	var i := 0
+	for c in sac.cases:
+		if c == null or not c.quoi in ["oeuf", "oeuf_feconde"]:
+			continue
+		for k in mini(c.combien, 6):
+			if i >= 8:
+				return
+			var x := (-0.24 if i % 2 == 0 else 0.24) + 0.055 * cos(i * 2.1) if quoi == "nichoir" else -0.21 + 0.14 * (i % 4)
+			var t := Transform3D(Basis(Vector3.UP, i * 1.9), Vector3(x, 0.335 if quoi == "nichoir" else 0.262, 0.05 * sin(i * 2.1) + 0.02))
+			_oeufs.append(Modeles.pose(self, "ob_oeuf_seul", t, Color(1.18, 1.25, 1.4) if c.quoi == "oeuf_feconde" else Color.WHITE))
+			_oeufs[-1].visibility_range_end = 25.0
+			i += 1
+
+
 func montre_l_eau() -> void:
+	if quoi == "abreuvoir":
+		_surface.visible = eau > 1.0
+		_surface.position.y = lerpf(0.14, 0.43, eau / 100.0)
+		return
 	_surface.visible = quoi == "puits" or eau > 1.0
 	_surface.position.y = 0.40 if quoi == "puits" else lerpf(0.10, 0.88, eau / 100.0)
 
@@ -166,12 +233,18 @@ func fait_le_bouillon() -> void:
 # ---------------------------------------------------------------- E
 ## Ce qui s'affiche quand on la regarde ("" : rien à faire).
 func texte(_partie: Partie) -> String:
+	if est_un_oeuf():
+		return "Ramasser l'œuf"
 	match quoi:
 		"porte", "porte_fer", "portillon": return "Fermer" if ouverte else "Ouvrir"
 		"feu", "marmite", "brasero": return "Cuisiner" if foyer.brule() else "Rallumer le feu"
 		"four": return "Cuire et fondre" if foyer.brule() else "Allumer le four"
 		"forge": return "Forger" if foyer.brule() else "Allumer la forge"
 		"horloge": return "Lire l'heure"
+		"abreuvoir":
+			if Objets.famille(partie.inventaire.outil()) != "seau":
+				return "Abreuvoir vide : il faut un seau d'eau" if eau < 2.0 else ""
+			return "Verser de l'eau" if partie.inventaire.case_en_main().etat > 0 and eau < 99.0 else ""
 		"tonneau", "puits":
 			if quoi == "tonneau" and eau < 5.0:
 				return "Tonneau vide" if Objets.famille(partie.inventaire.outil()) != "seau" or partie.inventaire.case_en_main().etat <= 0 else "Verser de l'eau"
@@ -188,6 +261,9 @@ func deuxieme_ligne() -> String:
 		"parcelle": return culture.etat()
 		"jeune": return "%d %%  ·  encore %d min" % [int(age * 100.0), ceili((1.0 - age) * DUREE_ARBRE / 60.0)]
 		"tonneau": return "%d %% plein  ·  se remplit quand il pleut" % int(eau)
+		"abreuvoir": return "%d %% plein%s" % [int(eau), "  ·  l'eau arrive toute seule" if _source else ""]
+		"mangeoire": return contenu_en_mots()
+		"nichoir", "poulailler", "couveuse": return partie.betes.nid_en_mots(self)
 		"feu", "marmite", "four", "brasero", "forge": return "sous la pluie : il lui faut un toit" if foyer.noye else "encore %d s de feu" % int(foyer.bois) if foyer.brule() else "éteint"
 		"lit", "grand_lit": return ("tu te réveilleras bien reposé" if partie.confort(self) >= Partie.DOUILLET else "") if tard() else "on peut dormir quand le soir tombe" if partie.lit == self else "tu reviendras ici si tu meurs"
 		"arroseur": return "arrose à 6 m autour" if _marche else "pas d'eau : il lui faut un puits, un tonneau plein ou la rivière"
@@ -231,6 +307,19 @@ func puise() -> void:
 
 
 func agit(_partie: Partie) -> void:
+	if est_un_oeuf():
+		for c in sac.cases:
+			if c != null:
+				if c.quoi == "oeuf":
+					partie.gagne("oeuf", c.combien, global_position + Vector3.UP * 0.1, Vector3.UP, false, true)
+				elif partie.inventaire.sac.ajoute(c.quoi, 1, c.get("etat", -1)) > 0:
+					partie.tableau.dit("Ton sac est plein")
+					return
+				partie.a_fait("ramasser_oeuf", c.combien)
+		sac.cases.fill(null)
+		partie.joueur.get_node("Vue").frappe.geste("cueille")
+		Sons.joue(self, "oeuf", global_position)
+		return
 	match quoi:
 		"porte", "porte_fer", "portillon":
 			ouvre(not ouverte)
@@ -239,6 +328,20 @@ func agit(_partie: Partie) -> void:
 			Sons.joue(self, "clic", global_position)
 		"tonneau", "puits":
 			puise()
+		"abreuvoir":
+			if Objets.famille(partie.inventaire.outil()) == "seau" and partie.inventaire.case_en_main().etat > 0 and eau < 99.0:
+				var seau: Dictionary = partie.inventaire.case_en_main()
+				var n := mini(seau.etat, ceili((100.0 - eau) / 14.0))
+				seau.etat -= n
+				partie.inventaire.sac.change.emit()
+				eau = minf(eau + 14.0 * n, 100.0)
+				montre_l_eau()
+				partie.joueur.get_node("Vue").frappe.geste("verse")
+				Sons.joue(self, "verse", global_position)
+				Effets.gouttes(partie.monde, global_position + Vector3.UP * 0.5, 16)
+		"nichoir", "poulailler":
+			if not partie.betes.ramasse_les_oeufs(self):
+				partie.fenetre.ouvre(self)
 		"caisse":
 			partie.largage.ouvert(self)
 			partie.fenetre.ouvre(self)
@@ -314,6 +417,15 @@ func _process(delta: float) -> void:
 			montre_l_arbre()
 		if age >= 1.0:
 			partie.arbre_adulte(self)
+	elif quoi == "abreuvoir":
+		_regarde -= delta
+		if _regarde > 0.0:
+			return
+		_regarde = 5.0
+		_source = de_l_eau_pres()
+		if _source or Journee.pluie > 0.3 and not partie.batiments.a_l_abri(global_position + Vector3.UP * 1.1):
+			eau = minf(eau + (12.0 if _source else 5.0 * Journee.pluie), 100.0)
+			montre_l_eau()
 	elif quoi == "tonneau":
 		if Journee.pluie > 0.3 and eau < 100.0:
 			_regarde -= delta
@@ -337,6 +449,32 @@ func _process(delta: float) -> void:
 		arrose(delta)
 	elif quoi in ["sac", "caisse"] and sac != null and sac.est_vide() and not partie.fenetre.regarde(self):
 		partie.batiments.enleve(self)
+
+
+var _source := false
+
+## Un puits tout près, ou la rivière : l'abreuvoir se remplit tout seul.
+func de_l_eau_pres() -> bool:
+	var ici := global_position
+	for p in partie.batiments.pieces_autour(ici, TUYAU):
+		if p.quoi == "puits":
+			return true
+	for a in 12:
+		for d: float in [4.0, 9.0]:
+			if not Carte.hauteurs.is_empty() and Carte.eau_douce(ici.x + cos(a * TAU / 12) * d, ici.z + sin(a * TAU / 12) * d) > -50.0:
+				return true
+	return false
+
+
+func contenu_en_mots() -> String:
+	var l := {}
+	for c in sac.cases:
+		if c != null:
+			l[c.quoi] = l.get(c.quoi, 0) + c.combien
+	var mots: Array[String] = []
+	for q: String in l:
+		mots.append("%s ×%d" % [Objets.nom(q), l[q]])
+	return ", ".join(mots.slice(0, 3)) if not mots.is_empty() else "vide : foin et blé pour les vaches, grain et maïs pour les poules"
 
 
 # ---------------------------------------------------------------- l'arroseur
@@ -434,7 +572,7 @@ func donnees() -> Dictionary:
 	if sac: d.sac = sac.donnees()
 	if culture: d.culture = culture.donnees()
 	if foyer and foyer.bois < INF: d.bois = foyer.bois
-	if quoi == "tonneau": d.eau = eau
+	if quoi in ["tonneau", "abreuvoir"]: d.eau = eau
 	if ouverte: d.ouverte = true
 	if quoi == "jeune":
 		d.espece = espece

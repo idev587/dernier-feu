@@ -3,7 +3,7 @@ class_name Objets
 ##
 ## Pour ajouter un objet : une ligne ici (et son poids dans POIDS), son modèle dans atelier/outils/objets.py, puis « gd /jeu -s res://essai/icone.gd ».
 
-enum Genre { MATIERE, NOURRITURE, GRAINE, ARBRE, OUTIL, PLAN, HABIT, FETE }
+enum Genre { MATIERE, NOURRITURE, GRAINE, ARBRE, OUTIL, PLAN, HABIT, FETE, ELEVAGE }
 
 const ROUGE := Color(0.62, 0.035, 0.045)
 const BLEU := Color(0.055, 0.085, 0.42)
@@ -134,8 +134,34 @@ const FICHES := {
 	"gants_renforces": {"nom": "Gants renforcés", "genre": Genre.HABIT, "pile": 1, "modele": "ob_gants", "teinte": Color(0.75, 0.62, 0.55)},
 	"sac_dos": {"nom": "Sac à dos", "genre": Genre.HABIT, "pile": 1, "modele": "ob_sac_dos"},
 	"grand_sac": {"nom": "Grand sac d'aventure", "genre": Genre.HABIT, "pile": 1, "modele": "ob_grand_sac"},
+	"veste_cuir": {"nom": "Veste de cuir", "genre": Genre.HABIT, "pile": 1, "modele": "ob_tenue", "teinte": Color(0.50, 0.27, 0.15)},
+	"chapeau_plume": {"nom": "Chapeau à plumes", "genre": Genre.HABIT, "pile": 1, "modele": "ob_chapeau", "teinte": Color(0.72, 0.42, 0.26)},
 	"bottes": {"nom": "Bottes", "genre": Genre.HABIT, "pile": 1, "modele": "ob_bottes"},
 	"palmes": {"nom": "Palmes", "genre": Genre.HABIT, "pile": 1, "modele": "ob_palmes"},
+
+	# l'élevage
+	"oeuf": {"nom": "Œufs", "genre": Genre.NOURRITURE, "pile": 50, "faim": 5.0, "modele": "ob_oeuf", "aide": "Ça se gobe, mais c'est bien meilleur cuit. Pour les omelettes, les crêpes et le flan."},
+	"oeuf_feconde": {"nom": "Œuf fécondé", "genre": Genre.ELEVAGE, "pile": 1, "modele": "ob_oeuf_feconde", "aide": "Un poussin grandit dedans. Laisse-le dans un nichoir : une poule le couvera. Ou mets-le dans une couveuse."},
+	"lait": {"nom": "Lait", "genre": Genre.NOURRITURE, "pile": 50, "faim": 7.0, "soif": 24.0, "vie": 2.0, "modele": "ob_lait"},
+	"beurre": {"nom": "Beurre", "genre": Genre.NOURRITURE, "pile": 50, "faim": 8.0, "modele": "ob_beurre", "aide": "Du lait battu au mortier. Pour les crêpes, l'omelette et le steak."},
+	"fromage": {"nom": "Fromage", "genre": Genre.NOURRITURE, "pile": 50, "faim": 30.0, "vie": 6.0, "modele": "ob_fromage"},
+	"viande": {"nom": "Viande crue", "genre": Genre.NOURRITURE, "pile": 50, "faim": 4.0, "vie": -6.0, "modele": "ob_viande", "aide": "Crue, elle rend malade. Fais-la griller au feu."},
+	"steak": {"nom": "Steak grillé", "genre": Genre.NOURRITURE, "pile": 50, "faim": 45.0, "vie": 10.0, "modele": "ob_steak"},
+	"volaille": {"nom": "Poulet cru", "genre": Genre.NOURRITURE, "pile": 50, "faim": 3.0, "vie": -6.0, "modele": "ob_volaille", "aide": "Cru, il rend malade. Fais-le rôtir au feu."},
+	"poulet_roti": {"nom": "Poulet rôti", "genre": Genre.NOURRITURE, "pile": 20, "faim": 55.0, "vie": 14.0, "modele": "ob_poulet_roti"},
+	"oeuf_plat": {"nom": "Œuf au plat", "genre": Genre.NOURRITURE, "pile": 50, "faim": 18.0, "vie": 4.0, "modele": "ob_oeuf_plat"},
+	"omelette": {"nom": "Omelette", "genre": Genre.NOURRITURE, "pile": 20, "faim": 46.0, "vie": 10.0, "effet": ["vitesse", 300.0], "modele": "ob_omelette"},
+	"crepes": {"nom": "Crêpes au beurre", "genre": Genre.NOURRITURE, "pile": 20, "faim": 52.0, "vie": 8.0, "effet": ["savoir", 420.0], "modele": "ob_crepes"},
+	"flan": {"nom": "Flan", "genre": Genre.NOURRITURE, "pile": 20, "faim": 40.0, "soif": 12.0, "effet": ["soin", 360.0], "modele": "ob_flan"},
+	"boeuf_carottes": {"nom": "Bœuf aux carottes", "genre": Genre.NOURRITURE, "pile": 20, "faim": 95.0, "soif": 20.0, "vie": 30.0, "effet": ["recolte", 900.0], "modele": "ob_soupe", "teinte": Color(0.62, 0.34, 0.22)},
+	"cuir": {"nom": "Cuir", "genre": Genre.MATIERE, "pile": 100, "modele": "ob_cuir"},
+	"plume": {"nom": "Plumes", "genre": Genre.MATIERE, "pile": 200, "modele": "ob_plume"},
+	"foin": {"nom": "Foin", "genre": Genre.ELEVAGE, "pile": 100, "modele": "ob_foin", "aide": "Le repas préféré des vaches : mets-le dans une mangeoire."},
+	"grain": {"nom": "Mélange de grains", "genre": Genre.ELEVAGE, "pile": 100, "modele": "ob_grain", "aide": "Le repas préféré des poules : mets-le dans une mangeoire, ou donne-le à la main."},
+	"appat": {"nom": "Appât endormant", "genre": Genre.ELEVAGE, "pile": 20, "modele": "ob_appat", "aide": "Clic droit : pose-le devant une bête sauvage et recule. Elle le mange et s'endort 2 minutes : nourris-la pendant ce temps."},
+	"caisse_vide": {"nom": "Caisse de transport", "genre": Genre.ELEVAGE, "pile": 5, "modele": "ob_caisse", "aide": "Pour emporter une bête : regarde-la, E, puis « Mettre en caisse »."},
+	"caisse_pleine": {"nom": "Caisse occupée", "genre": Genre.ELEVAGE, "pile": 1, "modele": "ob_caisse_pleine", "aide": "Il y a une bête dedans. Clic droit : ouvre la caisse devant toi."},
+	"cloche": {"nom": "Cloche", "genre": Genre.ELEVAGE, "pile": 1, "modele": "ob_cloche", "aide": "Clic droit : toutes tes bêtes à moins de 70 m viennent et te suivent."},
 
 	"feu_artifice": {"nom": "Feux d'artifice", "genre": Genre.FETE, "pile": 50, "modele": "ob_fusee", "aide": "Clic droit pour le lancer. La nuit, on le voit de toute l'île."},
 	"fusee_detresse": {"nom": "Fusée de détresse", "genre": Genre.FETE, "pile": 10, "modele": "ob_fusee_rouge", "aide": "Clic droit pour la lancer : un colis arrive aussitôt, tout près."},
@@ -148,6 +174,8 @@ const HABITS := {
 	"masque": ["tete", {"oxygene": 0.80, "vue": 1.0}, "Tu vois loin sous l'eau, et l'oxygène dure presque deux fois plus."],
 	"tenue": ["corps", {"mal": 0.15, "faim": 0.10}, "15 % de mal en moins, et un peu moins faim."],
 	"tenue_renforcee": ["corps", {"mal": 0.35, "faim": 0.10}, "35 % de mal en moins, et un peu moins faim."],
+	"veste_cuir": ["corps", {"mal": 0.28, "faim": 0.10}, "28 % de mal en moins, et un peu moins faim."],
+	"chapeau_plume": ["tete", {"soif": 0.30, "vitesse": 0.04}, "Tu as soif 30 % moins vite, et tu marches un peu plus vite."],
 	"gants": ["mains", {"recolte": 0.15}, "+15 % sur tout ce que tu récoltes."],
 	"gants_renforces": ["mains", {"recolte": 0.30}, "+30 % sur tout ce que tu récoltes."],
 	"sac_dos": ["dos", {"poids": 50.0}, "Tu portes 50 kg de plus."],
@@ -171,6 +199,7 @@ const EFFETS := {"porteur": "Porteur +80 kg", "plume": "Léger comme une plume",
 # Combien pèse un objet, en kilos. Le reste : 0,1 kg.
 const POIDS := {"planche": 0.25, "fibre": 0.02, "pierre": 0.35, "silex": 0.10, "ble": 0.04, "minerai": 0.60, "lingot": 0.80, "compost": 0.30, "charbon": 0.08, "resine": 0.05,
 	"cristal": 0.30, "coquille": 0.12, "perle": 0.02, "poudre_feu": 0.06, "poudre_noire": 0.06, "ciment": 0.15, "etoile": 0.80, "champignon": 0.05, "corde": 0.10, "tissu": 0.10, "argile": 0.30, "sable": 0.25, "brique": 0.30, "verre": 0.15, "clou": 0.01, "acier": 0.80, "farine": 0.05, "melon": 1.0, "coco": 0.5,
+	"oeuf": 0.05, "oeuf_feconde": 0.1, "lait": 0.35, "beurre": 0.1, "fromage": 0.3, "viande": 0.4, "steak": 0.3, "volaille": 0.6, "poulet_roti": 0.5, "cuir": 0.3, "plume": 0.005, "foin": 0.25, "grain": 0.05, "appat": 0.3, "caisse_vide": 4.0, "caisse_pleine": 25.0, "cloche": 0.6, "veste_cuir": 2.0, "chapeau_plume": 0.2,
 	"chapeau": 0.2, "masque": 0.5, "tenue": 1.0, "tenue_renforcee": 3.0, "gants": 0.3, "gants_renforces": 0.6, "sac_dos": 1.0, "grand_sac": 2.0, "bottes": 1.0, "palmes": 0.8, "fruits_secs": 0.01, "banane_seche": 0.01, "champignon_sec": 0.01,
 	"hache_acier": 3.0, "pioche_acier": 3.5, "pelle": 2.0, "machette": 1.2, "gourde": 0.8, "lampe": 1.0,
 	"hache": 2.0, "pioche": 2.5, "hache_fer": 3.0, "pioche_fer": 3.5, "hache_etoile": 2.5, "pioche_etoile": 3.0, "faucille": 1.2, "seau": 1.5, "arrosoir": 2.0, "flambeau": 0.8, "longue_vue": 0.8}
@@ -193,7 +222,7 @@ static func matiere(quoi: String) -> String:
 ## Le bruit d'une bouchée : ça croque, ça se mâche ou ça se boit.
 static func bouchee(quoi: String) -> String:
 	var f := fiche(quoi)
-	if f.get("modele", "") in ["ob_fiole", "ob_soupe", "ob_pichet"]:
+	if f.get("modele", "") in ["ob_fiole", "ob_soupe", "ob_pichet", "ob_lait"]:
 		return "boire"
 	return "mange" if quoi in ["carotte", "mais", "mais_grille", "pain", "biscuit", "tarte", "pomme", "oignon", "croissant", "fruits_secs", "champignon_sec"] else "mache"
 
@@ -265,6 +294,8 @@ static func aide(quoi: String) -> String:
 			return HABITS[quoi][2] + "  Clic droit : mettre."
 		Genre.PLAN:
 			return "Clic droit : apprend un schéma au hasard, sans dépenser de points."
+	if quoi in ["cuir", "plume"]:
+		return {"cuir": "La peau des vaches. Solide : pour une veste et des bottes.", "plume": "Les poules en laissent. Pour un beau chapeau et des coussins."}[quoi]
 	return {"corde": "Des fibres tressées, à la main ou au rouet. Pour les échelles, les habits et les beaux outils.", "tissu": "Se tisse au rouet. Pour les habits, les sacs et les tapis.", "argile": "Se creuse à la pelle, près de l'eau. Au four, elle devient des briques.",
 		"sable": "Se creuse à la pelle, sur les plages et les berges. Au four, il devient du verre.", "brique": "Pour une belle maison de brique, la forge et la poterie.", "verre": "Pour les fenêtres, la serre, les lampes et le masque de plongée.", "clou": "Dix clous dans un lingot. Pour les gros meubles.",
 		"acier": "Du fer et du charbon, à la forge. Trois fois plus solide que la pierre.", "farine": "Du blé écrasé au mortier. Pour le pain, les gâteaux et les biscuits.", "charbon": "Ce qui reste d'une planche brûlée dans un feu ou un four. Pour la poudre noire.", "resine": "Coule parfois d'un arbre. Pour le baume, l'élixir et les beaux manches.", "cristal": "Se cache dans les rochers. Pour la longue-vue et la lampe d'étoile.",
