@@ -175,19 +175,19 @@ func joue() -> void:
 				for o in monde.get_node("Vegetation").get_children():
 					if o is Arbre and o.coups_restants < Arbre.COUPS: restent.append([o.name, o.coups_restants, o.creux])
 				printerr("inventaire ", p.get_node("Inventaire").contenu, " arbres ", restent)
-			"R":                                    # un raptor devant : Rrace,avant,droite,cap relatif,geste,instant[,selle] (à l'arrêt)
+			"b":                                    # un raptor devant : brace,avant,droite,cap relatif,geste,instant[,selle] (à l'arrêt)
 				var l := r.split(","); var an := Animal.new(); an.numero = 9000 + randi() % 900; an.espece = "raptor"; an.genes = Especes.genes("raptor", Betes.hasard(), l[0].replace("_", " ")); an.genes.taille = 1.0
 				var ou: Vector3 = p.global_position + Basis(Vector3.UP, vue.lacet) * Vector3(float(l[2]), 0, -float(l[1])); ou.y = Carte.hauteur(ou.x, ou.z); an.place = ou; an.lacet = vue.lacet + deg_to_rad(float(l[3])); an.vie = 100.0
 				if l.size() > 6: an.selle = l[6]
 				monde.partie.betes.animaux.append(an); an.bete = Bete.cree(an, monde.partie.betes); monde.partie.betes.add_child(an.bete); an.bete.set_process(false); await process_frame
 				an.bete.global_position = ou; an.bete._anim.play(l[4]); an.bete._anim.seek(float(l[5]), true); an.bete._anim.pause()
-			"O":                                    # prendre un outil : Oarc[,munition]
+			"e":                                    # prendre un outil : earc[,munition]
 				var l := r.split(","); monde.partie.inventaire.sac.ajoute(l[0], 1)
 				if l.size() > 1: monde.partie.inventaire.sac.ajoute(l[1], 40)
 				monde.partie.utilise(monde.partie.inventaire.sac.cases.find_custom(func(c): return c != null and c.quoi == l[0]))
-			"E":                                    # en selle sur la dernière bête ajoutée
+			"j":                                    # en selle sur la dernière bête ajoutée
 				var an: Animal = monde.partie.betes.animaux[-1]; an.a_nous = true; an.bete.set_process(true); monde.partie.betes.monte_sur(an.bete)
-			"M":                                    # poser une pièce : Mquoi,avant,droite,angle
+			"n":                                    # poser une pièce : nquoi,avant,droite,angle
 				var l := r.split(","); var ou: Vector3 = p.global_position + Basis(Vector3.UP, vue.lacet) * Vector3(float(l[2]), 0, -float(l[1])); ou.y = Carte.hauteur(ou.x, ou.z)
 				var ch := Batiments.Choix.new(); ch.place = Transform3D(Basis(Vector3.UP, vue.lacet + deg_to_rad(float(l[3]))), ou); monde.partie.batiments.pose(l[0], ch)
 			"D":                                    # distance au modèle : Dchene
@@ -394,6 +394,12 @@ func joue() -> void:
 					"bilan": monde.partie.tableau.bilan("Arbre abattu", int(gg[1]))
 					"epingle": monde.partie.inventaire.epingle = gg[1]
 					"schema": monde.partie.fenetre._schema = gg[1]
+					"betes":
+						for tr in monde.partie.betes.troupeaux: tr.vu = true
+					"habits":
+						for hq in ["casque_acier", "plastron_acier", "gantelets_acier", "jambieres_acier", "bottes_acier", "planeur"]: monde.partie.inventaire.sac.ajoute(hq, 1); monde.partie.utilise(monde.partie.inventaire.sac.cases.find_custom(func(cc): return cc != null and cc.quoi == hq))
+					"plane":
+						p.set_physics_process(true); p.planeur = true; p.plane = true; p.velocity = Vector3(0, -2, -8)
 					"niveau": monde.partie.progres.niveau = int(gg[1]); monde.partie.progres.points = 3; monde.partie.progres.xp = 100.0; monde.partie.progres.change.emit()
 					"carnet", "filon":
 						var c: Node3D = monde.partie.carnets.tous[int(gg[1])] if gg[0] == "carnet" else monde.partie.gisements.tous.reduce(func(m, q): return q if q.global_position.distance_to(Carte.arrivee) < m.global_position.distance_to(Carte.arrivee) else m)
@@ -541,14 +547,16 @@ func construit_une_maison(v: PackedFloat64Array) -> void:
 		b.oriente(c, Pieces.genre(quoi), tours, t.basis.get_euler().y)
 		return b.pose(quoi, c)
 	var combien: int = int(v[3]) if v.size() > 3 else 99
-	var pierre := v.size() > 4 and v[4] > 0.5
-	for q in [[0, 0], [1, 0], [0, -1], [1, -1]]: pose_ici.call("fondation_pierre" if pierre else "fondation", ["sol", q[0], q[1], 0, 0])
+	var pierre := v.size() > 4 and v[4] > 0.5 and v[4] < 1.5
+	var autre := "" if v.size() < 5 or v[4] < 1.5 else "_chaume" if v[4] < 2.5 else "_acier"
+	for q in [[0, 0], [1, 0], [0, -1], [1, -1]]: pose_ici.call("fondation" + autre if autre != "" else "fondation_pierre" if pierre else "fondation", ["sol", q[0], q[1], 0, 0])
 	pose_ici.call("perron", ["perron", 0, 0, 0, 0])
 	var suite := [["mur_porte", ["mur", 0, 0, 0, 1]], ["mur_fenetre", ["mur", 1, 0, 0, 1]], ["mur_fenetre", ["mur", 1, 0, 0, 0]], ["mur", ["mur", 1, -1, 0, 0]], ["mur", ["mur", 1, -2, 0, 1]], ["mur_fenetre", ["mur", 0, -2, 0, 1]], ["mur", ["mur", -1, -1, 0, 0]], ["mur", ["mur", -1, 0, 0, 0]],
 		["porte", ["porte", 0, 0, 0, 1]], ["toit", ["toit", 0, 0, 1, 0]], ["toit", ["toit", 1, 0, 1, 0]], ["toit", ["toit", 0, -1, 1, 0]], ["toit", ["toit", 1, -1, 1, 0]],
 		["pignon", ["mur", 1, 0, 1, 0]], ["pignon", ["mur", 1, -1, 1, 0]], ["pignon", ["mur", -1, 0, 1, 0]], ["pignon", ["mur", -1, -1, 1, 0]]]
 	for k in mini(combien, suite.size()):
 		var nom: String = suite[k][0]
+		if autre != "": nom = {"porte": "porte" if autre == "_chaume" else "porte_acier", "mur_fenetre": "mur" + autre}.get(nom, nom + autre)
 		if pierre: nom = {"toit": "toit_ardoise", "porte": "porte"}.get(nom, nom + "_pierre")
 		pose_ici.call(nom, suite[k][1])
 

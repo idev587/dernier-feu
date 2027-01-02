@@ -257,7 +257,7 @@ func montre_la_droite() -> void:
 				"defis": page_defis()
 				_:
 					page_fabriquer()
-					var note := Style.texte("Pour bâtir, meubler, allumer un feu ou cultiver : ferme le sac et appuie sur B.", 18, Style.GRIS)
+					var note := Style.texte("Pour bâtir, meubler, allumer un feu ou cultiver : ferme le sac et appuie sur G.", 18, Style.GRIS)
 					note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 					note.custom_minimum_size.x = 540
 					_droite.add_child(note)

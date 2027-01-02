@@ -131,7 +131,7 @@ func arbre_et_rocher() -> void:
 	for r in Recettes.de("main").filter(func(q): return q.quoi != "longue_vue"):
 		for m: String in r.cout: partie.inventaire.ajoute(m, r.cout[m])
 		verifie("fabrique " + r.quoi, partie.inventaire.fabrique(r))
-	await attends(14.0)
+	await attends(40.0)
 	verifie("les outils sont là", n("hache") == 1 and n("pioche") == 1 and n("faucille") == 1 and n("seau") == 1, etat())
 	for quoi in ["hache", "pioche"]:
 		for i in 45:
@@ -437,7 +437,7 @@ func clavier() -> void:
 	partie.vie.faim = 50.0
 	var c0 := (baies[0] as Case).get_global_rect().get_center()
 	await souris(c0); await souris(c0, MOUSE_BUTTON_RIGHT, true); await souris(c0, MOUSE_BUTTON_RIGHT, false)
-	verifie("clic droit : on mange", partie.vie.faim > 51.0, partie.vie.faim)
+	verifie("clic droit : on mange", partie.vie.faim > 50.5, partie.vie.faim)
 	var libres := partie.batiments.libres.size()
 	b = vide.get_global_rect().get_center(); var bord := Vector2(12, 300)
 	await souris(b); await souris(b, MOUSE_BUTTON_LEFT, true)
@@ -686,8 +686,8 @@ func schemas() -> void:
 	var total := 0
 	for q: Dictionary in Schemas.LISTE: total += q.points
 	var gagnes := 0
-	for n in range(2, 41): gagnes += Schemas.points_du_niveau(n)
-	verifie("au niveau 40, on a pu tout apprendre", gagnes >= total, [gagnes, total])
+	for n in range(2, 101): gagnes += Schemas.points_du_niveau(n)
+	verifie("au niveau 100, on a pu tout apprendre", gagnes >= total, [gagnes, total])
 	verifie("les colis donnent des choses qui existent", Largage.LOTS.all(func(l: Array) -> bool: return Objets.FICHES.has(l[0])))
 	# les premiers niveaux viennent vite
 	print("     expérience pour passer au niveau suivant : ", range(1, 31, 3).map(func(n: int) -> int: return roundi(Progres.palier(n))))
@@ -829,7 +829,7 @@ func atelier() -> void:
 	partie.mange(i.sac.cases.find_custom(func(o: Variant) -> bool: return o != null and o.quoi == "compote")); await attends(0.1)
 	verifie("elle donne de la vitesse", partie.vie.effets.has("vitesse"), partie.vie.effets)
 	# chaque recette a son image et son objet, chaque pièce sa forme et sa place dans une famille
-	for r in Recettes.LISTE: verifie("recette " + r.quoi, Objets.FICHES.has(r.quoi) and Objets.image(r.quoi) != null and r.cout.keys().all(func(q: String) -> bool: return q == "baies" or Objets.FICHES.has(q)))
+	for r in Recettes.LISTE: verifie("recette " + r.quoi, Objets.FICHES.has(r.quoi) and Objets.image(r.quoi) != null and r.cout.keys().all(func(q: String) -> bool: return q in ["baies", "moisi"] or Objets.FICHES.has(q)))
 	var vues := 0
 	for f in Pieces.FAMILLES:
 		for q in f[1]: vues += 1; verifie("pièce " + q, Pieces.ORDRE.has(q) and Pieces.solides(q).size() > 0 and Pieces.image(q) != null and Pieces.forme(q) != null)

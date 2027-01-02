@@ -149,7 +149,9 @@ func feu_() -> void:
 
 func pieges() -> void:
 	var l := [-2.6, -1.3, 0.0, 1.3, 2.6].map(func(x: float) -> Piece: return piece("piege", pre + Vector3(x, 0, -6))); var q: Piece = l[2]; var a := await raptor(pre + Vector3(0, 0, -18)); Vie.invincible = true; var t := 0.0
-	while t < 15.0 and l.all(func(k: Piece) -> bool: return k.arme): await attends(0.1); t += 0.1
+	while t < 15.0 and l.all(func(k: Piece) -> bool: return k.arme):
+		await attends(0.1); t += 0.1
+		if int(t * 10) % 10 == 0 and a.bete: print("     ", (a.bete.global_position - pre).snappedf(0.1), " ", a.bete.etat, " ", a.bete._geste, " cible ", a.bete.cible != null)
 	for k: Piece in l: if not k.arme: q = k
 	verifie("le piège se referme", not q.arme and a.bete.entrave > 15.0, ["%.0f s" % t, a.bete.entrave]); verifie("E : réarmer", q.texte(partie) == "Réarmer le piège"); q.agit(partie); verifie("réarmé", q.arme)
 	a.bete.entrave = 0.0; partie.batiments.enleve(q); partie.va(pre + Vector3(0, 0, 8)); a.bete.global_position = pre + Vector3(0, 0, -9)

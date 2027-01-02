@@ -302,19 +302,25 @@ func petite_barre(couleur: Color, large: float, haut: float) -> ProgressBar:
 ## Près du viseur, avec un arc ou une arbalète : la flèche encochée, et combien il en reste.
 var _fleches: HBoxContainer
 var _fleches_montre := ""
+var _fleches_fond: PanelContainer
 
 func montre_les_fleches(libre: bool) -> void:
 	var tir := (partie.joueur.get_node("Vue") as Vue).frappe.tir
-	var oui := libre and Armes.tire(partie.inventaire.outil()) and partie.joueur.monture == null and not partie.batir.ouvert
+	var oui := libre and Armes.tire(partie.inventaire.outil()) and partie.joueur.monture == null and not partie.joueur.plane and not partie.batir.ouvert
 	if _fleches == null:
 		_fleches = HBoxContainer.new()
+		_fleches_fond = PanelContainer.new()
+		var s := Style.boite(Color(0.03, 0.035, 0.04, 0.58), 9, 3)
+		s.content_margin_left = 8
+		s.content_margin_right = 11
+		_fleches_fond.add_theme_stylebox_override("panel", s)
 		_fleches.add_theme_constant_override("separation", 7)
-		_fleches.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		_fleches.offset_left = 54
-		_fleches.offset_top = 46
-		_fleches.modulate.a = 0.92
-		add_child(_fleches)
-	_fleches.visible = oui
+		_fleches_fond.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		_fleches_fond.offset_left = 58
+		_fleches_fond.offset_top = 46
+		_fleches_fond.add_child(_fleches)
+		add_child(_fleches_fond)
+	_fleches_fond.visible = oui
 	if not oui:
 		return
 	var quoi := tir.encochee()
@@ -327,11 +333,14 @@ func montre_les_fleches(libre: bool) -> void:
 	if quoi == "":
 		_fleches.add_child(Style.ombre(Style.texte("Plus de flèches", 20, Color(1.0, 0.62, 0.54))))
 	else:
-		_fleches.add_child(Style.image(Objets.image(quoi), 34))
+		var image := Style.image(Objets.image(quoi), 46)
+		image.modulate = Color(1.9, 1.8, 1.7)
+		_fleches.add_child(image)
 		_fleches.add_child(Style.ombre(Style.texte("%d" % tir.combien(quoi), 25)))
 		if tir.munitions().size() > 1:
 			_fleches.add_child(Style.ombre(Style.texte("R", 17, Style.AMBRE)))
-	Touches.laisse_passer(_fleches)
+	_fleches_fond.reset_size()
+	Touches.laisse_passer(_fleches_fond)
 
 
 func dessine_l_objectif() -> void:
@@ -485,7 +494,7 @@ func dessine_le_chantier() -> void:
 	touches.alignment = BoxContainer.ALIGNMENT_CENTER
 	touches.add_theme_constant_override("separation", 10)
 	colonne.add_child(touches)
-	for t: Array in [["Molette", "choisir"], ["0 à 9", "rayon"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["B", "finir"]]:
+	for t: Array in [["Molette", "choisir"], ["0 à 9", "rayon"], ["Clic", "poser"], ["R", "tourner"], ["X", "démonter"], ["G", "finir"]]:
 		touches.add_child(Style.touche(t[0], 16))
 		touches.add_child(Style.ombre(Style.texte(t[1] + "    ", 17, Color(1, 1, 1, 0.80))))
 

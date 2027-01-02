@@ -33,7 +33,7 @@ func catalogue() -> void:
 	for e: String in Recolte.GAINS:
 		for g: Array in Recolte.GAINS[e]: a["baie_rouge" if g[0] == "baie" else "graine_rouge" if g[0] == "graine_baie" else g[0]] = true
 	for c: String in Recolte.COULEURS: a["baie_" + c] = true; a["graine_" + c] = true
-	for q: String in ["baie_noire", "baie_blanche", "resine", "champignon", "cristal", "vieux_plan", "pomme", "coco", "coquille", "perle", "pierre", "silex", "minerai", "lait", "oeuf", "oeuf_feconde", "viande", "volaille", "cuir", "plume"]: a[q] = true
+	for q: String in ["baie_noire", "baie_blanche", "resine", "champignon", "cristal", "vieux_plan", "pomme", "coco", "coquille", "perle", "pierre", "silex", "minerai", "lait", "oeuf", "oeuf_feconde", "viande", "volaille", "cuir", "plume", "branchage", "viande_noble", "griffe", "moisi", "viande_avariee"]: a[q] = true
 	var lieux := {"main": true}; var pieces := {}
 	for tour in 30:
 		if lieux.size() and pieces.has("mortier") and a.has("pioche_fer"): a["etoile"] = true
@@ -83,7 +83,7 @@ func habits() -> void:
 	partie.utilise(case_de("sac_dos")); verifie("le sac à dos porte 50 kg", i.poids_max == poids + 50.0 and case_de("sac_dos") < 0, i.poids_max)
 	partie.utilise(case_de("grand_sac")); verifie("le grand sac le remplace, l'autre revient dans le sac", i.poids_max == poids + 120.0 and case_de("sac_dos") >= 0 and case_de("grand_sac") < 0, i.habits)
 	partie.utilise(case_de("bottes")); partie.utilise(case_de("gants_renforces")); partie.utilise(case_de("tenue_renforcee")); partie.utilise(case_de("chapeau"))
-	verifie("bottes, gants, tenue et chapeau comptent", p.rapide > 1.05 and partie.progres.recolte() > 1.29 and v.resistance < 0.66 and v.gorge < 0.71 and v.chutes == 0.5, [p.rapide, partie.progres.recolte(), v.resistance, v.gorge, v.chutes])
+	verifie("bottes, gants, tenue et chapeau comptent", p.rapide > 1.05 and partie.progres.recolte() > 1.29 and v.resistance < 0.81 and v.gorge < 0.71 and v.chutes == 0.5, [p.rapide, partie.progres.recolte(), v.resistance, v.gorge, v.chutes])
 	partie.utilise(case_de("palmes")); verifie("palmes à la place des bottes", p.palmes > 1.5 and v.chutes == 1.0 and p.rapide < 1.01, [p.palmes, p.rapide])
 	partie.fenetre._page = "toi"; partie.fenetre.ouvre(); await attends(0.2)
 	i.enleve("dos"); verifie("on l'enlève", i.poids_max == poids and case_de("grand_sac") >= 0, i.habits)

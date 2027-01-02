@@ -9,14 +9,14 @@ const REMPLI := 45.0 * 60.0             # un coffre vidé se remplit de nouveau 
 
 # Ce qu'on trouve, selon le lieu : [objet, au moins, au plus, chance]
 const TROUVAILLES := {
-	"cabane": [["hache", 1, 1, 0.6], ["ragout", 1, 2, 0.5], ["corde", 4, 8, 0.8], ["tissu", 4, 9, 0.8], ["clou", 8, 20, 0.6], ["graine_carotte", 3, 6, 0.5], ["baume", 1, 3, 0.5], ["flambeau", 1, 1, 0.5], ["planche", 20, 45, 1.0]],
-	"camp": [["pioche", 1, 1, 0.5], ["pain", 1, 3, 0.6], ["cuir", 4, 9, 0.7], ["corde", 3, 7, 0.7], ["narcotique", 1, 3, 0.5], ["silex", 6, 14, 1.0], ["fibre", 20, 50, 1.0], ["lingot", 1, 4, 0.5]],
-	"tour": [["longue_vue", 1, 1, 0.35], ["lingot", 3, 8, 0.9], ["verre", 4, 9, 0.6], ["clou", 10, 24, 0.7], ["corde", 4, 9, 0.7], ["tissu", 3, 8, 0.6], ["vieux_plan", 1, 1, 0.35]],
-	"ruines": [["brique", 15, 35, 0.8], ["lingot", 3, 9, 0.9], ["minerai", 8, 20, 0.7], ["perle", 1, 3, 0.4], ["vieux_plan", 1, 1, 0.45], ["cristal", 1, 3, 0.4], ["stimulant", 1, 2, 0.5]],
+	"cabane": [["fleche", 8, 20, 0.6], ["viande_sechee", 2, 5, 0.5], ["hache", 1, 1, 0.6], ["ragout", 1, 2, 0.5], ["corde", 4, 8, 0.8], ["tissu", 4, 9, 0.8], ["clou", 8, 20, 0.6], ["graine_carotte", 3, 6, 0.5], ["baume", 1, 3, 0.5], ["flambeau", 1, 1, 0.5], ["planche", 20, 45, 1.0]],
+	"camp": [["lance", 1, 1, 0.4], ["bolas", 1, 3, 0.5], ["fleche", 10, 25, 0.7], ["branchage", 20, 50, 0.9], ["pioche", 1, 1, 0.5], ["pain", 1, 3, 0.6], ["cuir", 4, 9, 0.7], ["corde", 3, 7, 0.7], ["narcotique", 1, 3, 0.5], ["silex", 6, 14, 1.0], ["fibre", 20, 50, 1.0], ["lingot", 1, 4, 0.5]],
+	"tour": [["arc", 1, 1, 0.35], ["fleche_fer", 6, 16, 0.7], ["casque_fer", 1, 1, 0.15], ["longue_vue", 1, 1, 0.35], ["lingot", 3, 8, 0.9], ["verre", 4, 9, 0.6], ["clou", 10, 24, 0.7], ["corde", 4, 9, 0.7], ["tissu", 3, 8, 0.6], ["vieux_plan", 1, 1, 0.35]],
+	"ruines": [["epee", 1, 1, 0.20], ["massue", 1, 1, 0.3], ["fleche_narco", 4, 10, 0.5], ["brique", 15, 35, 0.8], ["lingot", 3, 9, 0.9], ["minerai", 8, 20, 0.7], ["perle", 1, 3, 0.4], ["vieux_plan", 1, 1, 0.45], ["cristal", 1, 3, 0.4], ["stimulant", 1, 2, 0.5]],
 	"ferme": [["graine_ble", 6, 14, 1.0], ["graine_mais", 4, 9, 0.9], ["graine_patate", 4, 9, 0.9], ["graine_oignon", 4, 9, 0.8], ["graine_melon", 2, 5, 0.7], ["compost", 5, 12, 1.0], ["arrosoir", 1, 1, 0.35], ["foin", 10, 25, 0.8]],
-	"cercle": [["etoile", 1, 3, 0.5], ["cristal", 2, 5, 0.8], ["perle", 1, 4, 0.5], ["lingot", 4, 9, 0.7], ["vieux_plan", 1, 1, 0.5]],
-	"temple": [["etoile", 2, 5, 0.9], ["acier", 3, 8, 0.9], ["cristal", 3, 7, 0.9], ["vieux_plan", 1, 2, 1.0], ["perle", 2, 6, 0.8]],
-	"epave": [["corde", 8, 18, 1.0], ["tissu", 6, 14, 1.0], ["lingot", 2, 6, 0.7], ["clou", 12, 30, 0.9], ["perle", 1, 4, 0.6], ["poudre_noire", 3, 8, 0.6], ["coco", 2, 5, 0.6]],
+	"cercle": [["griffe", 2, 5, 0.6], ["etoile", 1, 3, 0.5], ["cristal", 2, 5, 0.8], ["perle", 1, 4, 0.5], ["lingot", 4, 9, 0.7], ["vieux_plan", 1, 1, 0.5]],
+	"temple": [["epee_acier", 1, 1, 0.25], ["plastron_acier", 1, 1, 0.15], ["elixir_titan", 1, 1, 0.5], ["etoile", 2, 5, 0.9], ["acier", 3, 8, 0.9], ["cristal", 3, 7, 0.9], ["vieux_plan", 1, 2, 1.0], ["perle", 2, 6, 0.8]],
+	"epave": [["fleche_grappin", 1, 3, 0.5], ["arbalete", 1, 1, 0.20], ["corde", 8, 18, 1.0], ["tissu", 6, 14, 1.0], ["lingot", 2, 6, 0.7], ["clou", 12, 30, 0.9], ["perle", 1, 4, 0.6], ["poudre_noire", 3, 8, 0.6], ["coco", 2, 5, 0.6]],
 }
 const RUINES := ["vieux_mur", "vieux_mur_porte", "vieux_mur_fenetre", "ruine_a", "ruine_b", "ruine_c", "ruine_d", "ruine_e", "ruine_porte", "creneaux", "contrefort", "colonne", "colonne_cassee", "eboulis", "autel", "monolithe"]
 const EXPERIENCE := {"cabane": 60.0, "camp": 60.0, "tour": 90.0, "ruines": 110.0, "ferme": 70.0, "cercle": 130.0, "temple": 260.0, "epave": 110.0}

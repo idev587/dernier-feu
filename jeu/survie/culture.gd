@@ -8,16 +8,16 @@ const ARROSAGE := 50.0                  # un coup de seau
 
 # duree : minutes pour être mûr (arrosé, sans compost). rangs : combien de plants par côté.
 const PLANTES := {
-	"graine_ble": {"nom": "Blé", "duree": 8.0, "modele": "plant_ble", "rangs": 4, "donne": [["ble", 9, 13], ["graine_ble", 3, 5]]},
-	"graine_mais": {"nom": "Maïs", "duree": 10.0, "modele": "plant_mais", "rangs": 3, "donne": [["mais", 7, 10], ["graine_mais", 2, 4]]},
-	"graine_carotte": {"nom": "Carottes", "duree": 6.0, "modele": "plant_carotte", "rangs": 4, "donne": [["carotte", 8, 12], ["graine_carotte", 2, 4]]},
-	"graine_patate": {"nom": "Patates douces", "duree": 8.0, "modele": "plant_patate", "rangs": 2, "donne": [["patate", 7, 11], ["graine_patate", 2, 4]]},
-	"graine_oignon": {"nom": "Oignons", "duree": 6.0, "modele": "plant_oignon", "rangs": 4, "donne": [["oignon", 8, 12], ["graine_oignon", 2, 4]]},
-	"graine_melon": {"nom": "Melons", "duree": 11.0, "modele": "plant_melon", "rangs": 2, "donne": [["melon", 4, 6], ["graine_melon", 1, 3]]},
-	"graine_rouge": {"nom": "Baies rouges", "duree": 9.0, "baie": "rouge", "donne": [["baie_rouge", 16, 24], ["graine_rouge", 1, 2]]},
-	"graine_bleue": {"nom": "Baies bleues", "duree": 9.0, "baie": "bleue", "donne": [["baie_bleue", 16, 24], ["graine_bleue", 1, 2]]},
-	"graine_jaune": {"nom": "Baies jaunes", "duree": 9.0, "baie": "jaune", "donne": [["baie_jaune", 16, 24], ["graine_jaune", 1, 2]]},
-	"graine_violette": {"nom": "Baies violettes", "duree": 9.0, "baie": "violette", "donne": [["baie_violette", 16, 24], ["graine_violette", 1, 2]]},
+	"graine_ble": {"nom": "Blé", "duree": 6.0, "modele": "plant_ble", "rangs": 4, "donne": [["ble", 13, 18], ["graine_ble", 3, 5]]},
+	"graine_mais": {"nom": "Maïs", "duree": 7.5, "modele": "plant_mais", "rangs": 3, "donne": [["mais", 10, 14], ["graine_mais", 2, 4]]},
+	"graine_carotte": {"nom": "Carottes", "duree": 4.5, "modele": "plant_carotte", "rangs": 4, "donne": [["carotte", 12, 17], ["graine_carotte", 2, 4]]},
+	"graine_patate": {"nom": "Patates douces", "duree": 6.0, "modele": "plant_patate", "rangs": 2, "donne": [["patate", 11, 15], ["graine_patate", 2, 4]]},
+	"graine_oignon": {"nom": "Oignons", "duree": 4.5, "modele": "plant_oignon", "rangs": 4, "donne": [["oignon", 12, 17], ["graine_oignon", 2, 4]]},
+	"graine_melon": {"nom": "Melons", "duree": 8.0, "modele": "plant_melon", "rangs": 2, "donne": [["melon", 5, 8], ["graine_melon", 1, 3]]},
+	"graine_rouge": {"nom": "Baies rouges", "duree": 7.0, "baie": "rouge", "donne": [["baie_rouge", 24, 34], ["graine_rouge", 1, 2]]},
+	"graine_bleue": {"nom": "Baies bleues", "duree": 7.0, "baie": "bleue", "donne": [["baie_bleue", 24, 34], ["graine_bleue", 1, 2]]},
+	"graine_jaune": {"nom": "Baies jaunes", "duree": 7.0, "baie": "jaune", "donne": [["baie_jaune", 24, 34], ["graine_jaune", 1, 2]]},
+	"graine_violette": {"nom": "Baies violettes", "duree": 7.0, "baie": "violette", "donne": [["baie_violette", 24, 34], ["graine_violette", 1, 2]]},
 }
 const TERRE := 0.27                     # hauteur de la terre dans le bac
 

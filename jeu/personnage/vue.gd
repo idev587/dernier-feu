@@ -26,6 +26,8 @@ var longue_vue := 0.0                   # 1 : l'œil dans la longue-vue
 
 var frappe: Frappe                      # les coups de poing
 
+var _voile: MeshInstance3D = null       # le planeur, au-dessus de la tête
+var _ouvre := 0.0
 var _secousse := 0.0                    # 0 à 1 : l'image tremble, puis se calme
 var _coup := Vector3.ZERO               # le corps encaisse le coup : x côté, y tangage, z avance
 var _coup_vitesse := Vector3.ZERO
@@ -109,9 +111,25 @@ func _process(delta: float) -> void:
 	camera.fov = Options.champ * (lerpf(1.0, CHAMP_COURSE / CHAMP, maxf(course, glisse * 1.6)) - recul_champ) * lerpf(1.0, 0.22, longue_vue) * lerpf(1.0, 0.70, smoothstep(0.0, 1.0, zoom))
 	secoue(delta)
 
+	montre_le_planeur(delta)
 	if joueur.en_glissade:
 		pas = 0.0
 	souris = souris.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * delta))
+
+
+## La toile se déploie d'un coup sec, puis penche dans les virages.
+func montre_le_planeur(delta: float) -> void:
+	_ouvre = move_toward(_ouvre, 1.0 if joueur.plane else 0.0, delta * 4.5)
+	if _ouvre <= 0.0:
+		if _voile != null:
+			_voile.visible = false
+		return
+	if _voile == null:
+		_voile = Modeles.pose(self, "planeur")
+	_voile.visible = true
+	var k := 1.0 - pow(1.0 - _ouvre, 3.0)
+	var bat := sin(_temps * 5.3) * 0.010 + sin(_temps * 11.7) * 0.005
+	_voile.transform = Transform3D(Basis.from_euler(Vector3(tangage * 0.35 + bat, 0.0, -_penche * 2.2)).scaled(Vector3(lerpf(0.15, 1.0, k), 1.0, 1.0)), Vector3(0, YEUX + lerpf(0.05, 0.25, k) + bat, -0.30))
 
 
 ## Sur une monture, sous un plafond : on baisse la tête.

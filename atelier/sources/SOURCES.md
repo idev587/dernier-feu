@@ -26,3 +26,5 @@ Depuis la version 15, **tous** les sons viennent de vrais enregistrements, coup�
 
 ## Animaux
 Vache, taureau, veau, poule, coq et poussin : **sculptés en Python** (`outils/bovins.py`, `outils/volailles.py`), aucun modèle extérieur. Poil, plumes, taches et couleurs : dessinés par le code.
+- V19, sons : OpenGameArt **CC0** (même miroir) — « bat-screeches », « bear-growls », « swishes-sound-pack », « 20-sword-sound-effects », « wet-towel », « fantasy-weapons-and-apparel » ; poules de ESC-50. Voix du raptor, arc, arbalète, épées, pièges, portail : découpés et mélangés par `sons_vrais.py`.
+- V19, matières : ambientCG **CC0** — Metal052C (acier), Leather023 (cuir).
