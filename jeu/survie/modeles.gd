@@ -86,7 +86,8 @@ static func matiere(nom: String, teinte := Color.WHITE) -> Material:
 ## Le même modèle, pour les mains : il a l'angle de vue des bras et leur lumière.
 static func en_main(nom: String) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
-	n.mesh = forme(nom)
+	var f := Objets.fiche(nom) if Objets.FICHES.has(nom) else {}
+	n.mesh = forme(nom) if ResourceLoader.exists(chemin(nom)) else forme(f.modele, f.get("teinte", Color.WHITE))      # l'épée de feu : celle d'étoile, en rouge
 	n.layers = 2
 	n.extra_cull_margin = 2.0
 	n.lod_bias = 100.0

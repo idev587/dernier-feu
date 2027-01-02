@@ -315,9 +315,11 @@ func montre_les_fleches(libre: bool) -> void:
 		s.content_margin_right = 11
 		_fleches_fond.add_theme_stylebox_override("panel", s)
 		_fleches.add_theme_constant_override("separation", 7)
-		_fleches_fond.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		_fleches_fond.offset_left = 58
-		_fleches_fond.offset_top = 46
+		_fleches_fond.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_fleches_fond.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_fleches_fond.offset_left = 350
+		_fleches_fond.offset_top = -98
+		_fleches_fond.offset_bottom = -44
 		_fleches_fond.add_child(_fleches)
 		add_child(_fleches_fond)
 	_fleches_fond.visible = oui
