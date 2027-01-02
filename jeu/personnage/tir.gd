@@ -102,7 +102,7 @@ func lache(quoi: String, force: float, f: Dictionary) -> void:
 	var c := frappe.vue.camera
 	partie().inventaire.retire(quoi, 1)
 	partie().inventaire.use()
-	var ecart := lerpf(0.035, 0.0025, vise) + frappe.joueur.vitesse_au_sol() * 0.0011
+	var ecart := lerpf(0.020, 0.0020, vise) + frappe.joueur.vitesse_au_sol() * 0.0011
 	if Objets.famille(frappe.outil) == "arc":
 		ecart = lerpf(0.030, 0.0035, force) + frappe.joueur.vitesse_au_sol() * 0.0011
 	var sens := (-c.global_basis.z + c.global_basis.x * randfn(0.0, ecart) + c.global_basis.y * randfn(0.0, ecart)).normalized()

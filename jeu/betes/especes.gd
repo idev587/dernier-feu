@@ -47,7 +47,7 @@ const FICHES := {
 		"noms": {"f": "Raptor", "m": "Raptor", "petit": "Raptor"},
 		"modeles": {"f": "raptor", "m": "raptor", "petit": "raptor"},
 		"sons": {"f": "raptor_cri", "m": "raptor_cri", "petit": "raptor_cri"},
-		"vie": {"f": 125.0, "m": 150.0, "petit": 60.0},
+		"vie": {"f": 175.0, "m": 205.0, "petit": 70.0},
 		"vitesses": {"marche": 1.55, "trot": 4.3, "course": 9.6}, "allures": {"marche": "marche", "trot": "trot", "course": "course"},
 		"tourne": 2.8, "rayon": 0.42, "devant": 1.30, "vue": 150.0,
 		"peur": [0.0, 0.0, 0.0],

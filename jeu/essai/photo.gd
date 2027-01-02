@@ -175,6 +175,21 @@ func joue() -> void:
 				for o in monde.get_node("Vegetation").get_children():
 					if o is Arbre and o.coups_restants < Arbre.COUPS: restent.append([o.name, o.coups_restants, o.creux])
 				printerr("inventaire ", p.get_node("Inventaire").contenu, " arbres ", restent)
+			"R":                                    # un raptor devant : Rrace,avant,droite,cap relatif,geste,instant[,selle] (à l'arrêt)
+				var l := r.split(","); var an := Animal.new(); an.numero = 9000 + randi() % 900; an.espece = "raptor"; an.genes = Especes.genes("raptor", Betes.hasard(), l[0].replace("_", " ")); an.genes.taille = 1.0
+				var ou: Vector3 = p.global_position + Basis(Vector3.UP, vue.lacet) * Vector3(float(l[2]), 0, -float(l[1])); ou.y = Carte.hauteur(ou.x, ou.z); an.place = ou; an.lacet = vue.lacet + deg_to_rad(float(l[3])); an.vie = 100.0
+				if l.size() > 6: an.selle = l[6]
+				monde.partie.betes.animaux.append(an); an.bete = Bete.cree(an, monde.partie.betes); monde.partie.betes.add_child(an.bete); an.bete.set_process(false); await process_frame
+				an.bete.global_position = ou; an.bete._anim.play(l[4]); an.bete._anim.seek(float(l[5]), true); an.bete._anim.pause()
+			"O":                                    # prendre un outil : Oarc[,munition]
+				var l := r.split(","); monde.partie.inventaire.sac.ajoute(l[0], 1)
+				if l.size() > 1: monde.partie.inventaire.sac.ajoute(l[1], 40)
+				monde.partie.utilise(monde.partie.inventaire.sac.cases.find_custom(func(c): return c != null and c.quoi == l[0]))
+			"E":                                    # en selle sur la dernière bête ajoutée
+				var an: Animal = monde.partie.betes.animaux[-1]; an.a_nous = true; an.bete.set_process(true); monde.partie.betes.monte_sur(an.bete)
+			"M":                                    # poser une pièce : Mquoi,avant,droite,angle
+				var l := r.split(","); var ou: Vector3 = p.global_position + Basis(Vector3.UP, vue.lacet) * Vector3(float(l[2]), 0, -float(l[1])); ou.y = Carte.hauteur(ou.x, ou.z)
+				var ch := Batiments.Choix.new(); ch.place = Transform3D(Basis(Vector3.UP, vue.lacet + deg_to_rad(float(l[3]))), ou); monde.partie.batiments.pose(l[0], ch)
 			"D":                                    # distance au modèle : Dchene
 				for o in monde.get_node("Vegetation").get_children():
 					if o.get_meta("espece", "") == r:

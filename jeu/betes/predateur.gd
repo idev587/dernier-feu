@@ -408,7 +408,7 @@ func blesse(de: Node3D) -> void:
 	_rage = 14.0
 	_calme = 0.0
 	_furtif = 0.0
-	if de != null and cible == null:
+	if de != null and (cible == null or cible != de and randf() < 0.35):
 		cible = de
 	for b in betes.bande(self):
 		if b.cible == null and b.a.endormie <= 0.0 and de != null:

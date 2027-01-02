@@ -28,9 +28,8 @@ static func pour(famille: String) -> Corde:
 
 
 func _ready() -> void:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.62, 0.54, 0.40)
-	m.roughness = 0.9
+	var m := Modeles.matiere("corde").duplicate() as ShaderMaterial      # comme l'arme : vue avec le même objectif que les bras
+	m.set_shader_parameter("champ", Bras.CHAMP_DES_BRAS)
 	for i in 2:
 		var b := MeshInstance3D.new()
 		var g := BoxMesh.new()

@@ -16,7 +16,7 @@ const CADENCE := 0.84
 const TEMPS := {"hache": 0.38, "pioche": 0.39, "pelle": 0.40, "lance": 0.30, "massue": 0.40, "epee": 0.24, "bolas": 0.34, "faucille": 0.30, "flambeau": 0.33}
 const CHAMPS := ["base", "manche", "lame", "mains", "corps"]
 static var entrain := 1.0               # une bonne série : les coups vont un peu plus vite
-const ALLONGE := 0.30                   # de combien la corde de l'arc recule
+const ALLONGE := 0.20                   # de combien la corde de l'arc recule
 const ABATTRE := 0.11                   # du haut de l'élan jusqu'au choc
 const DEGAGER := 0.21                   # du choc jusqu'au moment où on peut relancer un coup
 
@@ -101,7 +101,7 @@ func repos() -> Pose:
 		"hache": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.60, -0.34), Vector3(-0.66, 0.40, -0.63), 0.085)
 		"pelle": return p(Vector3(-0.100, -0.205, -0.430), Vector3(0.66, 0.55, -0.50), Vector3(-0.25, 0.10, -0.96), 0.150)
 		"pioche": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.60, -0.34), Vector3(-0.25, 0.10, -0.96), 0.085)
-		"lance": return p(Vector3(-0.100, -0.225, -0.300), Vector3(0.30, 0.34, -0.89), Vector3(-0.2, 0.9, 0.3), 0.270)
+		"lance": return p(Vector3(0.080, -0.180, -0.580), Vector3(-0.265, 0.180, -0.947), Vector3(-0.1, 0.98, 0.16), -0.505)
 		"massue": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.62, -0.31), Vector3(-0.50, 0.40, -0.75), 0.095)
 		"epee": return p(Vector3(0.205, -0.210, -0.455), Vector3(-0.34, 0.84, -0.42), Vector3(-0.62, -0.50, -0.60))
 		"bolas": return p(Vector3(0.235, -0.110, -0.500), Vector3(0.0, 1.0, 0.05), Vector3(-0.2, 0.0, -0.98))
@@ -118,11 +118,11 @@ func repos() -> Pose:
 ## Clic droit : l'œil le long de la flèche, ou l'arme en travers pour parer.
 func visee() -> Pose:
 	match famille:
-		"arc": return p(Vector3(-0.052, -0.088, -0.640), Vector3(0.20, 0.98, 0.0), Vector3(0.030, 0.0, -1.0), GAUCHE, Vector3.ZERO, 1.0, 0.75)
+		"arc": return p(Vector3(0.010, -0.100, -0.690), Vector3(0.35, 0.935, 0.04), Vector3(-0.17, 0.10, -0.98), GAUCHE, Vector3.ZERO, 1.0, 0.75)
 		"arbalete": return p(Vector3(0.0, -0.168, -0.300), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, -1.0), 0.0, Vector3.ZERO, 1.0, 0.45)
-		"lance": return p(Vector3(-0.240, -0.170, -0.420), Vector3(0.94, 0.30, -0.12), Vector3(0.0, 0.3, -0.95), 0.360, Vector3.ZERO, 1.0, 0.7)
+		"lance": return p(Vector3(-0.170, -0.075, -0.470), Vector3(-0.90, 0.40, -0.15), Vector3(0.0, 0.3, -0.95), -0.505, Vector3.ZERO, 1.0, 0.7)
 		"massue": return p(Vector3(-0.190, -0.120, -0.440), Vector3(0.90, 0.40, -0.14), Vector3(0.0, 0.3, -0.95), 0.120, Vector3.ZERO, 1.0, 0.7)
-	return p(Vector3(0.150, -0.110, -0.420), Vector3(-0.90, 0.42, -0.10), Vector3(-0.10, -0.10, -0.99), 0.0, Vector3.ZERO, 1.0, 0.7)
+	return p(Vector3(0.165, -0.120, -0.430), Vector3(-0.88, 0.46, -0.12), Vector3(0.28, 0.60, -0.74), 0.0, Vector3.ZERO, 1.0, 0.7)
 
 
 ## Le coup de recul d'un tir.
@@ -159,7 +159,7 @@ func appui() -> float:
 ## En courant, on porte l'outil plus bas, contre soi.
 func course() -> Pose:
 	if famille == "lance":
-		return p(Vector3(-0.140, -0.245, -0.300), Vector3(0.52, 0.52, -0.68), Vector3(-0.2, 0.9, 0.3), 0.270)
+		return p(Vector3(0.060, -0.215, -0.500), Vector3(-0.30, 0.50, -0.81), Vector3(-0.1, 0.9, 0.4), -0.505)
 	if famille in ["arc", "arbalete"]:
 		var q := repos()
 		return Pose.new(q.base + Vector3(-0.010, -0.045, 0.035), q.manche + Vector3(0.10, 0.0, 0.10), q.lame + Vector3(-0.10, -0.25, 0.0), q.mains)
@@ -312,12 +312,12 @@ func prepare_le_coup(dans_le_vide: bool, pres: float) -> void:
 			var x := au_hasard * 0.018
 			var l: Array[Cle] = [
 				Cle.new(0.00, d),
-				Cle.new(0.11, p(Vector3(-0.085, -0.200, -0.190), Vector3(0.16, 0.16, -0.97), Vector3(-0.1, 0.99, 0.1), 0.275, Vector3(0.4, -0.5, -0.3))),
-				Cle.new(0.18, p(Vector3(-0.060 + x, -0.190, -0.110), Vector3(0.11, 0.10, -0.99), Vector3(-0.1, 0.99, 0.1), 0.280, Vector3(0.7, -0.8, -0.4), 1.0, 0.5)),
-				Cle.new(0.20, p(Vector3(-0.058 + x, -0.188, -0.105), Vector3(0.10, 0.09, -0.99), Vector3(-0.1, 0.99, 0.1), 0.280, Vector3(0.7, -0.8, -0.4), 1.0, 0.5)),
-				Cle.new(0.30, p(Vector3(-0.030 + x, -0.172, -0.540) + avance, Vector3(0.045, 0.085, -0.99), Vector3(-0.1, 0.99, 0.1), 0.170, Vector3(-1.2, 0.6, 0.3)), not dans_le_vide),
-				Cle.new(0.37, p(Vector3(-0.030 + x, -0.174, -0.550) + avance, Vector3(0.045, 0.080, -0.99), Vector3(-0.1, 0.99, 0.1), 0.165, Vector3(-0.9, 0.4, 0.2))),
-				Cle.new(0.50, p(Vector3(-0.080, -0.210, -0.330), Vector3(0.18, 0.20, -0.96), Vector3(-0.1, 0.99, 0.1), 0.240, Vector3(-0.1, 0.0, 0.0))),
+				Cle.new(0.11, p(Vector3(0.100, -0.170, -0.480), Vector3(-0.21, 0.14, -0.97), Vector3(-0.1, 0.99, 0.1), -0.500, Vector3(0.4, -0.5, -0.3))),
+				Cle.new(0.18, p(Vector3(0.115 + x, -0.158, -0.410), Vector3(-0.17, 0.11, -0.98), Vector3(-0.1, 0.99, 0.1), -0.490, Vector3(0.7, -0.8, -0.4), 1.0, 0.5)),
+				Cle.new(0.20, p(Vector3(0.117 + x, -0.156, -0.400), Vector3(-0.165, 0.105, -0.98), Vector3(-0.1, 0.99, 0.1), -0.490, Vector3(0.7, -0.8, -0.4), 1.0, 0.5)),
+				Cle.new(0.30, p(Vector3(0.030 + x, -0.140, -0.700) + avance, Vector3(-0.055, 0.085, -0.99), Vector3(-0.1, 0.99, 0.1), -0.440, Vector3(-1.2, 0.6, 0.3)), not dans_le_vide),
+				Cle.new(0.37, p(Vector3(0.030 + x, -0.142, -0.705) + avance, Vector3(-0.055, 0.080, -0.99), Vector3(-0.1, 0.99, 0.1), -0.440, Vector3(-0.9, 0.4, 0.2))),
+				Cle.new(0.50, p(Vector3(0.070, -0.178, -0.560), Vector3(-0.20, 0.15, -0.96), Vector3(-0.1, 0.99, 0.1), -0.490, Vector3(-0.1, 0.0, 0.0))),
 				Cle.new(0.80, r),
 			]
 			lance(l, 0.80)

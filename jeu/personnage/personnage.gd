@@ -67,6 +67,8 @@ var crochet := Vector3.INF    # là où le grappin est planté
 var planeur := false          # il en porte un
 var plane := false            # la toile est ouverte
 
+var _apres_fil := 0.0
+var _fil_sens := Vector3.FORWARD
 var _fil := 0.0               # depuis combien de temps le filin le tire
 var _repit := 0.0
 var _saut_demande := 0.0
@@ -476,9 +478,13 @@ func gere_le_saut(delta: float) -> void:
 	if Input.is_action_just_pressed("sauter") and not fige:
 		_saut_demande = 0.12
 
-	if not is_on_floor():
+	if not is_on_floor() and not plane:
 		velocity.y -= GRAVITE * delta
 
+	_apres_fil -= delta
+	if _apres_fil > 0.0 and velocity.y < 4.0 and attrape_un_rebord(0.10):          # le filin l'a hissé jusqu'au bord
+		_apres_fil = 0.0
+		return
 	# Un rebord devant nous : on l'attrape, du sol ou en plein saut (Espace gardé enfoncé).
 	if not fige and monture == null and not plane and Input.is_action_pressed("avance") and (_saut_demande > 0.0 or not au_sol and velocity.y < 2.5 and Input.is_action_pressed("sauter")):
 		if attrape_un_rebord(0.95 if au_sol else 0.55):
@@ -504,6 +510,7 @@ func accroche(point: Vector3, fleche: Node3D) -> void:
 		return
 	crochet = point
 	_fil = 0.0
+	_fil_sens = Vector3(point.x - global_position.x, 0, point.z - global_position.z).normalized()
 	plane = false
 	en_glissade = false
 	velocity.y = maxf(velocity.y, 3.0)
@@ -523,11 +530,33 @@ func suis_le_filin(delta: float) -> void:
 	en_douceur = true                                       # on ne se fait pas mal en lâchant
 	var coince := _fil > 0.45 and global_position.distance_to(avant) < 1.5 * delta
 	if vers.length() <= 1.5 or coince or _fil > 5.0 or not fige and Input.is_action_just_pressed("sauter"):
+		var la := crochet
 		crochet = Vector3.INF
 		_dernier_sol = global_position.y
-		if not attrape_un_rebord(0.10):
-			velocity = velocity.limit_length(5.0) + Vector3.UP * 5.0
-			_dernier_sol = global_position.y + 1.0
+		if not (vers.length() <= 2.5 and monte_tout_en_haut(la)) and not attrape_un_rebord(0.10):
+			velocity = velocity.limit_length(3.0) + Vector3.UP * 6.5
+			_dernier_sol = global_position.y + 2.0
+			_apres_fil = 1.1
+
+
+## Le crochet est planté près du bord : on finit de grimper jusqu'en haut (4 m au plus).
+func monte_tout_en_haut(la: Vector3) -> bool:
+	for loin: float in [1.0, 1.6]:
+		var ici := la + _fil_sens * loin
+		var q := PhysicsRayQueryParameters3D.create(ici + Vector3.UP * 4.2, ici + Vector3.DOWN * 0.3, 1, [get_rid()])
+		var v := get_world_3d().direct_space_state.intersect_ray(q)
+		if v.is_empty() or v.normal.y < 0.62:
+			continue
+		if test_move(Transform3D(global_basis, v.position + Vector3.UP * 0.05), Vector3.UP * 0.01) or test_move(global_transform, Vector3.UP * (v.position.y - global_position.y + 0.05)):
+			continue
+		_de = global_position
+		_vers = v.position + Vector3.UP * 0.05
+		_duree_hisse = 0.35 + 0.10 * absf(_vers.y - _de.y)
+		hisse = 0.0
+		velocity = Vector3.ZERO
+		se_hisse.emit(_duree_hisse)
+		return true
+	return false
 
 
 ## Espace en plein saut : la toile s'ouvre. Encore Espace : elle se ferme. On regarde vers le bas pour piquer.

@@ -452,14 +452,14 @@ func garde(delta: float) -> void:
 		if a.bete == null or a.a_nous or a.morte or a.espece != "raptor":
 			continue
 		var p := ici * a.bete.global_position
-		if quoi == "piege" and p.length() < 0.85:
+		if quoi == "piege" and p.length() < 1.15:
 			arme = false
 			montre_le_piege()
 			a.bete.entrave = 25.0
 			Sons.joue(self, "piege_claque", global_position, 2.0)
 			partie.betes.touche(a.bete, global_position + Vector3.UP * 0.4, Vector3.UP, 16.0)
 			return
-		if quoi == "pieux" and absf(p.x) < 1.9 and absf(p.z) < 1.35 and a.bete.vitesse > 0.4:
+		if quoi == "pieux" and absf(p.x) < 2.0 and absf(p.z) < 1.9 and a.bete.etat in ["chasse", "occupe"]:
 			partie.betes.touche(a.bete, global_position + Vector3.UP * 0.8, global_basis.z, 15.0)
 			a.bete.vitesse = 0.0
 

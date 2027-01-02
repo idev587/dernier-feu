@@ -417,7 +417,7 @@ func vis_une(a: Animal, s: float) -> void:
 	if adulte and a.sexe == "f" and a.va_bien():
 		if a.espece == "vache":
 			a.lait = minf(a.lait + s / f.lait * entrain * (1.6 if a.vele > 0.0 else 1.0), 1.0)
-		elif a.couve == null:
+		elif a.espece == "poule" and a.couve == null:
 			a.oeuf += s / f.ponte * entrain
 			while a.oeuf >= 1.0 and (a.bete == null or s > 30.0 or a.ordre == "suis" and a.oeuf > 1.4):
 				pond(a, nid_libre(a))
