@@ -40,6 +40,9 @@ func trouve_un_pre() -> void:
 		var x := r.randf_range(-700, 700); var z := r.randf_range(-700, 700); var bon := true
 		for d: Vector2 in [Vector2(0, 0), Vector2(12, 0), Vector2(-12, 0), Vector2(0, 12), Vector2(0, -12), Vector2(8, 8), Vector2(-8, 8), Vector2(8, -8), Vector2(-8, -8)]:
 			if not BleSauvage.convient(x + d.x, z + d.y) or absf(Carte.hauteur(x + d.x, z + d.y) - Carte.hauteur(x, z)) > 1.0: bon = false; break
+		for i in range(-23, 15, 2):
+			for j in range(-13, 14, 2):
+				if bon and Carte.bouche(x + i, z + j): bon = false
 		if bon and partie.vegetation.arbre_pres(Vector3(x, 0, z), 16.0) == null and partie.betes.troupeaux.all(func(t: Betes.Troupeau) -> bool: return t.centre.distance_to(Vector3(x, 0, z)) > 60.0) and partie.vegetation.scans.autour(Vector3(x, 0, z), 15.0).is_empty():
 			pre = Vector3(x, Carte.hauteur(x, z) + 0.1, z); return
 	verifie("un pré pre", false)
@@ -83,8 +86,9 @@ func troupeaux() -> void:
 			if a.bete: etats[a.bete._geste] = etats.get(a.bete._geste, 0) + 1; haut = maxf(haut, absf(a.bete.global_position.y - Carte.hauteur(a.bete.global_position.x, a.bete.global_position.z)))
 	for k in la.size(): if la[k].bete.global_position.distance_to(avant[k]) > 1.5: bouge += 1
 	verifie("elles bougent, broutent, restent par terre", bouge >= 2 and etats.size() >= 3 and haut < 0.3, [bouge, etats, races, snappedf(haut, 0.01)])
-	partie.va(pre); await attends(1.5)
+	partie.va(Vector3(v[0].centre.x + 500.0, 60.0, v[0].centre.z)); await attends(1.5)
 	verifie("loin, on les oublie", b.animaux.filter(func(a: Animal) -> bool: return a.troupeau == v[0].numero).is_empty())
+	partie.va(pre); await attends(1.5)
 
 func va_pres(a: Animal, d: float) -> void:
 	var vers := (partie.joueur.global_position - a.bete.global_position); vers.y = 0; var ou := a.bete.global_position + vers.normalized() * d; ou.y = Carte.hauteur(ou.x, ou.z) + 0.05; partie.va(ou); vue.lacet = atan2(ou.x - a.bete.global_position.x, ou.z - a.bete.global_position.z); await attends(0.15)

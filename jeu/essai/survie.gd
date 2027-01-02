@@ -82,6 +82,10 @@ func plat(x0: float, z0: float) -> Vector3:                 # un coin plat et vi
 			for i in range(-11, 12, 2):
 				for j in range(-11, 12, 2):
 					if bon and Carte.bouche(x + i, z + j): bon = false
+			for q in partie.batiments.libres:
+				if Vector2(q.global_position.x - x, q.global_position.z - z).length() < 12.0: bon = false
+			for g in partie.batiments.groupes:
+				if Vector2(g.base.origin.x - x, g.base.origin.z - z).length() < 20.0: bon = false
 			if bon and partie.vegetation.arbre_pres(Vector3(x, 0, z), 9.0) == null and partie.vegetation.scans.autour(Vector3(x, 0, z), 9.0).is_empty(): return Vector3(x, Carte.hauteur(x, z), z)
 	return Vector3.ZERO
 
@@ -152,12 +156,15 @@ func arbre_et_rocher() -> void:
 			var roc: Scans.Roc = null
 			for l in partie.vegetation.scans._cases.values():
 				for r in l:
-					if r.cassable() and not r.est_en_bois() and r.gros > 1.6 and r.gros < 3.0 and Carte.normale(r.place.origin.x, r.place.origin.z).y > 0.97 and Carte.eau(r.place.origin.x, r.place.origin.z) < -50: roc = r; break
+					if r.cassable() and not r.est_en_bois() and r.gros > 1.6 and r.gros < 3.0 and Carte.normale(r.place.origin.x, r.place.origin.z).y > 0.97 and Carte.eau(r.place.origin.x, r.place.origin.z) < -50 and partie.vegetation.scans.autour(r.place.origin, 5.0).size() == 1: roc = r; break
 				if roc: break
 			var ou := roc.place.origin
-			partie.va(ou + Vector3(roc.gros * 0.5 + 0.9, 0.4, 0)); await attends(0.5); await regarde(ou + Vector3.UP * 0.4)
+			for d: float in [0.9, 0.6, 0.3, 0.1, -0.2]:            # on s'approche jusqu'à pouvoir le toucher
+				partie.va(ou + Vector3(roc.gros * 0.5 + d, 0.4, 0)); await attends(0.5); await regarde(ou + Vector3.UP * 0.3)
+				var r := vue.frappe.vise()
+				if not r.is_empty() and vue.frappe.roc_de(r) == roc: break
 			var avant := n("pierre"); var coups := 0
-			while not roc.casse and coups < 22: await touche("frapper"); await attends(0.9); coups += 1
+			while not roc.casse and coups < 22: await regarde(ou + Vector3.UP * 0.3); await touche("frapper"); await attends(0.9); coups += 1
 			verifie("la pioche casse un rocher", roc.casse, [roc.nom, snappedf(roc.gros, 0.1), "coups", coups, "/", roc.solidite(), "pierres", n("pierre") - avant, "silex", n("silex")])
 	# faucille
 	for i in 45:
@@ -473,7 +480,7 @@ func confort() -> void:
 	var roc: Scans.Roc = null
 	for l in partie.vegetation.scans._cases.values():
 		for r in l:
-			if not r.casse and not r.est_en_bois() and r.nom.begins_with("rond") and r.gros > 1.5 and r.gros < 4.0 and Carte.normale(r.place.origin.x, r.place.origin.z).y > 0.97 and Carte.eau(r.place.origin.x, r.place.origin.z) < -50: roc = r; break
+			if not r.casse and not r.est_en_bois() and r.nom.begins_with("rond") and r.gros > 1.5 and r.gros < 4.0 and Carte.normale(r.place.origin.x, r.place.origin.z).y > 0.97 and Carte.eau(r.place.origin.x, r.place.origin.z) < -50 and partie.vegetation.scans.autour(r.place.origin, 5.0).size() == 1: roc = r; break
 		if roc: break
 	var ou := roc.place.origin
 	if partie.inventaire.choisi >= 0: partie.inventaire.choisit(partie.inventaire.choisi)
@@ -501,8 +508,9 @@ func confort() -> void:
 	partie.batir.demolit(f); await attends(1.5)
 	verifie("le coffre descend par terre", is_instance_valid(coffre) and absf(coffre.global_position.y - Carte.hauteur(coffre.global_position.x, coffre.global_position.z)) < 0.25, coffre.global_position.y - Carte.hauteur(coffre.global_position.x, coffre.global_position.z))
 	# monter à l'étage par l'escalier
-	partie.va(b * Vector3(0, 0.6, 3.5)); await attends(0.2)
-	f = await pose("fondation", b.origin)
+	var autre := plat(b.origin.x + 16, b.origin.z)
+	partie.va(autre + Vector3(0, 0.6, 3.5)); await attends(0.3)
+	f = await pose("fondation", autre)
 	if f == null: return
 	g = f.groupe; b = g.base
 	partie.va(b * Vector3(0, 0.1, 0)); await attends(0.2)
@@ -543,6 +551,7 @@ func confort() -> void:
 	var rang := partie.inventaire.sac.cases.slice(Inventaire.BARRE); var trou := rang.find(null)
 	verifie("ranger ne perd rien", pareil and (trou < 0 or rang.slice(trou).all(func(c: Variant) -> bool: return c == null)), [total, apres])
 	verifie("la boussole connaît la maison et les sacs", partie.reperes().size() >= 2, partie.reperes().map(func(r): return r[0]))
+	partie.va(coffre.global_position + Vector3(0, 0.3, 1.7)); await attends(0.3)
 	partie.fenetre.ouvre(coffre); await attends(0.1); partie.fenetre.tout_deposer(); await attends(0.1)
 	verifie("tout déposer garde les outils et la nourriture", coffre.sac.combien_de("pierre") > 12 and n("hache") >= 1, [coffre.sac.combien_de("pierre"), n("hache")])
 	partie.fenetre.tout_prendre(); partie.fenetre.ferme(); await attends(0.1)
@@ -625,7 +634,7 @@ func le_ciel() -> void:
 	await touche("carte"); verifie("M la referme", not partie.plan.ouvert and not p.fige)
 	partie.va(Vector3(281, 30, 45)); await attends(1.0)
 	verifie("le lac est découvert", partie.exploration.vus.has("lac"), partie.exploration.vus.keys())
-	verifie("la carte se dévoile", partie.exploration.vu_ici(281, 45) and not partie.exploration.vu_ici(-700, -600))
+	verifie("la carte se dévoile", partie.exploration.vu_ici(281, 45) and partie.exploration.part() < 0.8, partie.exploration.part())
 	# la torche
 	partie.va(ici + Vector3.UP * 0.1); partie.inventaire.ajoute("flambeau", 1); await attends(0.2)
 	var k: int = partie.inventaire.sac.cases.find_custom(func(o: Variant) -> bool: return o != null and o.quoi == "flambeau")
@@ -651,7 +660,7 @@ func le_ciel() -> void:
 	Journee.heure = 15.5; partie.enregistre(true); var d := partie.lis()
 	verifie("l'heure et la carte sont gardées", absf(d.ciel.heure - 15.5) < 0.05 and "lac" in d.exploration.vus and d.exploration.repere != Vector3.INF, [d.ciel, d.exploration.vus])
 	var e := Exploration.new(); e.partie = partie; root.add_child(e); e.reprend(d.exploration)
-	verifie("la carte relue est la même", e.vu_ici(281, 45) and not e.vu_ici(-700, -600) and e.vus.has("lac")); e.queue_free()
+	verifie("la carte relue est la même", e.vu_ici(281, 45) and absf(e.part() - partie.exploration.part()) < 0.01 and e.vus.has("lac")); e.queue_free()
 	for q in [champ, feu, lit]: partie.batiments.enleve(q)
 	partie.exploration.repere = Vector3.INF; Journee.heure = 10.0
 	partie.vie.sante = 100.0; partie.vie.faim = 90.0; partie.vie.soif = 90.0

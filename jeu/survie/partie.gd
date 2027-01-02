@@ -234,6 +234,7 @@ func installe(monde_: Node3D) -> void:
 
 	reprend()
 	_joue_ici = true
+	presente_les_touches()
 	cadeau_du_nouvel_an()
 	if _nouveau_systeme:
 		apres_l_accueil(4.0, func() -> void: tableau.annonce("Les schémas sont là", "B : dépense tes %d points de compétence et %d points de schéma" % [progres.points, progres.savoir]))
@@ -250,6 +251,14 @@ func apres_l_accueil(secondes: float, action: Callable) -> void:
 	await get_tree().create_timer(secondes, false).timeout
 	if is_inside_tree():
 		action.call()
+
+
+## Les touches ont changé dans la version 18 : on le dit une fois, au début de chaque partie.
+func presente_les_touches() -> void:
+	if not sauve or fait.has("touches_18"):
+		return
+	fait.touches_18 = 1
+	apres_l_accueil(14.0, func() -> void: tableau.annonce("Les touches de ARK", "B : sac et schémas     G : construire     H gardé enfoncé : toutes les touches"))
 
 
 ## Le 31 décembre et les deux jours d'après, une seule fois : quelques feux d'artifice pour fêter ça.
