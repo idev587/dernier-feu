@@ -23,8 +23,8 @@ func _ready() -> void:
 	for e: String in ESPECES:
 		liste.append(Vector4(formats[e][0], formats[e][1], formats[e][2], formats[e][3]))
 
-	_grands = matiere(liste, Vector2(46, 54), Vector2(100000, 100001))
-	var petits := matiere(liste, Vector2(48, 58), Vector2(640, 800))
+	_grands = matiere(liste, Vector2(66, 74), Vector2(100000, 100001))
+	var petits := matiere(liste, Vector2(66, 76), Vector2(430, 540))
 
 	var arbres := {}                        # parcelle → liste de [espèce, transformation, plant]
 	for p in _vegetation.plants:
@@ -34,7 +34,7 @@ func _ready() -> void:
 	var buissons := {}
 	for e: String in PETITS:
 		ajoute(buissons, e)
-	pose(buissons, petits, 800.0 + PARCELLE)
+	pose(buissons, petits, 540.0 + PARCELLE)
 
 
 func matiere(formats: Array[Vector4], debut: Vector2, fin: Vector2) -> ShaderMaterial:

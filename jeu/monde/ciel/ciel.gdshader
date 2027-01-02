@@ -72,6 +72,7 @@ vec3 la_lune(vec3 d) {
 void sky() {
 	vec3 d = normalize(vec3(EYEDIR.x, max(EYEDIR.y, 0.0005), EYEDIR.z));
 	vec3 c = air(d);
+	c = mix(vec3(dot(c, vec3(0.22, 0.56, 0.22))), c, mix(0.84, 1.0, smoothstep(0.25, 0.04, soleil_vrai.y)));   // un bleu de vrai ciel ; l'aube et le couchant gardent leurs couleurs
 
 	if (!AT_CUBEMAP_PASS) {
 		c += eblouit(d);

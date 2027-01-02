@@ -5,9 +5,9 @@ extends Node3D
 ##
 ## L'île est découpée en carreaux de 8 m. Un calcul en arrière-plan décide ce qui pousse dans chaque carreau (selon le biome,
 ## l'ombre des arbres, l'eau, la neige). Une plante garde la même place à toutes les distances : rien ne surgit quand on avance.
-##   0 à 9 m      la plante entière
-##   9 à 18 m     la même, allégée
-##   14 à 104 m   ses photos croisées (les plus petites s'effacent une à une à partir de 45 m)
+##   0 à 13 m     la plante entière
+##   13 à 26 m    la même, allégée
+##   21 à 104 m   ses photos croisées (les plus petites s'effacent une à une à partir de 45 m)
 ##   104 à 330 m  la moitié des grandes plantes, un peu élargies pour couvrir autant de sol
 
 const CARREAU := 8.0
@@ -15,9 +15,9 @@ const PAS := 0.60                       # une plante possible tous les 60 cm
 const PORTEE := 104.0
 const LOIN := 24.0                      # carreaux de la couronne lointaine : trois carreaux de côté
 const PORTEE_LOIN := 330.0
-const ENTIERE := 9.0
-const MOYEN := 18.5                     # au-delà, il n'y a plus que des photos
-const POSES := 46.0                     # les cailloux, branches et écorces se voient jusque-là
+const ENTIERE := 13.0
+const MOYEN := 26.0                     # au-delà, il n'y a plus que des photos
+const POSES := 56.0                     # les cailloux, branches et écorces se voient jusque-là
 
 # nom, nombre de variantes, hauteur (pour le vent), teinte, tailles
 const PLANTES := [

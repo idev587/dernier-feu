@@ -345,6 +345,12 @@ func joue() -> void:
 						var bp: Vector3 = Basis(Vector3.UP, vue.lacet) * Vector3(float(gg[3]), 0, -float(gg[4])) + p.global_position; ba.place = Vector3(bp.x, Carte.hauteur(bp.x, bp.z), bp.z); ba.lacet = vue.lacet + deg_to_rad(float(gg[5])); bb.animaux.append(ba)
 						ba.bete = Bete.cree(ba, bb); bb.add_child(ba.bete); ba.bete.reste = 999.0
 						if gg.size() > 8: ba.bete.etat = "occupe"; ba.bete.couchee = gg[8] in ["couche", "dort"]; ba.bete.joue(gg[8], 0.0)
+					"cache": root.use_occlusion_culling = gg[1] == "1"; printerr("relief qui cache : ", root.use_occlusion_culling)
+					"mesure":                           # combien de dessins et de triangles
+						RenderingServer.render_loop_enabled = true; root.disable_3d = false
+						for mi in 4: await process_frame
+						var vr := root.get_viewport_rid(); var vi := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE; var om := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
+						printerr("MESURE ", p.global_position.snappedf(1.0), " regard ", roundi(rad_to_deg(vue.lacet)), " : dessins ", RenderingServer.viewport_get_render_info(vr, vi, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " + ombres ", RenderingServer.viewport_get_render_info(vr, om, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " ; triangles ", RenderingServer.viewport_get_render_info(vr, vi, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, "k + ombres ", RenderingServer.viewport_get_render_info(vr, om, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, "k"); RenderingServer.render_loop_enabled = false; root.disable_3d = true
 					"site":                             # gsite,numéro,distance,angle[,hauteur des yeux] : devant un lieu à visiter
 						var sl: Array = Sites.liste()[int(gg[1])]; var sm := Vector3(sl[2], Carte.hauteur(sl[2], sl[3]), sl[3]); var sa := deg_to_rad(sl[4] + float(gg[3]))
 						var sp: Vector3 = sm + Vector3(sin(sa), 0, cos(sa)) * float(gg[2]); sp.y = Carte.hauteur(sp.x, sp.z) + 0.1 + (float(gg[4]) if gg.size() > 4 else 0.0)

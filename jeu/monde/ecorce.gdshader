@@ -43,6 +43,21 @@ void fragment() {
 	vec3 c = texture(couleur, UV).rgb;
 	vec3 n = texture(relief, UV).rgb;
 	vec3 o = texture(orm, UV).rgb;
+	// Sur les grosses racines, l'image de l'écorce est étirée : là où elle l'est vraiment, on la pose à plat par les trois côtés.
+	if (brut.y < 3.2) {
+		vec3 px = dFdx(pos); vec3 py = dFdy(pos); vec2 ux = dFdx(UV); vec2 uy = dFdy(UV);
+		float lu = length(px * uy.y - py * ux.y);
+		float lv = length(py * ux.x - px * uy.x);
+		float etire = smoothstep(1.7, 2.9, max(lu, lv) / max(min(lu, lv), 1e-9)) * (1.0 - smoothstep(2.4, 3.2, brut.y));
+		if (etire > 0.01) {
+			vec3 pw = pow(abs(nor), vec3(5.0)); pw /= pw.x + pw.y + pw.z;
+			vec3 e = pos * 1.15; vec3 ex = px * 1.15; vec3 ey = py * 1.15;
+			vec3 c3 = textureGrad(couleur, e.zy, ex.zy, ey.zy).rgb * pw.x + textureGrad(couleur, e.xz, ex.xz, ey.xz).rgb * pw.y + textureGrad(couleur, e.xy, ex.xy, ey.xy).rgb * pw.z;
+			vec3 n3 = textureGrad(relief, e.zy, ex.zy, ey.zy).rgb * pw.x + textureGrad(relief, e.xz, ex.xz, ey.xz).rgb * pw.y + textureGrad(relief, e.xy, ex.xy, ey.xy).rgb * pw.z;
+			vec3 o3 = textureGrad(orm, e.zy, ex.zy, ey.zy).rgb * pw.x + textureGrad(orm, e.xz, ex.xz, ey.xz).rgb * pw.y + textureGrad(orm, e.xy, ex.xy, ey.xy).rgb * pw.z;
+			c = mix(c, c3, etire); n = mix(n, n3, etire); o = mix(o, o3, etire);
+		}
+	}
 	float grand = br(pos * vec3(1.6, 0.5, 1.6)) * 0.6 + br(pos * vec3(5.0, 1.7, 5.0)) * 0.4;
 	c *= mix(0.72, 1.28, grand) * 1.30;
 	float cassure = COLOR.g;

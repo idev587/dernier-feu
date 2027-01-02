@@ -85,7 +85,7 @@ func _ready() -> void:
 			var t := Transform3D(Basis(Vector3.UP, deg_to_rad(o[i + 3])).scaled(Vector3.ONE * taille), Vector3(o[i], o[i + 1], o[i + 2]))
 			var r := RenderingServer.instance_create2(forme.get_rid(), monde)
 			RenderingServer.instance_set_transform(r, t)
-			RenderingServer.instance_geometry_set_visibility_range(r, 0.0, clampf(grand * taille * 150.0, 120.0, 4000.0), 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
+			RenderingServer.instance_geometry_set_visibility_range(r, 0.0, clampf(grand * taille * 95.0, 75.0, 4000.0), 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
 			RenderingServer.instance_geometry_set_lod_bias(r, 0.5)
 			_instances.append(r)
 			var roc := Roc.new()

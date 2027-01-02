@@ -42,6 +42,7 @@ void fragment() {
 	float mousse = 0.0;
 	if (vieux > 0.0) {
 		float gros = nuage3(ou * 0.85); float fin = nuage3(ou * 5.2); float grain = nuage3(ou * 41.0);
+		c = pow(c, vec3(mix(1.0, 0.70, vieux)));                                            // la pierre et le bois blanchissent
 		float gris = dot(c, vec3(0.33));
 		c = mix(c, vec3(gris) * vec3(1.16, 1.13, 1.04), 0.55 * vieux);                       // des années de soleil et de pluie
 		c *= 1.0 - 0.34 * vieux * smoothstep(0.45, 0.85, nuage3(vec3(ou.x * 3.0, ou.y * 0.35, ou.z * 3.0)));      // coulures

@@ -135,7 +135,7 @@ func arbre(nom: String, r: Dictionary, ou := ARBRES, debut_du_nom := "arbre") ->
 			"feuilles": feuillage(espece, image, v, r, r.get("fou", ou)),
 			"mort": feuillage("mort", "mort", v, {"t2": Color(0.75, 0.72, 0.68), "t": Color(0.95, 0.92, 0.86), "tr": 0.0, "seuil": 0.25}, ARBRES),
 			"lianes": feuillage("lianes", "liane", v, {"t2": Color(1.0, 0.96, 0.80), "tr": 0.5, "so": 0.10}, PREHISTO) if ou == PREHISTO else null,
-			"seches": feuillage("seches", image, v, {"t": Color(1.55, 0.86, 0.62), "t2": Color(1.35, 0.92, 0.70), "tr": 0.3}, PREHISTO) if ou == PREHISTO else null,
+			"seches": feuillage("seches", image, v, {"t": Color(0.98, 0.84, 0.62), "t2": Color(0.90, 0.84, 0.70), "tr": 0.08}, PREHISTO) if ou == PREHISTO else null,
 		}, maxf(debut - 3.0, 0.0), fin + 3.0 if fin > 0.0 else 0.0)
 		f.lod_bias = 100.0                 # les cartes de feuilles ne se simplifient pas toutes seules
 

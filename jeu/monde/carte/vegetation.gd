@@ -12,15 +12,15 @@ const BUISSONS := ["cycas_bas", "fougere_geante", "bananier", "buisson", "roseau
 # Les plus hauts arbres restent de vrais arbres plus loin que les autres, sinon on verrait leur photo de trop près.
 const PLUS_LOIN := {"geant": 2.0, "sequoia": 1.35, "jungle_1": 1.30, "jungle_2": 1.30, "elance": 1.30, "hetre": 1.20, "chene": 1.15, "vieux": 1.15, "paletuvier_1": 1.15}
 
-const PRES := 63.0                      # en mètres : un arbre devient un vrai arbre (à multiplier par PLUS_LOIN)
-const OUBLI := 71.0                     # et redevient une photo
+const PRES := 84.0                      # en mètres : un arbre devient un vrai arbre (à multiplier par PLUS_LOIN)
+const OUBLI := 92.0                     # et redevient une photo
 const CASE := 32                        # les arbres sont rangés dans des cases, pour trouver vite les plus proches
 const RESERVE := 14                     # par espèce : combien d'arbres on garde de côté pour les replanter plus loin
 const BUDGET := 1500                    # microsecondes par image pour planter
 
 # Distances où l'on passe d'une version à la suivante (près, moyen, loin, photo)
-const FONDUS := [Vector4(-2, -1, 11, 16), Vector4(11, 16, 26, 33), Vector4(26, 33, 52, 58)]
-const FONDUS_BUISSONS := [Vector4(-2, -1, 12, 17), Vector4(12, 17, 28, 36), Vector4(28, 36, 52, 60)]
+const FONDUS := [Vector4(-2, -1, 16, 22), Vector4(16, 22, 36, 44), Vector4(36, 44, 72, 79)]
+const FONDUS_BUISSONS := [Vector4(-2, -1, 17, 23), Vector4(17, 23, 38, 46), Vector4(38, 46, 70, 78)]
 
 class Plant:
 	var espece: String
@@ -239,7 +239,7 @@ func fabrique(fichier: String) -> Arbre:
 			o.extra_cull_margin = 0.5
 			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			o.visibility_range_begin = 0.0 if v == 0 else bois.visibility_range_begin
-			o.visibility_range_end = bois.visibility_range_begin if v == 0 else 42.0 * k
+			o.visibility_range_end = bois.visibility_range_begin if v == 0 else 46.0 * k
 			a.add_child(o)
 
 	# L'ombre du feuillage vient toujours de la version la plus légère : dix fois moins de triangles, et ça ne se voit pas.
@@ -252,12 +252,12 @@ func fabrique(fichier: String) -> Arbre:
 		ombre.lod_bias = 100.0
 		ombre.extra_cull_margin = 0.5
 		ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		ombre.visibility_range_end = 62.0 * k
+		ombre.visibility_range_end = 68.0 * k
 		for s in ombre.mesh.get_surface_count():
 			var m := ombre.mesh.surface_get_material(s)
 			if not _ombres.has(m):
 				_ombres[m] = m.duplicate()
-				_ombres[m].set_shader_parameter("distances", Vector4(-2, -1, 52 * k, 58 * k))
+				_ombres[m].set_shader_parameter("distances", Vector4(-2, -1, 58 * k, 65 * k))
 			ombre.set_surface_override_material(s, _ombres[m])
 		a.add_child(ombre)
 	return a
