@@ -1,0 +1,85 @@
+{
+	"version": "19",
+	"nouveautes": "Un raptor à combattre, à apprivoiser et à monter, des arcs, des épées et des armures, le niveau 100, un planeur, un grappin et des portails",
+	"fichiers": {
+		"jeu.pck": {
+			"taille": 73496364,
+			"sha256": "05948a6632c7e90ceaf38600603c325b61d1f2be62ca453f103546b07a2dbddc"
+		},
+		"arbres.pck": {
+			"taille": 90705272,
+			"sha256": "f8082a43d903c9db0a0b6ec26b4dc7aed549e45949c6ed3ca5962318f2b5aab2",
+			"contenu": "faf874491c975e57d51e56e3bc3982d06d59bbb9b825d658015899b52d43b223"
+		},
+		"rochers.pck": {
+			"taille": 41818024,
+			"sha256": "cf5e910d1d8d548d26727c304ca8c0a61d1e213571ad328997cfc80085363746",
+			"contenu": "cd8f540926c12b828dce98f1b1007bcaef437fda235d9d1d00f8663aa16e8a1c"
+		},
+		"nature.pck": {
+			"taille": 63729156,
+			"sha256": "d56f70fad94c3b0a97978f2b9b0039cc3b303ac6b748e1e2ef144bd4ec0fc3e4",
+			"contenu": "fbb04589873a5f29ed75b408a079344eee152916fed0b5008e7ab53cbfb9e366"
+		},
+		"flore.pck": {
+			"taille": 49167568,
+			"sha256": "3c1db0efc1b9cf65e8f34bf1ba85c17544b56d7ee83527be83492311f9bc3ca5",
+			"contenu": "bdda61428f6b3ffec0e19b848a4aad51c84c8536b4d6969ececb169376dbc285"
+		},
+		"falaises.pck": {
+			"taille": 67145460,
+			"sha256": "5502e5cff6f9b66153336701d1bf61343112d21a7ff4978f4688bf91ecbadaf2",
+			"contenu": "bd85405ce6db4de442298a3e9524eb600dbcaa76e2c38b9caef0b0192495ee92"
+		},
+		"prehisto.pck": {
+			"taille": 48798472,
+			"sha256": "24141c97a91b961d7f2e2de2cb0d749872c796206b28b5f2abfbab7c08eff1f2",
+			"contenu": "5aada880cd3e5320738a78150a053d97233b6863f814b04b1c23ec9898d2edb0"
+		},
+		"rocs.pck": {
+			"taille": 27857144,
+			"sha256": "9a128da6ae80c6fb0135c9031a55e5b5a743866273cc170414f0fa05a55472eb",
+			"contenu": "db4dce75fdf24587816421d5191611811a1a134b02025956ca21ea6150ba388f"
+		},
+		"geants.pck": {
+			"taille": 2111416,
+			"sha256": "2f76e23947c714f34bf299bd77f172f18bf6b749dc6d824dd7d9c5a074233117",
+			"contenu": "b1fc930b131d7ddadc028e508beb4d2511af90af1567669cd4bd7ae57d290413"
+		},
+		"objets.pck": {
+			"taille": 93779328,
+			"sha256": "ce748f987f56d81c92c5376f669e706b01ef0581cd6e0f3713a3e9448aa78a5e",
+			"contenu": "0786302a0e0e936715028d13724a9d48bff619235c41415f4320b558f1edb5ed"
+		},
+		"objets_b.pck": {
+			"taille": 61347764,
+			"sha256": "d7217852fb6f9547e43d168bd0ba6fe435378027a572daa353fc060d2f832ae0",
+			"contenu": "dca9a60a96135c9377e3d02f08c3a801d35bdb6997c4ca046b986cbc91adb89f"
+		},
+		"loin_a.pck": {
+			"taille": 88146424,
+			"sha256": "ef96b19f8b1e5d43c76fd26fa145bd2dfa3e40b65b08f93d7d78370a2845c533",
+			"contenu": "3566614c47b61591d7619d0624a344de9ef7bdbc9b1c29b67238ff39ead4dd6b"
+		},
+		"loin_b.pck": {
+			"taille": 78358012,
+			"sha256": "2f7dcff7626eeec77051f83ac9b073cf592bac8e68222a446540065dd46908a0",
+			"contenu": "d86dc0063e6d69f03e5e163d73cae69b3595ca63242acc81bd14074a4214707b"
+		},
+		"sols.pck": {
+			"taille": 83949968,
+			"sha256": "747fc4d1e862d6c78d572054b27ffb4598b54c455f88bffc8835f20338deae6b",
+			"contenu": "3f8012412bf1dddcd15064fd85f58caac5c20536a8f60f3b6c6c9330489724ff"
+		},
+		"carte.pck": {
+			"taille": 23247584,
+			"sha256": "eee991bc157da3606f801882ffb34990a11dede269a306a8ca608f2e7f8588e3",
+			"contenu": "fc66ff5c050ea99077b63eeaa92295e0c2d804605a876e18f6c3b09b34c324e7"
+		},
+		"betes.pck": {
+			"taille": 71456816,
+			"sha256": "e50d825ee224f5395190bcdc90eb23794d3258ff002e6310ea36478bd0172705",
+			"contenu": "1bf0db23b671c5f5e49575db4a212c9c38dab03e1a45bf90bb580a108b652fd0"
+		}
+	}
+}
