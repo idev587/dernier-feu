@@ -135,6 +135,10 @@ func sors_le_suivant() -> void:
 			modele.add_child(f)
 		elif _suivant == "flambeau":
 			modele.add_child(Flambeau.new())
+		elif Armes.tire(_suivant):
+			var c := Corde.pour(Objets.famille(_suivant))
+			c.name = "Corde"
+			modele.add_child(c)
 		porte.add_child(modele)
 		squelette.add_child(porte)
 		modeles[_suivant] = porte
@@ -157,6 +161,9 @@ func _process(delta: float) -> void:
 	if maniement.outil != "":
 		maniement.avance(delta, vue, en_l_air, monte, regard)
 		modeles[maniement.outil].transform = maniement.place
+		if Armes.tire(maniement.outil):
+			var t := vue.frappe.tir
+			(modeles[maniement.outil].get_child(0).get_node("Corde") as Corde).suis(maniement.bande, t.encochee(), t.recharge <= 0.12 or Objets.famille(maniement.outil) == "arbalete" and t.bande > 0.5, delta)
 
 	for c in cotes:
 		var libre := attitude(c, delta)
@@ -165,7 +172,7 @@ func _process(delta: float) -> void:
 			place_le_bras(c, libre, delta)
 			continue
 		var k := smoothstep(0.0, 1.0, c.tient)
-		var prise := main_sur_le_manche(c, maniement.droite if c.signe > 0.0 else Maniement.GAUCHE)
+		var prise := main_sur_le_manche(c, maniement.droite if c.signe > 0.0 else Maniement.GAUCHE, maniement.ecart(c.signe > 0.0))
 		c.actuelle = prise
 		place_le_bras(c, libre.melange(prise, k), delta, k)
 
@@ -183,9 +190,9 @@ func tiens_l_outil(c: Cote, delta: float) -> void:
 
 ## Referme la main sur le manche, à cette hauteur. L'avant-bras décide de l'angle du poignet : il reste le plus droit possible.
 ## Comme partout, on raisonne sur la main droite ; la gauche est son miroir.
-func main_sur_le_manche(c: Cote, ici: float) -> Tenues.Attitude:
+func main_sur_le_manche(c: Cote, ici: float, a_cote := Vector3.ZERO) -> Tenues.Attitude:
 	var miroir := Vector3(c.signe, 1, 1)
-	var point := (maniement.place * Vector3(0, ici, 0)) * miroir
+	var point := (maniement.place * (Vector3(0, ici, 0) + a_cote)) * miroir
 	var manche := maniement.place.basis.y.normalized() * miroir
 	var bras_ := (point - coude(EPAULE, point, c, maniement.coudes, 1.0)).normalized()
 	# Quand l'avant-bras est presque dans l'axe du manche, la main garde l'angle qu'elle avait : sinon elle se retournerait d'un coup.

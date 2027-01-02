@@ -317,7 +317,7 @@ func page_d_une_bete() -> void:
 	var l := [["vie", "Santé", Style.ROUGE], ["faim", "Nourriture", Color(0.95, 0.62, 0.26)], ["soif", "Eau", Color(0.36, 0.66, 1.0)], ["joie", "Bonheur", Color(0.98, 0.48, 0.58)]]
 	if a.petit():
 		l += [["age", "Grandit", Style.VERT], ["attache", "Attaché à toi", Style.AMBRE]]
-	elif a.sexe == "f":
+	elif a.sexe == "f" and a.espece != "raptor":
 		l.append(["lait", "Lait", Color(0.95, 0.94, 0.88)] if a.espece == "vache" else ["oeuf", "Prochain œuf", Color(0.95, 0.80, 0.62)])
 	for q: Array in l:
 		var rangee := HBoxContainer.new()
@@ -335,7 +335,7 @@ func page_d_une_bete() -> void:
 	var dons := HBoxContainer.new()
 	dons.add_theme_constant_override("separation", 20)
 	_droite.add_child(dons)
-	for d: Array in [["prod", "Lait" if a.espece == "vache" and a.sexe == "f" else "Ponte" if a.sexe == "f" else "Lignée"], ["force", "Vigueur"], ["vite", "Vitesse"]]:
+	for d: Array in [["prod", "Lignée" if a.espece == "raptor" else "Lait" if a.espece == "vache" and a.sexe == "f" else "Ponte" if a.sexe == "f" else "Lignée"], ["force", "Morsure" if a.espece == "raptor" else "Vigueur"], ["vite", "Vitesse"]]:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 2)
 		dons.add_child(v)
@@ -362,6 +362,19 @@ func page_d_une_bete() -> void:
 	nourrir.disabled = quoi == "" or a.faim > 97.0
 	soins.add_child(nourrir)
 	soins.add_child(Style.bouton("Caresser", func() -> void: b.caresse(a), 20))
+	if a.espece == "raptor" and not a.petit():
+		if a.selle != "":
+			if a.bete != null and partie.joueur.monture == null:
+				soins.add_child(Style.bouton("Monter", func() -> void: b.monte_sur(a.bete as Predateur), 20))
+			if partie.joueur.monture == null:
+				soins.add_child(Style.bouton("Enlever la selle", func() -> void:
+					b.enleve_la_selle(a)
+					_refaire = true, 20))
+		for s: String in ["selle_acier", "selle"]:
+			if a.selle != s and partie.inventaire.combien_de(s) > 0:
+				soins.add_child(Style.bouton("Seller" if s == "selle" else "Selle d'acier", func() -> void:
+					b.selle(a, s)
+					_refaire = true, 20))
 
 	_droite.add_child(Style.texte("Lui dire de", 19, Style.GRIS))
 	var ordres := HBoxContainer.new()
@@ -557,7 +570,7 @@ func page_toi() -> void:
 		rangee.add_child(b)
 
 
-## Les cinq endroits où mettre un habit. Un clic l'enlève.
+## Les six endroits où mettre un habit. Un clic l'enlève.
 func ce_qu_on_porte() -> void:
 	var rangee := HBoxContainer.new()
 	rangee.add_theme_constant_override("separation", 8)
@@ -566,7 +579,7 @@ func ce_qu_on_porte() -> void:
 	for ou: String in Objets.ENDROITS:
 		var quoi: String = i.habits.get(ou, "")
 		var b := Style.bouton(Objets.ENDROITS[ou] if quoi == "" else "", i.enleve.bind(ou), 16)
-		b.custom_minimum_size = Vector2(111, 84)
+		b.custom_minimum_size = Vector2(93, 80)
 		b.disabled = quoi == ""
 		if quoi != "":
 			b.icon = Objets.image(quoi)
@@ -574,7 +587,7 @@ func ce_qu_on_porte() -> void:
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.mouse_entered.connect(func() -> void:
 			_aide_nom.text = Objets.nom(quoi) if quoi != "" else Objets.ENDROITS[ou]
-			_aide.text = Objets.HABITS[quoi][2] + "  Clic : enlever." if quoi != "" else "Rien ici. Les habits se cousent au rouet ; clic droit dessus dans ton sac pour les mettre.")
+			_aide.text = Objets.HABITS[quoi][2] + "  Clic : enlever." if quoi != "" else "Rien ici. Les habits et le cuir se cousent au rouet, les armures se forgent ; clic droit dessus dans ton sac pour les mettre.")
 		rangee.add_child(b)
 
 

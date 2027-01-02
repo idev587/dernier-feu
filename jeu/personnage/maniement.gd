@@ -8,14 +8,15 @@ extends RefCounted
 ## Tout est vu par les yeux (x à droite, y en haut, -z devant), en mètres.
 ## Sur le modèle d'un outil, le manche monte le long de Y et la lame regarde vers -Z.
 
-const A_DEUX_MAINS := ["hache", "pioche", "pelle"]
+const A_DEUX_MAINS := ["hache", "pioche", "pelle", "lance", "massue", "arc", "arbalete"]
 const GAUCHE := -0.145                  # où se tient la main gauche sur le manche
 
 ## La cadence d'un coup, et le moment où il touche (en secondes, pour un outil en pierre).
 const CADENCE := 0.84
-const TEMPS := {"hache": 0.38, "pioche": 0.39, "pelle": 0.40, "faucille": 0.30, "flambeau": 0.33}
+const TEMPS := {"hache": 0.38, "pioche": 0.39, "pelle": 0.40, "lance": 0.30, "massue": 0.40, "epee": 0.24, "bolas": 0.34, "faucille": 0.30, "flambeau": 0.33}
 const CHAMPS := ["base", "manche", "lame", "mains", "corps"]
 static var entrain := 1.0               # une bonne série : les coups vont un peu plus vite
+const ALLONGE := 0.30                   # de combien la corde de l'arc recule
 const ABATTRE := 0.11                   # du haut de l'élan jusqu'au choc
 const DEGAGER := 0.21                   # du choc jusqu'au moment où on peut relancer un coup
 
@@ -65,6 +66,10 @@ var place := Transform3D.IDENTITY       # le résultat : où est le modèle
 var droite := 0.0                       # où est la main droite sur le manche
 var gauche := 0.0                       # 1 : la main gauche tient le manche
 var coudes := 0.0
+var vise := 0.0                         # clic droit : on vise, ou on se met en garde
+var bande := 0.0                        # la corde de l'arc : 0 au repos, 1 tendue
+var _recul := 0.0
+var _revers := false                    # l'épée frappe d'un côté, puis de l'autre
 var corps := Vector3.ZERO
 var range_ := false                     # il est en train de disparaître sous l'écran
 
@@ -96,6 +101,12 @@ func repos() -> Pose:
 		"hache": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.60, -0.34), Vector3(-0.66, 0.40, -0.63), 0.085)
 		"pelle": return p(Vector3(-0.100, -0.205, -0.430), Vector3(0.66, 0.55, -0.50), Vector3(-0.25, 0.10, -0.96), 0.150)
 		"pioche": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.60, -0.34), Vector3(-0.25, 0.10, -0.96), 0.085)
+		"lance": return p(Vector3(-0.100, -0.225, -0.300), Vector3(0.30, 0.34, -0.89), Vector3(-0.2, 0.9, 0.3), 0.270)
+		"massue": return p(Vector3(-0.080, -0.190, -0.435), Vector3(0.72, 0.62, -0.31), Vector3(-0.50, 0.40, -0.75), 0.095)
+		"epee": return p(Vector3(0.205, -0.210, -0.455), Vector3(-0.34, 0.84, -0.42), Vector3(-0.62, -0.50, -0.60))
+		"bolas": return p(Vector3(0.235, -0.110, -0.500), Vector3(0.0, 1.0, 0.05), Vector3(-0.2, 0.0, -0.98))
+		"arc": return p(Vector3(-0.190, -0.215, -0.480), Vector3(0.66, 0.72, -0.20), Vector3(0.04, 0.24, -0.97), GAUCHE, Vector3.ZERO, 1.0, 0.20)
+		"arbalete": return p(Vector3(0.120, -0.205, -0.330), Vector3(-0.12, 0.98, 0.16), Vector3(-0.22, 0.13, -0.97), 0.0, Vector3.ZERO, 1.0, 0.25)
 		"faucille": return p(Vector3(0.200, -0.185, -0.440), Vector3(-0.10, 0.90, -0.42), Vector3(-0.80, -0.25, -0.55))
 		"flambeau": return p(Vector3(0.262, -0.240, -0.500), Vector3(0.06, 0.96, -0.28), Vector3(-0.40, -0.10, -0.91))
 		"lampe": return p(Vector3(0.235, 0.010, -0.560), Vector3(-1.0, 0.04, -0.16), Vector3(-0.16, -0.05, -0.98))
@@ -104,8 +115,54 @@ func repos() -> Pose:
 	return p(Vector3(0.175, -0.095, -0.500), Vector3(-1.0, 0.04, -0.16), Vector3(-0.16, -0.05, -0.98))
 
 
+## Clic droit : l'œil le long de la flèche, ou l'arme en travers pour parer.
+func visee() -> Pose:
+	match famille:
+		"arc": return p(Vector3(-0.052, -0.088, -0.640), Vector3(0.20, 0.98, 0.0), Vector3(0.030, 0.0, -1.0), GAUCHE, Vector3.ZERO, 1.0, 0.75)
+		"arbalete": return p(Vector3(0.0, -0.168, -0.300), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, -1.0), 0.0, Vector3.ZERO, 1.0, 0.45)
+		"lance": return p(Vector3(-0.240, -0.170, -0.420), Vector3(0.94, 0.30, -0.12), Vector3(0.0, 0.3, -0.95), 0.360, Vector3.ZERO, 1.0, 0.7)
+		"massue": return p(Vector3(-0.190, -0.120, -0.440), Vector3(0.90, 0.40, -0.14), Vector3(0.0, 0.3, -0.95), 0.120, Vector3.ZERO, 1.0, 0.7)
+	return p(Vector3(0.150, -0.110, -0.420), Vector3(-0.90, 0.42, -0.10), Vector3(-0.10, -0.10, -0.99), 0.0, Vector3.ZERO, 1.0, 0.7)
+
+
+## Le coup de recul d'un tir.
+func recule(force: float) -> void:
+	_recul = force
+
+
+## L'arbalète se baisse, la main gauche ramène la corde, puis elle remonte.
+func recharge(duree: float) -> void:
+	var r := repos()
+	lance([
+		Cle.new(0.00, _pose),
+		Cle.new(0.24 * duree, p(r.base + Vector3(-0.030, -0.050, 0.030), Vector3(-0.30, 0.92, 0.26), Vector3(-0.30, -0.16, -0.94), 0.0, Vector3(-0.8, 0.2, 0.3), 0.0)),
+		Cle.new(0.62 * duree, p(r.base + Vector3(-0.030, -0.066, 0.050), Vector3(-0.32, 0.91, 0.28), Vector3(-0.30, -0.20, -0.93), 0.0, Vector3(-1.0, 0.2, 0.4), 0.0)),
+		Cle.new(0.80 * duree, p(r.base + Vector3(0.0, -0.010, 0.0), r.manche, r.lame, 0.0, Vector3(0.3, 0.0, 0.0), 0.8)),
+		Cle.new(duree, r),
+	], duree)
+
+
+## Où la main se referme, à côté de l'axe du manche : sur la corde de l'arc, sur la poignée de devant de l'arbalète.
+func ecart(main_droite: bool) -> Vector3:
+	if famille == "arc" and main_droite:
+		return Vector3(0.0, 0.020, 0.172 + bande * ALLONGE)
+	if famille == "arbalete" and not main_droite:
+		return Vector3(0.0, 0.095, -0.270)
+	return Vector3.ZERO
+
+
+## À quelle hauteur du manche se trouve « base » : la main gauche au bout, sauf pour l'arbalète.
+func appui() -> float:
+	return GAUCHE if a_deux and famille != "arbalete" else 0.0
+
+
 ## En courant, on porte l'outil plus bas, contre soi.
 func course() -> Pose:
+	if famille == "lance":
+		return p(Vector3(-0.140, -0.245, -0.300), Vector3(0.52, 0.52, -0.68), Vector3(-0.2, 0.9, 0.3), 0.270)
+	if famille in ["arc", "arbalete"]:
+		var q := repos()
+		return Pose.new(q.base + Vector3(-0.010, -0.045, 0.035), q.manche + Vector3(0.10, 0.0, 0.10), q.lame + Vector3(-0.10, -0.25, 0.0), q.mains)
 	if a_deux:
 		return p(Vector3(-0.150, -0.222, -0.415), Vector3(0.90, 0.40, -0.14), Vector3(-0.35, 0.55, -0.76), 0.100)
 	var r := repos()
@@ -118,11 +175,20 @@ func prends(nom: String) -> void:
 	outil = nom
 	famille = nom if nom in ["arrosoir", "lampe"] else Objets.famille(nom)
 	a_deux = famille in A_DEUX_MAINS
+	vise = 0.0
+	bande = 0.0
 	range_ = false
 	_vite = 1.0
 	_choc = -1.0
 	var r := repos()
-	if a_deux:
+	if famille in ["lance", "arc", "arbalete"]:
+		lance([
+			Cle.new(0.00, Pose.new(r.base + Vector3(0.050, -0.420, 0.120), r.manche + Vector3(0.10, -0.5, -0.5), r.lame, r.mains * Vector3(1, 0, 1))),
+			Cle.new(0.24, Pose.new(r.base + Vector3(0.012, -0.060, 0.030), r.manche + Vector3(-0.04, 0.10, 0.16), r.lame, r.mains * Vector3(1, 0.4, 1), Vector3(0.5, 0.0, -0.3))),
+			Cle.new(0.40, Pose.new(r.base + Vector3(-0.004, 0.012, -0.004), r.manche, r.lame, r.mains)),
+			Cle.new(0.56, r),
+		], 0.56)
+	elif a_deux:
 		lance([
 			Cle.new(0.00, p(Vector3(0.120, -0.500, -0.250), Vector3(0.45, 0.20, -0.87), Vector3(-0.2, -0.95, -0.2), 0.02, Vector3.ZERO, 0.0)),
 			Cle.new(0.15, p(Vector3(0.060, -0.330, -0.370), Vector3(0.16, 0.93, -0.32), Vector3(-0.2, -0.3, -0.93), 0.03, Vector3(0.5, 0.0, -0.4), 0.0)),
@@ -242,7 +308,54 @@ func prepare_le_coup(dans_le_vide: bool, pres: float) -> void:
 			lance(l, 1.00)
 
 		# La hache part loin à droite, puis coupe en travers du tronc, tantôt plus haut, tantôt plus à plat.
-		"hache":
+		"lance":
+			var x := au_hasard * 0.018
+			var l: Array[Cle] = [
+				Cle.new(0.00, d),
+				Cle.new(0.11, p(Vector3(-0.085, -0.200, -0.190), Vector3(0.16, 0.16, -0.97), Vector3(-0.1, 0.99, 0.1), 0.275, Vector3(0.4, -0.5, -0.3))),
+				Cle.new(0.18, p(Vector3(-0.060 + x, -0.190, -0.110), Vector3(0.11, 0.10, -0.99), Vector3(-0.1, 0.99, 0.1), 0.280, Vector3(0.7, -0.8, -0.4), 1.0, 0.5)),
+				Cle.new(0.20, p(Vector3(-0.058 + x, -0.188, -0.105), Vector3(0.10, 0.09, -0.99), Vector3(-0.1, 0.99, 0.1), 0.280, Vector3(0.7, -0.8, -0.4), 1.0, 0.5)),
+				Cle.new(0.30, p(Vector3(-0.030 + x, -0.172, -0.540) + avance, Vector3(0.045, 0.085, -0.99), Vector3(-0.1, 0.99, 0.1), 0.170, Vector3(-1.2, 0.6, 0.3)), not dans_le_vide),
+				Cle.new(0.37, p(Vector3(-0.030 + x, -0.174, -0.550) + avance, Vector3(0.045, 0.080, -0.99), Vector3(-0.1, 0.99, 0.1), 0.165, Vector3(-0.9, 0.4, 0.2))),
+				Cle.new(0.50, p(Vector3(-0.080, -0.210, -0.330), Vector3(0.18, 0.20, -0.96), Vector3(-0.1, 0.99, 0.1), 0.240, Vector3(-0.1, 0.0, 0.0))),
+				Cle.new(0.80, r),
+			]
+			lance(l, 0.80)
+
+		"epee":
+			_revers = not _revers
+			if _revers:
+				lance([
+					Cle.new(0.00, d),
+					Cle.new(0.10, p(Vector3(0.300, -0.090, -0.390), Vector3(0.42, 0.82, 0.38), Vector3(-0.55, 0.45, -0.70), 0.0, Vector3(0.5, -1.2, -0.8))),
+					Cle.new(0.14, p(Vector3(0.310, -0.080, -0.380), Vector3(0.52, 0.76, 0.40), Vector3(-0.60, 0.45, -0.66), 0.0, Vector3(0.5, -1.3, -0.8))),
+					Cle.new(0.24, p(Vector3(0.100, -0.165, -0.560) + avance, Vector3(-0.16, 0.34, -0.93), Vector3(-0.96, -0.24, 0.08), 0.0, Vector3(-0.9, 0.7, 0.4))),
+					Cle.new(0.31, p(Vector3(-0.070, -0.225, -0.480), Vector3(-0.86, 0.02, -0.50), Vector3(-0.48, -0.20, 0.85), 0.0, Vector3(-0.7, 1.5, 0.7))),
+					Cle.new(0.43, p(Vector3(-0.060, -0.215, -0.440), Vector3(-0.90, 0.28, -0.32), Vector3(-0.30, -0.10, 0.94), 0.0, Vector3(-0.2, 0.8, 0.3))),
+					Cle.new(0.72, r),
+				], 0.72)
+			else:
+				lance([
+					Cle.new(0.00, d),
+					Cle.new(0.10, p(Vector3(-0.040, -0.110, -0.420), Vector3(-0.78, 0.60, 0.14), Vector3(0.45, 0.35, -0.82), 0.0, Vector3(0.4, 1.0, 0.6))),
+					Cle.new(0.14, p(Vector3(-0.055, -0.095, -0.410), Vector3(-0.80, 0.56, 0.22), Vector3(0.50, 0.40, -0.78), 0.0, Vector3(0.4, 1.1, 0.7))),
+					Cle.new(0.24, p(Vector3(0.110, -0.150, -0.570) + avance, Vector3(0.06, 0.30, -0.95), Vector3(0.97, -0.16, 0.0), 0.0, Vector3(-0.8, -0.6, -0.3))),
+					Cle.new(0.31, p(Vector3(0.290, -0.215, -0.470), Vector3(0.84, 0.05, -0.54), Vector3(0.52, -0.20, 0.82), 0.0, Vector3(-0.6, -1.3, -0.7))),
+					Cle.new(0.44, p(Vector3(0.290, -0.215, -0.440), Vector3(0.62, 0.66, -0.42), Vector3(-0.10, -0.40, -0.90), 0.0, Vector3(-0.1, -0.5, -0.2))),
+					Cle.new(0.72, r),
+				], 0.72)
+
+		"bolas":                            # elle tourne une fois au-dessus de l'épaule, puis elle part
+			lance([
+				Cle.new(0.00, d),
+				Cle.new(0.12, p(Vector3(0.300, 0.020, -0.360), Vector3(-0.5, -0.5, -0.7), Vector3(0.0, 0.8, -0.6), 0.0, Vector3(0.8, -0.8, -0.6))),
+				Cle.new(0.22, p(Vector3(0.290, 0.070, -0.330), Vector3(0.5, -0.6, -0.6), Vector3(0.0, 0.7, -0.7), 0.0, Vector3(1.0, -0.8, -0.6))),
+				Cle.new(0.34, p(Vector3(0.140, -0.060, -0.620), Vector3(0.0, 0.3, 0.95), Vector3(0.0, 0.95, -0.3), 0.0, Vector3(-1.2, 0.6, 0.4))),
+				Cle.new(0.50, p(Vector3(0.190, -0.260, -0.480), Vector3(0.0, 0.8, 0.6), Vector3(0.0, 0.6, -0.8), 0.0, Vector3(-0.3, 0.1, 0.0))),
+				Cle.new(0.90, r),
+			], 0.90)
+
+		"hache", "massue":
 			var h := 0.5 + 0.5 * au_hasard
 			var l: Array[Cle] = [
 				Cle.new(0.00, d),
@@ -294,7 +407,7 @@ func prepare_le_coup(dans_le_vide: bool, pres: float) -> void:
 	if a_deux:
 		var loin := []
 		for i in 3:
-			loin.append(_geste[i].pose.place(GAUCHE) * Vector3(0, 0.34, 0))
+			loin.append(_geste[i].pose.place(appui()) * Vector3(0, 0.34, 0))
 		var a: float = loin[0].distance_to(loin[1])
 		var b: float = loin[1].distance_to(loin[2])
 		_geste[1].t = _geste[2].t * clampf(a / maxf(a + b, 0.01), 0.40, 0.72)
@@ -395,7 +508,9 @@ func avance(delta: float, vue: Vue, en_l_air: float, monte: float, regard: Vecto
 	_t += delta * _vite
 
 	# 1. La pose normale : debout, ou en train de courir.
-	var fond := repos().melange(course(), vue.course)
+	var fond := repos().melange(course(), vue.course * (1.0 - vise))
+	if vise > 0.0:
+		fond = fond.melange(visee(), smoothstep(0.0, 1.0, vise))
 
 	# 2. Le geste en cours. À la fin, il se fond dans la pose normale.
 	var part := 0.0
@@ -409,7 +524,7 @@ func avance(delta: float, vue: Vue, en_l_air: float, monte: float, regard: Vecto
 	_pose = pose
 
 	# 3. Le corps : il respire, il marche, il court, il saute, et l'outil pèse son poids.
-	var calme := 1.0 - 0.75 * part
+	var calme := (1.0 - 0.75 * part) * (1.0 - 0.80 * vise)
 	var s := sin(vue.phase)
 	var c := cos(vue.phase)
 	var marche := vue.pas * (1.0 - vue.course) * calme
@@ -432,14 +547,19 @@ func avance(delta: float, vue: Vue, en_l_air: float, monte: float, regard: Vecto
 	_mou_vitesse += ((veut - _mou) * 260.0 - _mou_vitesse * 19.0) * dt
 	_mou += _mou_vitesse * dt
 	ou += saut + Vector3(0.0, vue.choc * 0.40, 0.0)
-	tourne += Vector3(_mou.x, _mou.y, _mou.y * 0.7)
+	tourne += Vector3(_mou.x, _mou.y, _mou.y * 0.7) * (1.0 - 0.75 * vise)
+	_recul = lerpf(_recul, 0.0, 1.0 - exp(-11.0 * delta))
+	ou += Vector3(0.0, 0.010, 0.060) * _recul
+	tourne.x += 0.10 * _recul
+	if famille == "arc":                    # bien tendue, les bras tremblent un peu
+		ou += Vector3(sin(_temps * 23.0), cos(_temps * 19.0), 0.0) * 0.0007 * bande
 
 	# Quelque chose juste devant nous ? On ramène l'outil contre soi pour ne pas l'enfoncer dedans.
-	var serre := clampf((0.95 if a_deux else 0.80) - vue.frappe.devant, 0.0, 0.45) * (1.0 - part)
+	var serre := clampf((0.95 if a_deux else 0.80) - vue.frappe.devant, 0.0, 0.45) * (1.0 - part) * (1.0 - 0.6 * vise)
 	ou += Vector3(0.05, -0.16, 0.55) * serre
 	tourne.x += 0.5 * serre
 
-	place = pose.place(GAUCHE if a_deux else 0.0)
+	place = pose.place(appui())
 	var pivot := Vector3(0.10, -0.22, -0.30)
 	var b := Basis.from_euler(tourne)
 	place = Transform3D(b * place.basis, b * (place.origin - pivot) + pivot + ou)
@@ -448,7 +568,7 @@ func avance(delta: float, vue: Vue, en_l_air: float, monte: float, regard: Vecto
 	if _choc > 0.0 and _t > _choc and _t < _duree:
 		var q := (_t - _choc) / _vite
 		var tremble := sin(q * 150.0) * exp(-q * 21.0)
-		var ici := place * Vector3(0, GAUCHE if a_deux else 0.0, 0)
+		var ici := place * Vector3(0, appui(), 0)
 		var axe := place.basis.x.normalized() if famille != "hache" else place.basis.x.normalized().lerp(place.basis.z, 0.3).normalized()
 		var r := Basis(axe, tremble * 0.022)
 		place = Transform3D(r * place.basis, r * (place.origin - ici) + ici + Vector3(0.0, 0.0035, 0.002) * tremble)

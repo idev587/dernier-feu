@@ -38,18 +38,24 @@ const OBJECTIFS := [
 	["Tresse une corde  (B)", "fabriquer_corde", 1],
 	["Construis un rouet et tisse du tissu", "fabriquer_tissu", 1],
 	["Couds-toi un chapeau, et mets-le  (clic droit)", "habit", 1],
+	["Frappe un arbre à la pioche : il donne des branchages", "branchage", 20],
+	["Fabrique une lance : les raptors rôdent loin de ton arrivée", "fabriquer_lance", 1],
+	["Abats un raptor  (clic droit : parer)", "chasse_raptor", 1],
 	["Fabrique une pelle et creuse de l'argile près de l'eau", "argile", 8],
 	["Cuis un pain au feu de camp  (3 gerbes de blé)", "fabriquer_pain", 1],
 	["Suis une colonne de lumière et ouvre un colis", "balise", 1],
 	["Explore l'île : trouve 4 lieux  (M : la carte)", "lieu", 4],
 	["Lis un vieux carnet, posé sur des pierres", "carnet", 1],
 	["Construis un four", "four", 1],
+	["Fabrique un arc  (clic droit : viser, R : changer de flèche)", "fabriquer_arc", 1],
 	["Cuis des briques dans ton four", "fabriquer_brique", 1],
 	["Trouve du minerai de fer dans les montagnes  (pioche)", "minerai", 10],
 	["Fonds des lingots de fer dans ton four", "lingot", 5],
 	["Construis un établi", "etabli", 1],
 	["Fabrique un outil en fer à l'établi", "outil_en_fer", 1],
 	["Meuble ta chambre, et réveille-toi bien reposé", "bien_repose", 1],
+	["Assomme un raptor (massue, flèches au narcotique), puis donne-lui de la viande  (E)", "apprivoiser_raptor", 1],
+	["Mets-lui une selle et monte dessus  (E)", "monter", 1],
 	["Construis une forge, et fais de l'acier", "fabriquer_acier", 1],
 	["Plonge et ouvre une huître au fond de l'eau  (C pour descendre)", "coquillage", 1],
 	["Cuisine un vrai plat dans une marmite", "plat_de_marmite", 1],
@@ -227,6 +233,7 @@ func installe(monde_: Node3D) -> void:
 	joueur.plonge_dans.connect(func(vitesse: float) -> void: Sons.joue_ici(self, "plouf", clampf(-13.0 + vitesse * 1.6, -13.0, 2.0)))
 	joueur.decolle.connect(func(oui: bool) -> void:
 		tableau.dit("Tu voles : Espace monte, Ctrl descend, Maj va vite  (P pour arrêter)" if oui else "Tu ne voles plus"))
+	joueur.descend_de_monture.connect(betes.descends)
 	vie.blesse.connect(func(combien: float, cause: String) -> void:
 		if cause == "chute":
 			vue.tremble(clampf(combien / 40.0, 0.3, 1.0))
@@ -275,6 +282,7 @@ func _process(delta: float) -> void:
 	temps += delta
 	ble.suis(joueur.global_position)
 	previens()
+	la_viande_s_abime(delta)
 	brule_la_torche(delta)
 	regarde_autour(delta)
 	if Journee.jours != _jour:
@@ -290,7 +298,7 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------- gagner quelque chose
-const COMPTES := ["argile", "pierre", "fibre", "silex", "minerai", "etoile"]
+const COMPTES := ["branchage", "argile", "pierre", "fibre", "silex", "minerai", "etoile"]
 
 ## Ce qu'on récolte jaillit, puis vole jusqu'au sac ; le compte monte quand ça arrive. Rend ce qu'on a vraiment gagné.
 ## fort : c'était un point faible. tresor : le nombre est exact (trouvaille, graines), les bonus ne comptent pas.
@@ -376,6 +384,10 @@ func regarde_autour(delta: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if joueur == null or joueur.fige or batir.ouvert or not Touches.en_jeu():
 		return
+	if joueur.monture != null:               # en selle, les mains tiennent la selle
+		if e.is_action_pressed("manger"):
+			fenetre.ouvre_une_bete((joueur.monture as Predateur).a)
+		return
 	for i in Inventaire.BARRE:
 		if e.is_action_pressed("barre_%d" % (i + 1)):
 			utilise(i)
@@ -397,6 +409,8 @@ func _unhandled_input(e: InputEvent) -> void:
 func ouvre_devant() -> bool:
 	var r := recolte
 	r.cherche(0.3)
+	if r.cible.get("quoi", "") == "bete" and is_instance_valid(r.cible.bete) and not r.cible.bete.a.a_nous and r.cible.bete.a.endormie > 0.0:
+		return betes.rendors(r.cible.bete.a)
 	if r.cible.get("quoi", "") in ["piece", "site"] or r.cible.get("quoi", "") == "bete" and is_instance_valid(r.cible.bete) and r.cible.bete.a.a_nous:
 		if r.cible.quoi == "bete":
 			fenetre.ouvre_une_bete(r.cible.bete.a)
@@ -426,6 +440,9 @@ func utilise(i: int) -> void:
 		return
 	match Objets.genre(c.quoi):
 		Objets.Genre.OUTIL:
+			if joueur.monture != null:
+				tableau.dit("Descends d'abord  (E)")
+				return
 			if i >= Inventaire.BARRE:
 				i = met_dans_la_barre(i)
 			inventaire.choisit(i)
@@ -573,6 +590,32 @@ func brule_la_torche(delta: float) -> void:
 		inventaire.use()
 
 
+const CRUES := ["viande", "volaille", "viande_noble"]
+var _pourrit := 70.0
+
+## Dans le sac, la viande crue tourne peu à peu. Dans un coffre, au froid de l'ombre, elle se garde.
+func la_viande_s_abime(delta: float) -> void:
+	_pourrit -= delta
+	if _pourrit > 0.0:
+		return
+	_pourrit = 70.0
+	var n := 0
+	for c in inventaire.sac.cases:
+		if c != null and c.quoi in CRUES:
+			var k := mini(maxi(1, roundi(c.combien * 0.07)), c.combien)
+			c.combien -= k
+			n += k
+	if n == 0:
+		return
+	for i in inventaire.sac.cases.size():
+		if inventaire.sac.cases[i] != null and inventaire.sac.cases[i].combien <= 0:
+			inventaire.sac.cases[i] = null
+	inventaire.sac.ajoute("viande_avariee", n)
+	if not fait.has("viande_abimee"):
+		fait.viande_abimee = 1
+		tableau.dit("La viande crue s'abîme dans le sac : cuis-la, sèche-la, ou range-la dans un coffre")
+
+
 func previens() -> void:
 	if Journee.heure > 18.9 and Journee.heure < 19.4 and _soir != Journee.jours:
 		_soir = Journee.jours
@@ -678,6 +721,8 @@ func arrose_autour(seau: Dictionary) -> bool:
 var _assise: Piece = null
 
 func assois(p: Piece) -> void:
+	if joueur.monture != null:
+		betes.descends()
 	_assise = p
 	joueur.vol = false
 	tableau.dit("Tu te reposes  ·  avance pour te lever")
@@ -745,7 +790,17 @@ func meurt(cause: String) -> void:
 	fenetre.ferme()
 	plan.ferme()
 	batir.ouvre(false)
+	if joueur.monture != null:
+		betes.descends()
+	joueur.crochet = Vector3.INF
 	joueur.fige = true
+	_totem = totem_pret()
+	if _totem != null:                      # le totem nous ramène avec tout ce qu'on porte
+		inventaire.choisi = -1
+		inventaire.sac.change.emit()
+		ecran_de_mort.montre(cause, true)
+		enregistre()
+		return
 	var garde := inventaire.sac.cases.filter(func(c: Variant) -> bool: return c != null)
 	inventaire.sac.cases.fill(null)
 	inventaire.choisi = -1
@@ -755,6 +810,15 @@ func meurt(cause: String) -> void:
 		pose_un_sac(garde)
 	ecran_de_mort.montre(cause)
 	enregistre()
+
+
+var _totem: Piece = null
+
+func totem_pret() -> Piece:
+	for p in batiments.libres:
+		if p.quoi == "totem" and p.charge >= 1.0:
+			return p
+	return null
 
 
 ## Ce que montre la boussole : [signe, où, couleur].
@@ -801,6 +865,8 @@ func dort(p: Piece) -> void:
 	if endormi:
 		return
 	endormi = true
+	if joueur.monture != null:
+		betes.descends()
 	if p != null:
 		lit = p
 	var sieste := p == null and Journee.heure > Journee.LEVER and Journee.heure < 18.8
@@ -904,12 +970,18 @@ func revient() -> void:
 	var ou := Carte.arrivee + Vector3.UP * 0.1
 	if is_instance_valid(lit):
 		ou = lit.global_position + Vector3.UP * 0.75
+	if is_instance_valid(_totem):
+		ou = _totem.global_transform * Vector3(0, 0.4, -1.3)
+		_totem.charge = 0.0
+	_totem = null
 	vie.renait()
 	va(ou)
 	joueur.fige = false
 
 
-func va(ou: Vector3) -> void:
+func va(ou: Vector3, en_selle := false) -> void:
+	if joueur.monture != null and not en_selle:
+		betes.descends()
 	joueur.global_position = ou
 	joueur.velocity = Vector3.ZERO
 	joueur.glisse = Vector3.ZERO

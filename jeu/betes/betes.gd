@@ -52,7 +52,7 @@ func _ready() -> void:
 
 ## Charge tout d'avance, pendant l'écran de chargement : pas de saccade devant la première vache.
 static func prepare() -> void:
-	for n: String in ["vache", "taureau", "veau", "poule", "coq", "poussin"]:
+	for n: String in ["vache", "taureau", "veau", "poule", "coq", "poussin", "raptor"]:
 		Peaux.gestes(n)
 		Peaux.modele(n).free()
 
@@ -88,6 +88,31 @@ func seme_les_troupeaux() -> void:
 			t.graine = h.randi()
 			troupeaux.append(t)
 			faits += 1
+	# Les bandes de raptors viennent après : les autres troupeaux gardent leur numéro d'une version à l'autre.
+	h.seed = 777
+	var bandes := 0
+	for essai in 30000:
+		if bandes >= 17:
+			break
+		var x := h.randf_range(-1150, 1150)
+		var z := h.randf_range(-1150, 1150)
+		if bandes == 0:                                    # la première, pas trop loin : on finit toujours par en croiser un
+			var angle := h.randf() * TAU
+			x = Carte.arrivee.x + cos(angle) * h.randf_range(250, 330)
+			z = Carte.arrivee.z + sin(angle) * h.randf_range(250, 330)
+		if not convient_aux_raptors(x, z):
+			continue
+		var ici := Vector3(x, Carte.hauteur(x, z), z)
+		if troupeaux.any(func(t: Troupeau) -> bool: return t.centre.distance_to(ici) < (190.0 if t.espece == "raptor" else 45.0)):
+			continue
+		var t := Troupeau.new()
+		t.numero = troupeaux.size()
+		t.espece = "raptor"
+		t.centre = ici
+		t.combien = 1 if bandes == 0 else h.randi_range(1, 3)
+		t.graine = h.randi()
+		troupeaux.append(t)
+		bandes += 1
 
 
 ## Une lisière ou une clairière : un peu d'arbres, pas trop de pente, au sec.
@@ -115,6 +140,9 @@ func eveille(t: Troupeau) -> void:
 		a.troupeau = t.numero
 		a.sexe = "m" if i == 0 and (t.espece == "poule" or t.combien > 3) else "f"
 		a.age = 1.0 if i < 3 or h.randf() > 0.34 else h.randf_range(0.05, 0.6)
+		if t.espece == "raptor":
+			a.age = 1.0
+			a.sexe = "f" if h.randf() < 0.5 else "m"
 		if a.petit():
 			a.sexe = "f" if h.randf() < 0.6 else "m"
 		a.genes = Especes.genes(t.espece, h)
@@ -126,7 +154,7 @@ func eveille(t: Troupeau) -> void:
 		a.confiance = t.confiances.get(i, 0.0)
 		for essai in 8:
 			var angle := h.randf() * TAU
-			var d := sqrt(h.randf()) * (13.0 if t.espece == "vache" else 6.0)
+			var d := sqrt(h.randf()) * (13.0 if t.espece == "vache" else 9.0 if t.espece == "raptor" else 6.0)
 			a.place = t.centre + Vector3(cos(angle), 0, sin(angle)) * d
 			if praticable(a.place, null):
 				break
@@ -240,9 +268,9 @@ func praticable(p: Vector3, b: Bete) -> bool:
 		return b == null or b.a.enclos == null or b.a.ordre == "suis" or b.a.enclos.contient(p)
 	var h := Carte.hauteur(p.x, p.z)
 	var petite := b != null and b.a.espece == "poule"
-	if Carte.eau(p.x, p.z) > h + (0.12 if petite else 0.40):
+	if Carte.eau(p.x, p.z) > h + (0.12 if petite else 0.90 if b is Predateur else 0.40):
 		return false
-	if Carte.normale(p.x, p.z).y < 0.78 or Carte.bouche(p.x, p.z):
+	if Carte.normale(p.x, p.z).y < (0.70 if b is Predateur else 0.78) or Carte.bouche(p.x, p.z):
 		return false
 	return b == null or not b.a.a_nous or b.a.enclos == null or b.a.ordre == "suis" or b.a.enclos.contient(p) or not b.a.enclos.contient(b.global_position)
 
@@ -270,7 +298,7 @@ func chemin_vers_le_joueur(b: Bete) -> Vector3:
 	var j := partie.joueur.global_position
 	var ici := b.global_position
 	if ici.distance_to(j) < 16.0:
-		var q := PhysicsRayQueryParameters3D.create(ici + Vector3.UP * (0.6 if b.a.espece == "vache" else 0.2), j + Vector3.UP * 0.7, 1, [b.get_rid(), partie.joueur.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(ici + Vector3.UP * (0.6 if b.a.espece != "poule" else 0.2), j + Vector3.UP * 0.7, 1, [b.get_rid(), partie.joueur.get_rid()])
 		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			return j
 	var pres := 0
@@ -328,6 +356,10 @@ func vis(s: float) -> void:
 			continue
 		if a.endormie > 0.0:
 			a.endormie = maxf(a.endormie - s, 0.0)
+			if a.endormie <= 0.0 and a.bete != null:
+				a.bete.leve_toi()
+		else:
+			a.torpeur = maxf(a.torpeur - 1.6 * s, 0.0)
 		a.bete_calme = maxf(a.bete_calme - s, 0.0)
 		a.vie = minf(a.vie + (0.6 if a.faim > 30.0 or not a.a_nous else 0.1) * s, a.vie_max())
 		if a.a_nous:
@@ -629,10 +661,10 @@ func marie() -> void:
 	if miens.size() >= MAXI:
 		return
 	for a in miens:
-		if a.espece != "vache" or not pret_pour_un_petit(a) or a.sexe != "f" or a.porte >= 0.0:
+		if a.espece == "poule" or not pret_pour_un_petit(a) or a.sexe != "f" or a.porte >= 0.0:
 			continue
 		for b in miens:
-			if b.espece != "vache" or b.sexe != "m" or not pret_pour_un_petit(b) or not (a.enclos != null and a.enclos == b.enclos or a.place.distance_to(b.place) < 12.0):
+			if b.espece != a.espece or b.sexe != "m" or not pret_pour_un_petit(b) or not (a.enclos != null and a.enclos == b.enclos or a.place.distance_to(b.place) < 12.0):
 				continue
 			if a.enclos != null and a.enclos.serre:
 				continue
@@ -675,7 +707,7 @@ func pourquoi_pas(a: Animal) -> String:
 		return "Pas assez de place pour un petit de plus"
 	var autre := animaux.any(func(b: Animal) -> bool: return b.a_nous and b.espece == a.espece and b.sexe != a.sexe and not b.petit() and not b.en_caisse and (a.enclos != null and b.enclos == a.enclos or b.place.distance_to(a.place) < 13.0))
 	if not autre:
-		return "Il lui faut %s dans le même enclos" % {"vachef": "un taureau", "vachem": "une vache", "poulef": "un coq", "poulem": "une poule"}[a.espece + a.sexe]
+		return "Il lui faut %s dans le même enclos" % {"vachef": "un taureau", "vachem": "une vache", "poulef": "un coq", "poulem": "une poule", "raptorf": "un mâle", "raptorm": "une femelle"}[a.espece + a.sexe]
 	return "Pond des œufs fécondés : laisse-les au nid" if a.espece == "poule" and a.sexe == "f" else "Prête à avoir un petit" if a.sexe == "f" else "Prêt à avoir des petits"
 
 
@@ -683,7 +715,7 @@ func nait(espece: String, genes: Dictionary, ou: Vector3, mere: Animal) -> Anima
 	var a := Animal.new()
 	a.numero = nouveau_numero()
 	a.espece = espece
-	a.sexe = "f" if randf() < (0.56 if espece == "vache" else 0.72) else "m"
+	a.sexe = "f" if randf() < {"vache": 0.56, "raptor": 0.5}.get(espece, 0.72) else "m"
 	a.genes = genes
 	a.age = 0.0
 	a.a_nous = true
@@ -705,7 +737,7 @@ func nait(espece: String, genes: Dictionary, ou: Vector3, mere: Animal) -> Anima
 	partie.a_fait("naissance")
 	partie.tableau.annonce("%s est né%s !" % [a.nom, "e" if a.sexe == "f" else ""], "Un petit %s%s  ·  E : t'en occuper, il s'attachera à toi" % [a.genre().to_lower(), " doré, comme on n'en voit jamais" if a.genes.or else ""], true)
 	if loin_de(a.place) < 40.0:
-		Sons.joue(self, "veau" if espece == "vache" else "piou", a.place + Vector3.UP * 0.4, 0.0, 1.05, 9.0)
+		Sons.joue(self, {"vache": "veau", "poule": "piou"}.get(espece, "raptor_cri"), a.place + Vector3.UP * 0.4, 0.0, 1.05, 9.0)
 	return a
 
 
@@ -828,7 +860,10 @@ func sortent() -> void:
 func texte(b: Bete) -> Array:
 	var a := b.a
 	if a.morte:
-		return ["Récupérer" if a.repos > 1.0 else "", ""]
+		return ["Dépecer" if a.repos > 1.0 else "", "hache : plus de cuir  ·  pioche : plus de viande" if a.repos > 1.0 and a.espece != "poule" else ""]
+	if a.a_nous and a.espece == "raptor" and not a.petit():
+		var dit := a.plainte()
+		return ["Monter sur %s" % a.s_appelle() if a.selle != "" else "S'occuper de %s" % a.s_appelle(), "F : sa fiche" if a.selle != "" and dit == "" else dit if dit != "" else "Il lui faut une selle"]
 	if a.a_nous:
 		if partie.inventaire.outil() == "seau" and a.espece == "vache" and a.sexe == "f" and not a.petit():
 			return ["Traire %s" % a.s_appelle(), "%d %% de lait" % int(a.lait * 100.0) if a.va_bien() else a.plainte()]
@@ -837,7 +872,9 @@ func texte(b: Bete) -> Array:
 	var quoi := a_a_manger(a)
 	var part := "confiance : %d %%" % int(a.confiance * 100.0)
 	if a.endormie > 0.0:
-		return ["Nourrir : %s" % Objets.nom(quoi).to_lower() if quoi != "" else a.s_appelle() + " endormie" if a.sexe == "f" else a.s_appelle() + " endormi", part + "  ·  dort encore %d s" % int(a.endormie) if quoi != "" else "aime " + a.fiche().prefere]
+		return ["Nourrir : %s" % Objets.nom(quoi).to_lower() if quoi != "" else a.s_appelle() + " endormie" if a.sexe == "f" else a.s_appelle() + " endormi", part + "  ·  dort encore %d s  ·  F : narcotique" % int(a.endormie) if quoi != "" else "aime " + a.fiche().prefere]
+	if a.espece == "raptor":
+		return ["Raptor", "Assomme-le : massue, ou flèches au narcotique" if a.torpeur < 1.0 else "torpeur : %d %%" % int(100.0 * a.torpeur / seuil(a))]
 	if b._mache > 0.0:
 		return [a.s_appelle(), part + "  ·  attends, %s mâche" % ("elle" if a.sexe == "f" else "il")]
 	return ["Donner : %s" % Objets.nom(quoi).to_lower() if quoi != "" else a.s_appelle(), part if quoi != "" else "aime " + a.fiche().prefere]
@@ -850,8 +887,12 @@ func agit(b: Bete) -> void:
 	elif a.a_nous:
 		if partie.inventaire.outil() == "seau" and a.espece == "vache" and a.sexe == "f" and not a.petit():
 			trait_(a)
+		elif b is Predateur and a.selle != "" and not a.petit():
+			monte_sur(b)
 		else:
 			partie.fenetre.ouvre_une_bete(a)
+	elif a.espece == "raptor" and a.endormie <= 0.0:
+		partie.tableau.dit("Il faut d'abord l'assommer")
 	else:
 		var quoi := a_a_manger(a)
 		if quoi == "":
@@ -903,7 +944,7 @@ func nourris(a: Animal, quoi: String) -> void:
 	var bon: Array = a.fiche().mange[quoi]
 	a.faim = minf(a.faim + bon[0], 100.0)
 	if b != null:
-		Sons.joue(self, "arrache" if a.espece == "vache" else "cot", b.global_position + Vector3.UP * 0.5, 0.0, 1.0, 5.0)
+		Sons.joue(self, {"vache": "arrache", "poule": "cot"}.get(a.espece, "mache"), b.global_position + Vector3.UP * 0.5, 0.0, 1.0, 5.0)
 	if a.a_nous:
 		a.joie = minf(a.joie + 0.03, 1.0)
 		partie.avis.dit(quoi, "donné")
@@ -912,7 +953,7 @@ func nourris(a: Animal, quoi: String) -> void:
 	a.confiance += bon[1] * (1.35 if dort else 1.0) * (1.15 if bruit() == 2 else 1.0) * (0.6 if a.genes.or else 1.0)
 	a.bete_calme = 25.0
 	if b != null:
-		b._mache = 2.2 if dort or a.espece == "poule" else 3.6
+		b._mache = 5.0 if a.espece == "raptor" else 2.2 if dort or a.espece == "poule" else 3.6
 		b._alerte = 0.0
 		if not dort:
 			b.but = Vector3.INF
@@ -920,7 +961,7 @@ func nourris(a: Animal, quoi: String) -> void:
 			b.etat = "occupe"
 			b._suite = "repos"
 			b.reste = b._mache
-			b.joue("auge" if a.espece == "vache" else "picore", 0.3)
+			b.joue(b.mord_dedans(), 0.3)
 	partie.tableau.montre_la_solidite(clampf(a.confiance, 0.0, 1.0))
 	if a.confiance >= 1.0:
 		apprivoise(a)
@@ -932,6 +973,7 @@ func apprivoise(a: Animal) -> void:
 	a.a_nous = true
 	a.confiance = 1.0
 	a.endormie = 0.0
+	a.torpeur = 0.0
 	a.nom = un_nom(a)
 	a.faim = maxf(a.faim, 60.0)
 	a.soif = maxf(a.soif, 60.0)
@@ -943,6 +985,7 @@ func apprivoise(a: Animal) -> void:
 	partie.a_fait("apprivoiser_" + a.espece)
 	coeurs(a)
 	if a.bete != null:
+		a.bete.leve_toi()
 		a.bete.plus_rien()
 		a.bete.crie(0.0)
 	partie.tableau.annonce("%s est à toi !" % a.nom, "%s  ·  %s  ·  %s te suit. E : t'en occuper" % [a.genre(), a.genes.race, "elle" if a.sexe == "f" else "il"])
@@ -1046,6 +1089,8 @@ func met_en_caisse(a: Animal) -> bool:
 		a.enclos.serre = a.enclos.besoin() > a.enclos.aire() * 1.02
 		a.enclos = null
 	a.en_caisse = true
+	if partie.joueur.monture != null and partie.joueur.monture == a.bete:
+		descends()
 	if a.bete != null:
 		a.bete.queue_free()
 		a.bete = null
@@ -1061,7 +1106,7 @@ func ouvre_la_caisse(i: int) -> void:
 	var c: Dictionary = partie.inventaire.sac.cases[i]
 	var a := par_numero(c.get("etat", -1))
 	var j := partie.joueur
-	var ou := j.global_position + Basis(Vector3.UP, j.orientation) * Vector3.FORWARD * (2.9 if a != null and a.espece == "vache" else 1.5)
+	var ou := j.global_position + Basis(Vector3.UP, j.orientation) * Vector3.FORWARD * (2.9 if a != null and a.espece != "poule" else 1.5)
 	if j.nage or j.vol or not Carte.hauteurs.is_empty() and Carte.eau(ou.x, ou.z) > Carte.hauteur(ou.x, ou.z) + 0.2:
 		partie.tableau.dit("Pas ici : trouve un endroit sec et plat")
 		return
@@ -1128,7 +1173,7 @@ func pose_un_appat(i: int) -> void:
 					return
 				appats.erase(n)
 				n.queue_free()
-				mieux.fait("broute" if mieux.a.espece == "vache" else "picore")
+				mieux.fait("broute" if mieux.a.espece == "vache" else mieux.mord_dedans())
 				mieux.reste = 3.0
 				get_tree().create_timer(3.0, false).timeout.connect(func() -> void: endors(mieux.a, 150.0)))
 			get_tree().create_timer(14.0, false).timeout.connect(func() -> void:
@@ -1140,16 +1185,17 @@ func endors(a: Animal, secondes: float) -> void:
 	if a.morte or a.a_nous:
 		return
 	a.endormie = maxf(a.endormie, secondes)
+	a.torpeur = 0.0
 	if a.bete != null:
 		a.bete._suite = "repos"
 		a.bete.etat = "repos"
+		if a.bete is Predateur:
+			a.bete.couche_toi()
 	partie.a_fait("endormir")
 	partie.tableau.dit("%s s'endort : approche-toi et nourris-%s" % [a.genre(), "la" if a.sexe == "f" else "le"])
 
 
 # ---------------------------------------------------------------- frapper
-const DEGATS := {"": 7.0, "hache": 20.0, "pioche": 17.0, "faucille": 15.0, "pelle": 14.0, "flambeau": 9.0}
-
 func frappe(b: Bete, ou: Vector3, sens: Vector3) -> void:
 	var a := b.a
 	if a.morte:
@@ -1159,30 +1205,87 @@ func frappe(b: Bete, ou: Vector3, sens: Vector3) -> void:
 		partie.tableau.dit("C'est %s, %s est à toi" % [a.nom, "elle" if a.sexe == "f" else "il"])
 		return
 	var outil := partie.inventaire.outil()
-	var fort: float = DEGATS.get(Objets.famille(outil), 8.0) * (1.7 if outil.ends_with("_fer") or outil == "machette" else 2.4 if outil.ends_with("_acier") else 3.2 if outil.ends_with("_etoile") else 1.0)
-	a.vie -= fort * (1.0 + 0.05 * partie.progres.dons.get("force", 0))
-	a.confiance = maxf(a.confiance - 0.25, 0.0)
-	a.endormie = 0.0 if a.endormie < 20.0 else a.endormie - 20.0
-	Sons.joue(self, "coup", ou, 1.0, 0.85)
-	Effets.poussiere_de_pose(partie.monde, ou, 0.18)
+	var c := Armes.coup(outil)
+	if outil == "epee_feu":
+		b.brule = 4.0
+	touche(b, ou, sens, c[0] * Armes.ardeur(partie) * partie.inventaire.rendement(), c[1])
+
+
+## Elle reçoit un coup, une flèche, des dents. de : qui a fait ça.
+func touche(b: Bete, ou: Vector3, sens: Vector3, mal: float, torpeur := 0.0, de_loin := false, de: Node3D = null) -> void:
+	var a := b.a
+	var nous := de == null
+	if a.morte or a.a_nous and nous:
+		return
+	var local := b.global_transform.affine_inverse() * ou
+	var tete: bool = nous and a.espece != "poule" and local.z < -a.fiche().devant * a.taille() * 0.55 and local.y > 1.0 * a.taille()
+	if tete:                                                 # en pleine tête
+		mal *= 1.8
+		torpeur *= 1.5
+	a.vie -= mal
+	if nous and mal > 12.0 * (1.8 if tete else 1.0):
+		a.confiance = maxf(a.confiance - 0.25, 0.0)
+	var poing := nous and not de_loin and not Armes.est_une_arme(partie.inventaire.outil()) and partie.inventaire.outil() == ""
+	Sons.joue(self, "coup" if poing else "chair", ou, 1.0, 0.85 if poing else randf_range(0.92, 1.05))
+	Effets.sang(partie.monde, ou, -sens, 5 if poing else 12)
 	if a.espece == "poule":
 		Effets.feuilles(partie.monde, ou, Vector3.ONE * 0.12, "bouleau", 5, 1.4)
-	partie.tableau.montre_la_solidite(clampf(a.vie / a.vie_max(), 0.0, 1.0))
+	if nous:
+		partie.tableau.montre_la_solidite(clampf(a.vie / a.vie_max(), 0.0, 1.0))
+		partie.chiffres.degats(mal, ou, tete)
+		chassee = a
+		_chassee_fin = Partie.temps + 12.0
 	if a.vie <= 0.0:
-		meurt(a)
+		meurt(a, nous or de is Predateur and (de as Predateur).a.a_nous)
+		return
+	if torpeur > 0.0 and not a.a_nous:
+		if a.endormie > 0.0:
+			a.endormie = minf(a.endormie + torpeur * 0.5, 240.0)
+		else:
+			a.torpeur += torpeur * (1.0 if nous else 0.0)
+			if nous:
+				partie.chiffres.mot("torpeur %d %%" % mini(int(100.0 * a.torpeur / seuil(a)), 100), ou, Color(0.78, 0.62, 1.0))
+			if a.torpeur >= seuil(a):
+				endors(a, 130.0)
+				Effets.etincelles(partie.monde, ou, Vector3.UP, 8, Color(0.62, 0.45, 0.95))
+				return
+	elif a.endormie > 0.0:
+		a.endormie = maxf(a.endormie - 25.0, 0.0)
+	if a.endormie > 0.0:
+		return
+	if b is Predateur:
+		(b as Predateur).blesse(de if de != null else partie.joueur)
+		if not (b as Predateur).monte and randf() < 0.6:
+			b.crie(0.0)
 		return
 	b.crie(0.0)
-	if a.sexe == "m" and a.espece == "vache" and not a.petit():
+	if a.sexe == "m" and a.espece == "vache" and not a.petit() and nous and not de_loin:
 		b._colere = 14.0
-		if b._colere > 13.0:
-			partie.tableau.dit("Le taureau est furieux : écarte-toi !")
+		partie.tableau.dit("Le taureau est furieux : écarte-toi !")
 	else:
-		b._menace = ou - sens
+		b._menace = ou - sens * (6.0 if de_loin else 1.0)
 	alerte(b, ou)
 
 
-func meurt(a: Animal) -> void:
-	a.repos = 120.0
+## La torpeur qu'il faut pour l'endormir.
+func seuil(a: Animal) -> float:
+	return a.fiche().get("torpeur", 90.0 if a.espece == "vache" else 15.0) * a.taille() * (0.5 if a.petit() else 1.0)
+
+
+func meurt(a: Animal, par_nous := true) -> void:
+	if a.morte:
+		return
+	a.repos = 150.0
+	a.endormie = 0.0
+	if partie.joueur.monture != null and partie.joueur.monture == a.bete:
+		descends()
+		partie.joueur.velocity = Vector3.UP * 3.0
+	if par_nous and not a.a_nous and a.espece == "raptor":
+		partie.a_fait("chasse_raptor")
+		partie.serie.reussi = true
+		partie.serie.cherche_un_tresor("raptor", a.place + Vector3.UP, Vector3.UP)
+	if a.a_nous and not par_nous:
+		partie.tableau.annonce("%s est mort%s" % [a.nom, "e" if a.sexe == "f" else ""], "")
 	if a.bete != null:
 		a.bete.crie(0.0)
 		a.bete.meurs()
@@ -1199,8 +1302,13 @@ func recupere(a: Animal) -> void:
 		return
 	a.repos = 0.9
 	var ou := a.place + Vector3.UP * 0.5
+	var famille := Objets.famille(partie.inventaire.outil())
+	if a.selle != "":
+		partie.gagne(a.selle, 1, ou)
+		a.selle = ""
 	for g: Array in a.fiche().butin:
-		partie.gagne(g[0], maxf(randi_range(g[1], g[2]) * a.taille() * (0.4 if a.petit() else 1.0), 1.0), ou)
+		var plus := 1.6 if famille == "pioche" and g[0] in ["viande", "volaille"] or famille == "hache" and g[0] in ["cuir", "plume"] else 1.0
+		partie.gagne(g[0], maxf(plus * randi_range(g[1], g[2]) * a.taille() * (0.4 if a.petit() else 1.0), 1.0), ou)
 	Sons.joue(self, "pop_doux", ou, 3.0)
 	partie.a_fait("chasse")
 
@@ -1210,7 +1318,7 @@ func disparait(a: Animal) -> void:
 	if a.bete != null:
 		var b := a.bete
 		a.bete = null
-		Effets.poussiere_de_pose(partie.monde, b.global_position + Vector3.UP * 0.2, 1.0 if a.espece == "vache" else 0.3)
+		Effets.poussiere_de_pose(partie.monde, b.global_position + Vector3.UP * 0.2, 1.0 if a.espece != "poule" else 0.3)
 		b.queue_free()
 
 
@@ -1230,12 +1338,12 @@ func coeurs(a: Animal) -> void:
 	if a.bete == null:
 		return
 	var image: Texture2D = load("res://interface/signes/coeur.svg")
-	var haut := 1.75 * a.taille() if a.espece == "vache" else 0.5 * a.taille()
+	var haut := 1.75 * a.taille() if a.espece != "poule" else 0.5 * a.taille()
 	for i in 5:
 		var s := Sprite3D.new()
 		s.texture = image
 		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		s.pixel_size = (0.0030 if a.espece == "vache" else 0.0016)
+		s.pixel_size = (0.0030 if a.espece != "poule" else 0.0016)
 		s.modulate = Color(0.95, 0.30, 0.36, 0.0)
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(s)
@@ -1253,16 +1361,16 @@ func coeurs(a: Animal) -> void:
 ## Où trouver sa première poule, puis sa première vache : la boussole montre le troupeau le plus proche, jusqu'à ce qu'on en ait une.
 func guide() -> Array:
 	var l := []
-	for espece: String in ["poule", "vache"]:
+	for espece: String in ["poule", "vache", "raptor"]:
 		if partie.fait.has("apprivoiser_" + espece):
 			continue
 		if not partie.fait.has("guide_" + espece):
-			if partie.objectif_en_cours() != ("apprivoiser" if espece == "poule" else "apprivoiser_vache"):
+			if partie.objectif_en_cours() != {"poule": "apprivoiser", "vache": "apprivoiser_vache", "raptor": "apprivoiser_raptor"}[espece]:
 				continue
 			partie.fait["guide_" + espece] = 1
 		var t := troupeau_proche(espece, partie.joueur.global_position)
 		if t != null:
-			l.append([espece, t.centre, Color(1, 0.96, 0.86)])
+			l.append([espece, t.centre, Color(1, 0.96, 0.86) if espece != "raptor" else Color(1.0, 0.55, 0.42)])
 	return l
 
 
@@ -1284,7 +1392,7 @@ func signes() -> Array:
 	var l := []
 	for t in troupeaux:
 		if t.vu and t.partis.size() < t.combien:
-			l.append([t.espece, t.centre, Color(1, 0.96, 0.86, 0.92)])
+			l.append([t.espece, t.centre, Color(1, 0.96, 0.86, 0.92) if t.espece != "raptor" else Color(1.0, 0.48, 0.36, 0.95)])
 	var vus := []
 	for a in a_nous():
 		if a.en_caisse or vus.any(func(p: Array) -> bool: return p[0] == a.espece and p[1].distance_to(a.place) < 40.0):
@@ -1338,3 +1446,200 @@ func caisse_quelque_part(n: int) -> bool:
 			if c != null and c.quoi == "caisse_pleine" and c.get("etat", -1) == n:
 				return true
 	return false
+
+
+# ---------------------------------------------------------------- les raptors
+var chassee: Animal = null              # la bête sauvage qu'on vient de frapper : nos raptors nous aident
+var _chassee_fin := 0.0
+
+func est_un_raptor(b: Node) -> bool:
+	return b is Predateur
+
+
+## Les autres de sa bande, tout près.
+func bande(b: Predateur) -> Array[Predateur]:
+	var l: Array[Predateur] = []
+	for a in animaux:
+		if a.bete is Predateur and a.bete != b and not a.a_nous and not a.morte and not b.a.a_nous and a.troupeau == b.a.troupeau and a.bete.global_position.distance_to(b.global_position) < 55.0:
+			l.append(a.bete)
+	return l
+
+
+## Une vache ou une poule sauvage à sa portée.
+func proie_pour(b: Predateur) -> Bete:
+	var mieux: Bete = null
+	var d := 42.0
+	for a in animaux:
+		if a.bete != null and a.espece != "raptor" and not a.a_nous and not a.morte:
+			var e := a.bete.global_position.distance_to(b.global_position)
+			if e < d:
+				d = e
+				mieux = a.bete
+	return mieux
+
+
+## Qui attaquer pour nous défendre : ce qui nous chasse, ou ce qu'on vient de frapper.
+func ennemi_pour(b: Predateur, rayon := 34.0) -> Node3D:
+	if b.a.petit() or b.a.vie < b.a.vie_max() * 0.15:
+		return null
+	var mieux: Bete = null
+	var d := rayon
+	for a in animaux:
+		if a.bete == null or a.a_nous or a.morte or a.endormie > 0.0:
+			continue
+		var p := a.bete as Predateur
+		var dangereux := p != null and (p.cible == partie.joueur or p.cible is Bete and (p.cible as Bete).a.a_nous)
+		if not dangereux and not (a == chassee and Partie.temps < _chassee_fin):
+			continue
+		var e := minf(a.bete.global_position.distance_to(b.global_position), a.bete.global_position.distance_to(partie.joueur.global_position))
+		if e < d:
+			d = e
+			mieux = a.bete
+	return mieux
+
+
+## Un feu de camp allumé à côté, ou une torche à la main : un raptor hésite.
+func feu_pres(ou: Vector3, j: Personnage) -> bool:
+	if ou.distance_to(j.global_position) < 1.0 and partie.inventaire.outil() == "flambeau" and int(Partie.temps / 5.0) % 3 != 0:
+		return true
+	for p in partie.batiments.libres:
+		if p.foyer != null and p.quoi in ["feu", "brasero", "marmite"] and p.global_position.distance_squared_to(ou) < 49.0 and p.foyer.brule():
+			return true
+	return false
+
+
+## Des dents se referment sur nous, ou sur une autre bête.
+func morsure(b: Predateur, c: Node3D, force: float) -> void:
+	var mal: float = b.f.mord * b.a.genes.force * force * (1.0 + 0.3 * b.a.attache) * (1.6 if b.a.a_nous else 1.0) * (1.25 if b.a.genes.or else 1.0)
+	if c is Bete:
+		var d := c as Bete
+		touche(d, d.global_position + Vector3.UP * 0.9 * d.a.taille(), (d.global_position - b.global_position).normalized(), mal * (1.5 if d.a.espece != "raptor" else 1.0), 0.0, false, b)
+		if d.a.morte and not b.monte:
+			b.se_regale(d)
+		return
+	var j := partie.joueur
+	var vers := j.global_position - b.global_position
+	vers.y = 0.0
+	vers = vers.normalized()
+	var vue: Vue = j.get_node("Vue")
+	if j.monture != null:                                    # la monture prend presque tout
+		touche(j.monture, j.global_position + Vector3.UP, vers, mal * 0.8, 0.0, false, b)
+		partie.vie.perd(mal * 0.2 * partie.vie.resistance, "raptor")
+		vue.tremble(0.35)
+		return
+	var regard := Basis(Vector3.UP, j.orientation) * Vector3.FORWARD
+	if vue.frappe.tir.pare and regard.dot(-vers) > 0.45 and partie.vie.endurance > 6.0:         # paré !
+		partie.vie.depense(9.0)
+		partie.vie.perd(mal * 0.18 * partie.vie.resistance, "raptor")
+		partie.inventaire.use()
+		Sons.joue_ici(self, "metal", 2.0, 1.15)
+		vue.tremble(0.30)
+		j.velocity += vers * 2.0
+		b._attaque = maxf(b._attaque, 2.2)
+		if randf() < 0.6:
+			b.fait("touche", "chasse")
+		return
+	j.velocity += vers * 3.6 + Vector3.UP * 1.6
+	vue.tremble(0.65)
+	vue.recule_sous_le_coup(signf((vue.global_basis.x).dot(vers)) * 1.6, 1.0)
+	Sons.joue_ici(self, "chair", 1.0)
+	partie.vie.perd(mal * partie.vie.resistance * (0.67 if partie.vie.effets.has("titan") or partie.vie.effets.has("maitre") else 1.0), "raptor")
+
+
+# ---------------------------------------------------------------- en selle
+func monte_sur(b: Predateur) -> void:
+	var j := partie.joueur
+	if j.monture != null or j.vol or j.fige or b.a.petit() or b.a.selle == "" or b.a.morte:
+		return
+	if j.baisse:
+		return
+	partie.fenetre.ferme()
+	if partie.inventaire.choisi >= 0:
+		partie.range_ou_reprend()
+	j.get_node("Vue").frappe.geste("grimpe")
+	j.global_position = b.global_position + Vector3.UP * 0.05
+	j.velocity = Vector3.ZERO
+	j.reset_physics_interpolation()
+	var vue: Vue = j.get_node("Vue")
+	vue.lacet = b.cap
+	j.orientation = b.cap
+	j.allonge = b.a.genes.vite * lerpf(0.96, 1.04, b.a.genes.force) * (1.06 if b.a.selle == "selle_acier" else 1.0)
+	if b.a.ordre == "libre":
+		b.a.ordre = "reste"
+	b.prends_le_cavalier(true)
+	j.monture = b
+	if b.a.enclos != null:
+		b.a.enclos.betes.erase(b.a)
+		b.a.enclos = null
+	b.voix("raptor_souffle")
+	Sons.joue_ici(self, "grimpe", 0.0)
+	partie.a_fait("monter")
+	if not partie.fait.has("mode_monture"):
+		partie.fait["mode_monture"] = 1
+		partie.tableau.dit("Clic : mordre   ·   Maj : galoper   ·   E : descendre")
+
+
+func descends() -> void:
+	var j := partie.joueur
+	var b := j.monture as Predateur
+	j.monture = null
+	j.allonge = 1.0
+	if b == null or not is_instance_valid(b):
+		return
+	b.prends_le_cavalier(false)
+	b.cap = j.orientation
+	b.a.place = b.global_position
+	b.sent_le_sol()
+	var cote := Basis(Vector3.UP, b.cap) * Vector3.RIGHT
+	for d: Vector3 in [cote * 1.15, -cote * 1.15, cote * 1.15 + Vector3.UP * 0.6, -cote * 1.15 + Vector3.UP * 0.6, cote.cross(Vector3.UP) * 1.9, Vector3.UP * 2.2]:
+		if not j.test_move(j.global_transform.translated(Vector3.UP * 0.05), d) and not j.test_move(j.global_transform.translated(d + Vector3.UP * 0.05), Vector3.UP * 0.01):
+			j.global_position += d
+			break
+	j.velocity *= 0.3
+	j.reset_physics_interpolation()
+	_perimes = 0.5
+
+
+func selle(a: Animal, quoi: String) -> void:
+	if not partie.inventaire.retire(quoi, 1):
+		return
+	if a.selle != "":
+		partie.gagne(a.selle, 1, a.place + Vector3.UP)
+	a.selle = quoi
+	if a.bete is Predateur:
+		(a.bete as Predateur).met_la_selle()
+	Sons.joue_ici(self, "fabrique_tissu")
+	partie.a_fait("seller")
+	partie.tableau.dit("%s est prêt : E pour monter dessus" % a.s_appelle())
+
+
+func enleve_la_selle(a: Animal) -> void:
+	if a.selle == "" or not partie.inventaire.sac.a_de_la_place(a.selle):
+		return
+	partie.inventaire.sac.ajoute(a.selle, 1)
+	a.selle = ""
+	if a.bete is Predateur:
+		(a.bete as Predateur).met_la_selle()
+
+
+## F sur une bête endormie : encore un peu de narcotique, elle dort plus longtemps.
+func rendors(a: Animal) -> bool:
+	for c: Array in [["narcotique", 60.0], ["baie_noire", 14.0]]:
+		if partie.inventaire.retire(c[0], 1):
+			a.endormie = minf(a.endormie + c[1], 240.0)
+			partie.joueur.get_node("Vue").frappe.geste("cueille")
+			partie.tableau.dit("Dort encore %d s" % int(a.endormie))
+			return true
+	partie.tableau.dit("Il faut du narcotique, ou des baies noires")
+	return true
+
+
+## Une forêt ou une plaine, au sec, pas trop en pente, loin de là où on arrive.
+static func convient_aux_raptors(x: float, z: float) -> bool:
+	if Vector2(x - Carte.arrivee.x, z - Carte.arrivee.z).length() < 240.0:
+		return false
+	for d: Vector2 in [Vector2.ZERO, Vector2(7, 0), Vector2(-7, 0), Vector2(0, 7), Vector2(0, -7)]:
+		var y := Carte.hauteur(x + d.x, z + d.y)
+		if y < 3.0 or Carte.eau(x + d.x, z + d.y) > y - 0.3 or Carte.normale(x + d.x, z + d.y).y < 0.93 or Carte.neige(x + d.x, z + d.y) > 0.25:
+			return false
+	return true

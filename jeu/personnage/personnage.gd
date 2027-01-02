@@ -9,6 +9,7 @@ signal plonge_dans(vitesse: float)      # il entre dans l'eau
 signal se_hisse(duree: float)           # il attrape un rebord et monte dessus
 signal glissade
 signal barreau                          # une main de plus sur l'échelle
+signal descend_de_monture
 
 # Les mêmes vitesses que dans ARK (marche 4,93, sprint 8,92, nage 3,0).
 const MARCHE := 4.93
@@ -37,6 +38,12 @@ const ACCROUPI := 2.6         # vitesse accroupi
 const ELAN_GLISSADE := 11.2   # au début d'une glissade
 const NAGE_SOUS_L_EAU := 3.6
 const GRIMPE := 2.9           # sur une échelle
+const MONTURE := 5.2          # sur le dos d'un raptor : au pas, au galop, et son saut
+const MONTURE_VITE := 13.2
+const MONTURE_SAUT := 8.4
+const FILIN := 15.0           # tiré par le grappin
+const PLANE := 9.0            # suspendu au planeur : vers l'avant, et vers le bas
+const PLANE_CHUTE := 2.1
 
 var en_course := false
 var au_sol := true
@@ -54,6 +61,13 @@ var en_douceur := false       # la prochaine chute ne fait pas mal (il volait ju
 
 var glisse := Vector3.ZERO    # petit déplacement à faire tout seul (se rapprocher d'un arbre pour frapper)
 
+var monture: Node3D = null    # le raptor qu'il chevauche (Predateur)
+var allonge := 1.0            # la vitesse de cette monture
+var crochet := Vector3.INF    # là où le grappin est planté
+var planeur := false          # il en porte un
+var plane := false            # la toile est ouverte
+
+var _fil := 0.0               # depuis combien de temps le filin le tire
 var _repit := 0.0
 var _saut_demande := 0.0
 var _vitesse_chute := 0.0
@@ -102,6 +116,9 @@ func _physics_process(delta: float) -> void:
 	if vol:
 		avance_en_volant(touches, delta)
 		return
+	if crochet != Vector3.INF:
+		suis_le_filin(delta)
+		return
 
 	var avant := Basis(Vector3.UP, orientation)
 	var direction := avant * Vector3(touches.x, 0, touches.y)
@@ -109,17 +126,19 @@ func _physics_process(delta: float) -> void:
 	regarde_l_eau()
 
 	# On court seulement si on avance, et si on a encore du souffle.
-	en_course = Input.is_action_pressed("courir") and touches.y < -0.3 and not vie.essouffle and not baisse and charge <= 1.0
+	en_course = Input.is_action_pressed("courir") and touches.y < -0.3 and (not vie.essouffle or monture != null) and not baisse and (charge <= 1.0 or monture != null)
 	se_baisse(delta, direction)
 	if plonge:
 		nage_sous_l_eau(touches, delta)
 		return
 
 	var vitesse := (COURSE if en_course else ACCROUPI if baisse else MARCHE) * rapide * (1.12 if vie.effets.has("vitesse") else 1.0)
+	if monture != null:
+		vitesse = (MONTURE_VITE if en_course else MONTURE) * allonge
 	_chemin -= delta
 	if _chemin > 0.0:
 		vitesse *= 1.15
-	vitesse *= lerpf(1.0, 0.42, smoothstep(1.0, 1.35, charge))           # trop chargé : on se traîne
+	vitesse *= lerpf(1.0, 0.42 if monture == null else 0.8, smoothstep(1.0, 1.35, charge))           # trop chargé : on se traîne
 	if touches.y > 0.1:
 		vitesse *= RECUL
 	# L'eau freine de plus en plus, jusqu'à ce qu'on nage.
@@ -134,6 +153,7 @@ func _physics_process(delta: float) -> void:
 		flotte(delta)
 	elif not monte_a_l_echelle(touches, delta):
 		gere_le_saut(delta)
+		ouvre_le_planeur(direction, delta)
 	if en_douceur:
 		velocity.y = maxf(velocity.y, -CHUTE_DOUCE)
 	_vitesse_chute = velocity.y
@@ -186,16 +206,17 @@ func passe_par_dessus(delta: float) -> void:
 	var vers := plat * delta
 	if vers.length() < 0.05:
 		vers = plat.normalized() * 0.05
-	if not test_move(global_transform, vers) or test_move(global_transform, Vector3.UP * MARCHE_HAUTE):
+	var marche := MARCHE_HAUTE if monture == null else 0.85
+	if not test_move(global_transform, vers) or test_move(global_transform, Vector3.UP * marche):
 		return
-	var haut := global_transform.translated(Vector3.UP * MARCHE_HAUTE)
+	var haut := global_transform.translated(Vector3.UP * marche)
 	vers += plat.normalized() * 0.10
 	if test_move(haut, vers):
 		return
 	var c := KinematicCollision3D.new()
-	if not test_move(haut.translated(vers), Vector3.DOWN * MARCHE_HAUTE, c) or c.get_normal().y < 0.62:
+	if not test_move(haut.translated(vers), Vector3.DOWN * marche, c) or c.get_normal().y < 0.62:
 		return
-	var monte := MARCHE_HAUTE + c.get_travel().y
+	var monte := marche + c.get_travel().y
 	if monte > 0.03:
 		global_position.y += monte + 0.004
 
@@ -242,7 +263,7 @@ func attrape_un_rebord(plus_bas := 0.80) -> bool:
 func monte_a_l_echelle(touches: Vector2, delta: float) -> bool:
 	_lache -= delta
 	echelle = null
-	if _lache > 0.0 or echelles.is_empty():
+	if _lache > 0.0 or echelles.is_empty() or monture != null:
 		return false
 	for e in echelles:
 		var p := e.global_transform.affine_inverse() * global_position
@@ -300,7 +321,7 @@ func monte_sur_le_rebord(delta: float) -> void:
 ## C : s'accroupir. En pleine course : une glissade.
 func se_baisse(delta: float, direction: Vector3) -> void:
 	_souffle_glissade -= delta
-	var appuie := Input.is_action_pressed("descendre") and not fige and not nage
+	var appuie := Input.is_action_pressed("descendre") and not fige and not nage and monture == null
 	var allure := vitesse_au_sol()
 	if not en_glissade and appuie and not baisse and au_sol and allure > MARCHE + 1.2 and _souffle_glissade <= 0.0 and direction.length() > 0.1:
 		en_glissade = true
@@ -337,6 +358,10 @@ func glisse_au_sol(plat: Vector3, direction: Vector3, delta: float) -> Vector3:
 func vole(oui: bool) -> void:
 	if vol == oui:
 		return
+	if oui and monture != null:
+		descend_de_monture.emit()
+	crochet = Vector3.INF
+	plane = false
 	vol = oui
 	en_douceur = not oui
 	_coince = 0.0
@@ -380,13 +405,15 @@ func prend_de_l_elan(plat: Vector3, direction: Vector3, vitesse: float, delta: f
 		return plat.move_toward(Vector3.ZERO, (FREIN + FROTTE * allure) * delta)
 
 	if not au_sol and not nage:
+		if plane:
+			return plat
 		return (plat + direction * ELAN_EN_L_AIR * delta).limit_length(maxf(allure, vitesse * 0.6))
 
 	# On tourne : la vitesse déjà prise se remet peu à peu dans la nouvelle direction.
 	plat += (direction.normalized() * allure - plat) * minf(TOURNE * delta, 1.0)
 
 	# On accélère franchement jusqu'à la marche, puis plus doucement jusqu'au sprint.
-	var gain := ELAN if allure < MARCHE else ELAN_SPRINT
+	var gain := ELAN if allure < MARCHE else ELAN_SPRINT if monture == null else 11.0
 	var voulue := vitesse * force
 	if allure > voulue:
 		return plat.move_toward(plat.normalized() * voulue, (FREIN + FROTTE * (allure - voulue)) * delta)
@@ -402,11 +429,11 @@ func regarde_l_eau() -> void:
 		_dans_l_eau = nage
 		if nage:
 			plonge_dans.emit(-velocity.y)
-			if velocity.y < -7.0:                            # il saute de haut : il s'enfonce
+			if velocity.y < -7.0 and monture == null:        # il saute de haut : il s'enfonce
 				plonge = true
 	if not nage:
 		plonge = false
-	elif not plonge and not fige and Input.is_action_pressed("descendre"):
+	elif not plonge and not fige and monture == null and Input.is_action_pressed("descendre"):
 		plonge = true
 		velocity.y = minf(velocity.y, -1.6)
 	if absf(p.x) > BORD_DU_MONDE or absf(p.z) > BORD_DU_MONDE:
@@ -453,14 +480,14 @@ func gere_le_saut(delta: float) -> void:
 		velocity.y -= GRAVITE * delta
 
 	# Un rebord devant nous : on l'attrape, du sol ou en plein saut (Espace gardé enfoncé).
-	if not fige and Input.is_action_pressed("avance") and (_saut_demande > 0.0 or not au_sol and velocity.y < 2.5 and Input.is_action_pressed("sauter")):
+	if not fige and monture == null and not plane and Input.is_action_pressed("avance") and (_saut_demande > 0.0 or not au_sol and velocity.y < 2.5 and Input.is_action_pressed("sauter")):
 		if attrape_un_rebord(0.95 if au_sol else 0.55):
 			_saut_demande = 0.0
 			return
 
 	if _saut_demande > 0.0 and _repit > 0.0:
 		en_glissade = false
-		velocity.y = SAUT
+		velocity.y = SAUT if monture == null else MONTURE_SAUT
 		_saut_demande = 0.0
 		_repit = 0.0
 		saute.emit()
@@ -468,3 +495,61 @@ func gere_le_saut(delta: float) -> void:
 
 func vitesse_au_sol() -> float:
 	return Vector2(velocity.x, velocity.z).length()
+
+
+# ---------------------------------------------------------------- le grappin et le planeur
+## Le carreau à grappin est planté : le filin nous tire jusqu'à lui.
+func accroche(point: Vector3, fleche: Node3D) -> void:
+	if vol or assis or monture != null or not vie.vivant:
+		return
+	crochet = point
+	_fil = 0.0
+	plane = false
+	en_glissade = false
+	velocity.y = maxf(velocity.y, 3.0)
+	Filin.tend(self, fleche.global_position)
+
+
+func suis_le_filin(delta: float) -> void:
+	_fil += delta
+	var vers := crochet - (global_position + Vector3.UP * 1.1)
+	var avant := global_position
+	if vers.length() > 1.3:
+		velocity = velocity.lerp(vers.normalized() * FILIN, 1.0 - exp(-7.0 * delta))
+		move_and_slide()
+	au_sol = false
+	en_course = false
+	regarde_l_eau()
+	en_douceur = true                                       # on ne se fait pas mal en lâchant
+	var coince := _fil > 0.45 and global_position.distance_to(avant) < 1.5 * delta
+	if vers.length() <= 1.5 or coince or _fil > 5.0 or not fige and Input.is_action_just_pressed("sauter"):
+		crochet = Vector3.INF
+		_dernier_sol = global_position.y
+		if not attrape_un_rebord(0.10):
+			velocity = velocity.limit_length(5.0) + Vector3.UP * 5.0
+			_dernier_sol = global_position.y + 1.0
+
+
+## Espace en plein saut : la toile s'ouvre. Encore Espace : elle se ferme. On regarde vers le bas pour piquer.
+func ouvre_le_planeur(direction: Vector3, delta: float) -> void:
+	if is_on_floor() or nage or echelle != null or monture != null or not planeur:
+		plane = false
+		return
+	if not fige and Input.is_action_just_pressed("sauter") and _repit <= 0.0:
+		var p := global_position
+		if plane:
+			plane = false
+		elif Carte.hauteurs.is_empty() or p.y - maxf(Carte.hauteur(p.x, p.z), Carte.eau(p.x, p.z)) > 2.2:
+			plane = true
+			Sons.joue_ici(self, "aile", 4.0, 0.55)
+	if not plane:
+		return
+	en_douceur = true
+	var pique := clampf(-tangage, -0.35, 0.95)               # regarder en bas : plus vite, et on descend plus
+	var devant := Basis(Vector3.UP, orientation) * Vector3.FORWARD
+	var voulue := devant * (PLANE + maxf(pique, 0.0) * 13.0 + minf(pique, 0.0) * 6.0) + direction * 1.5
+	var k := 1.0 - exp(-1.7 * delta)
+	velocity.x = lerpf(velocity.x, voulue.x, k)
+	velocity.z = lerpf(velocity.z, voulue.z, k)
+	var chute := -PLANE_CHUTE - maxf(pique, 0.0) * 9.0
+	velocity.y = lerpf(velocity.y, chute, 1.0 - exp(-3.2 * delta))

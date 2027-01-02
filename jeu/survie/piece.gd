@@ -35,13 +35,16 @@ const FLAMMES := {
 # Ce qui éclaire sans flamme : [où, couleur, force, portée]
 const LUEURS := {
 	"lampe_etoile": [Vector3(0, 1.95, 0), Color(0.55, 0.82, 1.0), 2.4, 22.0],
+	"lampadaire": [Vector3(0, 2.55, 0), Color(1.0, 0.76, 0.46), 3.2, 20.0],
+	"portail": [Vector3(0, 1.55, 0), Color(0.45, 0.80, 1.0), 1.6, 11.0],
+	"totem": [Vector3(0, 2.35, 0), Color(0.35, 0.90, 1.0), 0.9, 7.0],
 	"lanterne_bois": [Vector3(0, 0.30, 0), Color(1.0, 0.72, 0.42), 1.5, 11.0],
 	"applique": [Vector3(0, 0.55, 0.26), Color(1.0, 0.80, 0.54), 1.9, 14.0],
 	"couveuse": [Vector3(0, 0.52, 0.10), Color(1.0, 0.62, 0.28), 0.8, 4.0],
 }
 # Comment on dit « ouvrir », pour chaque rangement.
 const OUVRIR := {"coffre": "Ouvrir le coffre", "etagere": "Ouvrir l'étagère", "caisse": "Ouvrir le colis", "sac": "Fouiller le sac", "panier": "Ouvrir le panier", "fut": "Ouvrir le fût", "commode": "Ouvrir la commode",
-	"bibliotheque": "Ouvrir la bibliothèque", "armoire": "Ouvrir l'armoire", "grand_coffre": "Ouvrir le grand coffre", "mangeoire": "Remplir la mangeoire", "nichoir": "Ramasser les œufs", "poulailler": "Ramasser les œufs", "couveuse": "Ouvrir la couveuse"}
+	"bibliotheque": "Ouvrir la bibliothèque", "armoire": "Ouvrir l'armoire", "grand_coffre": "Ouvrir le grand coffre", "coffre_fort": "Ouvrir le coffre-fort", "mangeoire": "Remplir la mangeoire", "nichoir": "Ramasser les œufs", "poulailler": "Ramasser les œufs", "couveuse": "Ouvrir la couveuse"}
 # Et pour chaque atelier.
 const ATELIERS := {"compost": "Faire du compost", "mortier": "Écraser et mélanger", "etabli": "Se mettre à l'établi", "rouet": "Tisser et coudre", "sechoir": "Faire sécher"}
 const GOND_DU_PORTILLON := Vector3(-0.65, 0, 0)
@@ -122,7 +125,9 @@ func _ready() -> void:
 	if quoi == "echelle":
 		Personnage.echelles.append(self)
 		tree_exiting.connect(func() -> void: Personnage.echelles.erase(self))
-	set_process(quoi in ["jeune", "sac", "tonneau", "caisse", "arroseur", "abreuvoir"] or _lueur != null)
+	if quoi == "portail":
+		fait_le_passage()
+	set_process(quoi in ["piege", "pieux", "totem", "portail", "jeune", "sac", "tonneau", "caisse", "arroseur", "abreuvoir"] or _lueur != null)
 
 
 ## Un œuf pondu par terre : c'est un « sac » où il n'y a que lui.
@@ -236,7 +241,10 @@ func texte(_partie: Partie) -> String:
 	if est_un_oeuf():
 		return "Ramasser l'œuf"
 	match quoi:
-		"porte", "porte_fer", "portillon": return "Fermer" if ouverte else "Ouvrir"
+		"portail": return "Portail : va l'autre côté" if autre_portail() != null else "Il faut un deuxième portail quelque part"
+		"totem": return "Totem : prêt" if charge >= 1.0 else "Totem : se recharge, %d %%" % int(charge * 100.0)
+		"piege": return "Réarmer le piège" if not arme else ""
+		"porte", "porte_fer", "porte_acier", "portillon": return "Fermer" if ouverte else "Ouvrir"
 		"feu", "marmite", "brasero": return "Cuisiner" if foyer.brule() else "Rallumer le feu"
 		"four": return "Cuire et fondre" if foyer.brule() else "Allumer le four"
 		"forge": return "Forger" if foyer.brule() else "Allumer la forge"
@@ -321,7 +329,18 @@ func agit(_partie: Partie) -> void:
 		Sons.joue(self, "oeuf", global_position)
 		return
 	match quoi:
-		"porte", "porte_fer", "portillon":
+		"portail":
+			if autre_portail() != null:
+				traverse()
+		"totem":
+			partie.tableau.dit("Si tu meurs, tu reviens ici avec ton sac" if charge >= 1.0 else "Il se recharge encore")
+		"piege":
+			if not arme:
+				arme = true
+				montre_le_piege()
+				partie.joueur.get_node("Vue").frappe.geste("cueille")
+				Sons.joue(self, "recharge", global_position)
+		"porte", "porte_fer", "porte_acier", "portillon":
 			ouvre(not ouverte)
 		"horloge":
 			partie.tableau.dit("Il est %d h %02d" % [int(Journee.heure), int(fmod(Journee.heure, 1.0) * 60.0)])
@@ -409,7 +428,101 @@ func premier_solide() -> int:
 
 
 # ---------------------------------------------------------------- un arbre qui grandit, un sac oublié
+# ---------------------------------------------------------------- le champ de défense, le totem et les portails
+var arme := true                        # le piège : ses mâchoires sont ouvertes
+var charge := 1.0                       # le totem : à 1, il peut nous ramener
+var _veille := 0.0
+var _voile: MeshInstance3D
+static var _passage := 0.0              # on vient de passer un portail : il nous laisse sortir
+
+func montre_le_piege() -> void:
+	modele.scale = Vector3.ONE if arme else Vector3(0.72, 2.3, 0.30)
+
+
+## Les bêtes sauvages dangereuses autour de la pièce.
+func garde(delta: float) -> void:
+	_veille -= delta
+	if _veille > 0.0:
+		return
+	_veille = 0.15 if quoi == "piege" else 0.5
+	if quoi == "piege" and not arme:
+		return
+	var ici := global_transform.affine_inverse()
+	for a in partie.betes.animaux:
+		if a.bete == null or a.a_nous or a.morte or a.espece != "raptor":
+			continue
+		var p := ici * a.bete.global_position
+		if quoi == "piege" and p.length() < 0.85:
+			arme = false
+			montre_le_piege()
+			a.bete.entrave = 25.0
+			Sons.joue(self, "piege_claque", global_position, 2.0)
+			partie.betes.touche(a.bete, global_position + Vector3.UP * 0.4, Vector3.UP, 16.0)
+			return
+		if quoi == "pieux" and absf(p.x) < 1.9 and absf(p.z) < 1.35 and a.bete.vitesse > 0.4:
+			partie.betes.touche(a.bete, global_position + Vector3.UP * 0.8, global_basis.z, 15.0)
+			a.bete.vitesse = 0.0
+
+
+func fait_le_passage() -> void:
+	_voile = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.40
+	_voile.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://survie/portail.gdshader")
+	_voile.material_override = m
+	_voile.position = Vector3(0, 1.55, 0)
+	_voile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_voile.visibility_range_end = 170.0
+	_voile.visible = false
+	add_child(_voile)
+
+
+## Le portail suivant, dans l'ordre où on les a posés (null : il n'y en a qu'un).
+func autre_portail() -> Piece:
+	var l := partie.batiments.libres.filter(func(p: Piece) -> bool: return p.quoi == "portail")
+	return l[(l.find(self) + 1) % l.size()] if l.size() > 1 else null
+
+
+func traverse() -> void:
+	var p := autre_portail()
+	var j := partie.joueur
+	if p == null or not partie.vie.vivant:
+		return
+	_passage = 1.6
+	var cote := 1.0 if (global_transform.affine_inverse() * j.global_position).z <= 0.0 else -1.0
+	var vers := p.global_transform * Vector3(0, 0.35, 1.5 * cote)
+	Sons.joue_ici(self, "portail")
+	partie.va(vers, true)
+	var vue: Vue = j.get_node("Vue")
+	vue.lacet = p.global_rotation.y + (PI if cote > 0.0 else 0.0)
+	vue.tangage = 0.0
+	vue.recul_champ = -0.22
+	Effets.etincelles(partie.monde, vers + Vector3.UP * 1.2, Vector3.UP, 20, Color(0.45, 0.80, 1.0))
+	partie.a_fait("portail")
+
+
+func veille_au_portail(delta: float) -> void:
+	_passage -= delta * 0.5                                # deux portails comptent chacun la moitié
+	_veille -= delta
+	if _veille <= 0.0:
+		_veille = 1.0
+		_voile.visible = autre_portail() != null
+	if _voile.visible and _passage <= 0.0:
+		var p := global_transform.affine_inverse() * partie.joueur.global_position
+		if absf(p.z) < 0.30 and absf(p.x) < 1.0 and p.y > -0.3 and p.y < 2.2:
+			traverse()
+
+
 func _process(delta: float) -> void:
+	if quoi in ["piege", "pieux"]:
+		garde(delta)
+		return
+	if quoi == "totem":
+		charge = minf(charge + delta / (20.0 * 60.0), 1.0)
+	elif quoi == "portail":
+		veille_au_portail(delta)
 	if quoi == "jeune":
 		var avant := age
 		age = minf(age + delta / DUREE_ARBRE, 1.0)
@@ -578,6 +691,8 @@ func donnees() -> Dictionary:
 		d.espece = espece
 		d.age = age
 	if partie.lit == self: d.lit = true
+	if quoi == "totem" and charge < 1.0: d.charge = charge
+	if not arme: d.ferme = true
 	return d
 
 
@@ -590,3 +705,7 @@ func reprend(d: Dictionary) -> void:
 		montre_l_eau()
 	if d.has("ouverte"): ouvre(true, true)
 	if d.has("lit"): partie.lit = self
+	charge = d.get("charge", 1.0)
+	if d.has("ferme"):
+		arme = false
+		montre_le_piege()

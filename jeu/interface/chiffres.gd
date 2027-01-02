@@ -53,6 +53,24 @@ func saute(quoi: String, combien: int, place: Vector3, fort := false) -> void:
 	_liste.append({"noeud": h, "place": place, "depuis": 0.0, "pousse": Vector2(randf_range(34, 58), meme * 40.0 - 20.0), "fort": fort})
 
 
+## Le mal qu'on vient de faire à une bête. fort : en pleine tête.
+func degats(mal: float, place: Vector3, fort: bool) -> void:
+	var t := Style.ombre(Style.texte("%d" % maxi(roundi(mal), 1), 38 if fort else 25, Style.AMBRE if fort else Color(1.0, 0.86, 0.80)))
+	Touches.laisse_passer(t)
+	t.modulate.a = 0.0
+	add_child(t)
+	_liste.append({"noeud": t, "place": place, "depuis": 0.0, "pousse": Vector2(randf_range(-46, 46), -30.0), "fort": fort})
+
+
+## Un mot qui saute à l'endroit du coup (« torpeur 60 % »).
+func mot(texte: String, place: Vector3, couleur: Color) -> void:
+	var t := Style.ombre(Style.texte(texte, 21, couleur))
+	Touches.laisse_passer(t)
+	t.modulate.a = 0.0
+	add_child(t)
+	_liste.append({"noeud": t, "place": place, "depuis": 0.0, "pousse": Vector2(40.0, 14.0), "fort": false})
+
+
 ## « Trouvaille ! » avec l'image, en haut de l'écran.
 func trouvaille(quoi: String, titre := "Trouvaille !", couleur := Style.AMBRE) -> void:
 	if is_instance_valid(_trouvaille):

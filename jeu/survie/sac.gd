@@ -67,7 +67,7 @@ func poids() -> float:
 
 ## « baies » veut dire : n'importe lesquelles.
 static func est(objet: String, voulu: String) -> bool:
-	return objet == voulu or voulu == "baies" and objet.begins_with("baie_")
+	return objet == voulu or voulu == "baies" and objet.begins_with("baie_") or voulu == "moisi" and objet in ["viande_avariee", "champignon"]
 
 
 func a_tout(cout: Dictionary) -> bool:

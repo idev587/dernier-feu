@@ -20,6 +20,8 @@ var choc := 0.0                         # enfoncement au moment où on retombe
 var abaisse := 0.0                      # de combien les yeux descendent (accroupi, glissade)
 var glisse := 0.0                       # 1 en pleine glissade
 var recul_champ := 0.0                  # un petit coup de zoom qui se calme (choc, trouvaille)
+var zoom := 0.0                         # 1 : on vise avec l'arc ou l'arbalète
+var hausse := 0.0                       # de combien la monture nous élève
 var longue_vue := 0.0                   # 1 : l'œil dans la longue-vue
 
 var frappe: Frappe                      # les coups de poing
@@ -57,7 +59,7 @@ func _ready() -> void:
 ## « _input » et non « _unhandled_input » : la caméra reçoit la souris avant l'interface, rien à l'écran ne peut la bloquer.
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Touches.en_jeu() and not (joueur.fige and Touches.essai):
-		var vite := SOURIS * Options.souris * lerpf(1.0, 0.25, longue_vue)
+		var vite := SOURIS * Options.souris * lerpf(1.0, 0.25, longue_vue) * lerpf(1.0, 0.68, zoom)
 		lacet -= e.relative.x * vite
 		tangage = clampf(tangage - e.relative.y * vite, -LIMITE, LIMITE)
 		souris += e.relative
@@ -91,23 +93,35 @@ func _process(delta: float) -> void:
 	var marche_cote := joueur.velocity.dot(global_basis.x) / Personnage.COURSE
 	glisse = lerpf(glisse, 1.0 if joueur.en_glissade else 0.0, 1.0 - exp(-10.0 * delta))
 	abaisse = lerpf(abaisse, 0.86 if joueur.en_glissade else 0.72 if joueur.baisse else 0.0, 1.0 - exp(-13.0 * delta))
+	var m := joueur.monture as Predateur
+	hausse = lerpf(hausse, 1.64 * m.a.taille() + 0.86 - YEUX if m != null else 0.0, 1.0 - exp(-7.0 * delta))
 	var virage := clampf(souris.x * 0.00016, -0.020, 0.020) * pas          # on se penche dans les virages
 	_penche = lerpf(_penche, -marche_cote * 0.034 - virage + glisse * 0.055, 1.0 - exp(-8.0 * delta))
 	var grimpe := sin(joueur.hisse * PI) if joueur.hisse < 1.0 else 0.0
 	var remous := sin(Time.get_ticks_msec() * 0.0011) * 0.012 if joueur.plonge else 0.0
 	recul_champ = lerpf(recul_champ, 0.0, 1.0 - exp(-11.0 * delta))
 
-	camera.position = Vector3(cote, YEUX - abaisse + haut * (1.0 - glisse) + choc + suit_le_sol(corps.y, delta), 0)
+	camera.position = Vector3(cote, YEUX + plafonne(hausse) - abaisse + haut * (1.0 - glisse) + choc + suit_le_sol(corps.y, delta), 0)
 	camera.rotation = Vector3(
 		tangage + choc * 0.35 + (foulee - 0.5) * pas * lerpf(0.0030, 0.0075, course) - grimpe * 0.13,
 		0.0,
 		_penche + cos(phase) * pas * lerpf(0.0022, 0.0062, course) * (1.0 - glisse) + grimpe * 0.045 + remous)
-	camera.fov = Options.champ * (lerpf(1.0, CHAMP_COURSE / CHAMP, maxf(course, glisse * 1.6)) - recul_champ) * lerpf(1.0, 0.22, longue_vue)
+	camera.fov = Options.champ * (lerpf(1.0, CHAMP_COURSE / CHAMP, maxf(course, glisse * 1.6)) - recul_champ) * lerpf(1.0, 0.22, longue_vue) * lerpf(1.0, 0.70, smoothstep(0.0, 1.0, zoom))
 	secoue(delta)
 
 	if joueur.en_glissade:
 		pas = 0.0
 	souris = souris.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * delta))
+
+
+## Sur une monture, sous un plafond : on baisse la tête.
+func plafonne(h: float) -> float:
+	if h < 0.05:
+		return h
+	var bas := joueur.global_position + Vector3.UP * (YEUX - 0.1)
+	var q := PhysicsRayQueryParameters3D.create(bas, bas + Vector3.UP * (h + 0.35), 1, [joueur.get_rid()])
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return h if r.is_empty() else clampf(r.position.y - bas.y - 0.35, 0.0, h)
 
 
 ## Le sol est plein de petites bosses. Les jambes et le cou en absorbent une partie : les yeux glissent
@@ -165,7 +179,7 @@ func avance_la_foulee(delta: float) -> void:
 	course = lerpf(course, veut_course, 1.0 - exp(-8.0 * delta))
 
 	# Un tour de foulée = deux pas ; les pas s'allongent quand on court.
-	var longueur := lerpf(3.3, 5.4, course)
+	var longueur := lerpf(3.3, 5.4, course) if joueur.monture == null else lerpf(4.2, 9.5, course)
 	phase = fmod(phase + v / longueur * TAU * delta * (1.0 if joueur.au_sol else 0.25), TAU)
 
 

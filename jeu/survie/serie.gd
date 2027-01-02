@@ -18,6 +18,7 @@ const RARES := {
 	"roc": [["cristal", 0.055, 1, 2], ["minerai", 0.05, 1, 3]],
 	"gisement": [["cristal", 0.13, 1, 2]],
 	"sol": [["cristal", 0.035, 1, 2], ["vieux_plan", 0.010, 1, 1], ["minerai", 0.05, 1, 3]],
+	"raptor": [["vieux_plan", 0.10, 1, 1], ["griffe", 0.30, 1, 2], ["viande_noble", 0.30, 1, 1]],
 	"plante": [["champignon", 0.030, 1, 2], ["vieux_plan", 0.0025, 1, 1]],
 }
 

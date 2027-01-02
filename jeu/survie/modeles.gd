@@ -38,7 +38,7 @@ static func fichiers() -> Array[String]:
 	return l
 
 
-const METAL := {"laiton": 0.70, "fer": 0.75, "acier": 0.70, "hache_fer": 0.12, "pioche_fer": 0.12, "arrosoir": 0.80, "filon": 0.12, "etoile": 0.35, "pelle": 0.30, "machette": 0.55, "brasero": 0.45, "applique": 0.40, "lampe": 0.55, "lanterne_bois": 0.10, "bouclier": 0.35, "miroir": 1.0}
+const METAL := {"metal": 0.72, "laiton": 0.70, "fer": 0.75, "acier": 0.70, "hache_fer": 0.12, "pioche_fer": 0.12, "arrosoir": 0.80, "filon": 0.12, "etoile": 0.35, "pelle": 0.30, "machette": 0.55, "brasero": 0.45, "applique": 0.40, "lampe": 0.55, "lanterne_bois": 0.10, "bouclier": 0.35, "miroir": 1.0}
 const SANS_TEINTE := ["bol", "verre", "bois", "papier", "corde", "ecorce", "vitre"]     # le plat ou le remède change de couleur, pas son bol ni son bouchon
 const BRILLANTS := {"fruit": "fruit", "brillant": "brillant", "verre": "brillant", "vitre": "vitre"}       # sans photo : la couleur est dans les sommets
 const DECOUPES := ["plante_2"]

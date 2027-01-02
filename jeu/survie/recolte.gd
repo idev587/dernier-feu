@@ -14,43 +14,43 @@ const CONTINUE := ["plante", "buisson", "ble", "eau", "roc"]
 # Ce que donne chaque plante : [objet, minimum, maximum, chance]. « baie » et « graine_baie » : la couleur dépend de l'endroit.
 const GAINS := {
 	# petites plantes
-	"fougere": [["fibre", 2, 4, 1.0]],
-	"ortie": [["fibre", 2, 4, 1.0], ["graine_mais", 1, 1, 0.10], ["graine_oignon", 1, 2, 0.12]],
-	"oseille": [["fibre", 1, 2, 1.0], ["graine_carotte", 1, 2, 0.16]],
-	"pervenche": [["fibre", 1, 2, 1.0], ["baie", 1, 3, 0.35]],
+	"fougere": [["fibre", 3, 5, 1.0]],
+	"ortie": [["fibre", 3, 5, 1.0], ["graine_mais", 1, 1, 0.10], ["graine_oignon", 1, 2, 0.12]],
+	"oseille": [["fibre", 2, 3, 1.0], ["graine_carotte", 1, 2, 0.16]],
+	"pervenche": [["fibre", 2, 3, 1.0], ["baie", 1, 2, 0.20]],
 	"pissenlit": [["fibre", 1, 2, 1.0], ["graine_carotte", 1, 2, 0.22], ["graine_oignon", 1, 2, 0.16]],
 	"ficaire": [["fibre", 1, 2, 1.0], ["graine_patate", 1, 1, 0.12]],
-	"arbuste": [["baie", 3, 6, 1.0], ["fibre", 1, 2, 1.0], ["graine_baie", 1, 2, 0.35]],
-	"buisson_gris": [["baie", 3, 6, 1.0], ["fibre", 1, 3, 1.0], ["graine_baie", 1, 2, 0.35]],
-	"herbe_haute": [["fibre", 2, 3, 1.0], ["graine_ble", 1, 2, 0.30]],
-	"herbe_seche": [["fibre", 1, 3, 1.0], ["graine_ble", 1, 3, 0.35], ["graine_mais", 1, 1, 0.12]],
+	"arbuste": [["fibre", 3, 5, 1.0], ["baie", 1, 3, 0.55], ["graine_baie", 1, 2, 0.35]],
+	"buisson_gris": [["fibre", 3, 6, 1.0], ["baie", 1, 3, 0.55], ["graine_baie", 1, 2, 0.35]],
+	"herbe_haute": [["fibre", 3, 5, 1.0], ["graine_ble", 1, 2, 0.30]],
+	"herbe_seche": [["fibre", 2, 4, 1.0], ["graine_ble", 1, 3, 0.35], ["graine_mais", 1, 1, 0.12]],
 	"marguerite": [["fibre", 1, 2, 1.0], ["graine_baie", 1, 1, 0.20]],
 	"jonquille": [["fibre", 1, 2, 1.0], ["graine_patate", 1, 1, 0.20]],
-	"grande_feuille": [["fibre", 3, 5, 1.0], ["graine_patate", 1, 2, 0.18], ["graine_melon", 1, 1, 0.12]],
+	"grande_feuille": [["fibre", 4, 7, 1.0], ["graine_patate", 1, 2, 0.18], ["graine_melon", 1, 1, 0.12]],
 	"calathea": [["fibre", 2, 4, 1.0], ["graine_mais", 1, 2, 0.14], ["graine_melon", 1, 1, 0.14]],
 	# posés par terre
 	"cailloux": [["pierre", 1, 3, 1.0], ["silex", 1, 1, 0.40]],
-	"branches": [["planche", 1, 2, 1.0]],
+	"branches": [["branchage", 2, 4, 1.0], ["planche", 1, 2, 0.7]],
 	"ecorces": [["fibre", 1, 3, 1.0]],
 	# buissons
-	"buisson": [["baie", 5, 9, 1.0], ["fibre", 1, 3, 1.0], ["graine_baie", 1, 2, 0.45]],
-	"hibiscus": [["baie", 3, 6, 1.0], ["fibre", 2, 4, 1.0], ["graine_baie", 1, 2, 0.45]],
+	"buisson": [["fibre", 5, 9, 1.0], ["baie", 2, 4, 0.75], ["graine_baie", 1, 2, 0.45]],
+	"hibiscus": [["fibre", 5, 8, 1.0], ["baie", 1, 3, 0.65], ["graine_baie", 1, 2, 0.45]],
 	"bananier": [["banane", 2, 4, 1.0], ["fibre", 3, 6, 1.0], ["graine_melon", 1, 2, 0.25]],
-	"cycas_bas": [["fibre", 4, 8, 1.0], ["graine_mais", 1, 2, 0.20]],
-	"fougere_geante": [["fibre", 5, 9, 1.0], ["graine_patate", 1, 2, 0.18]],
+	"cycas_bas": [["fibre", 6, 11, 1.0], ["graine_mais", 1, 2, 0.20]],
+	"fougere_geante": [["fibre", 7, 12, 1.0], ["graine_patate", 1, 2, 0.18]],
 	"roseaux": [["fibre", 4, 8, 1.0], ["graine_oignon", 1, 2, 0.20], ["graine_ble", 1, 2, 0.25]],
-	"paletuvier_bas": [["planche", 1, 3, 1.0], ["fibre", 2, 4, 1.0]],
+	"paletuvier_bas": [["branchage", 3, 6, 1.0], ["planche", 1, 2, 0.6], ["fibre", 2, 4, 1.0]],
 	# blé sauvage
 	"ble_sauvage": [["ble", 1, 2, 1.0], ["graine_ble", 1, 2, 0.50]],
 }
 
-const NOMS := {"cailloux": "Ramasser des pierres", "branches": "Ramasser du bois", "ecorces": "Ramasser de l'écorce", "ble_sauvage": "Couper du blé sauvage",
-	"bananier": "Cueillir des bananes", "roseaux": "Arracher des roseaux", "paletuvier_bas": "Ramasser du bois"}
+const NOMS := {"cailloux": "Ramasser des pierres", "branches": "Ramasser des branchages", "ecorces": "Ramasser de l'écorce", "ble_sauvage": "Couper du blé sauvage",
+	"bananier": "Cueillir des bananes", "roseaux": "Arracher des roseaux", "paletuvier_bas": "Ramasser des branchages"}
 const A_BAIES := ["buisson", "hibiscus", "arbuste", "buisson_gris"]
 const COULEURS := ["rouge", "bleue", "jaune", "violette"]
 const NOIRES := 0.32                    # la chance qu'un buisson porte aussi des baies noires
 const BLANCHES := 0.24
-const REPOUSSE_DU_BUISSON := 12.0 * 60.0
+const REPOUSSE_DU_BUISSON := 16.0 * 60.0
 
 var cible := {}                         # ce qu'on regarde : {"quoi", "texte", ...} ; vide si rien
 var actif := true
@@ -84,13 +84,17 @@ func _ready() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("interagir") and partie != null and partie.joueur.monture != null and not partie.joueur.fige and Touches.en_jeu():
+		partie.betes.descends()
+		_repete = 0.5
+		return
 	if e.is_action_pressed("interagir") and libre():
 		cherche()
 		agit()
 
 
 func libre() -> bool:
-	return actif and partie != null and not partie.joueur.fige and not partie.batir.ouvert and Touches.en_jeu()
+	return actif and partie != null and not partie.joueur.fige and partie.joueur.monture == null and not partie.batir.ouvert and Touches.en_jeu()
 
 
 func _process(delta: float) -> void:
@@ -171,7 +175,7 @@ func cherche(tolere := 0.12) -> void:
 		cible = eau
 		return
 	if not choix.is_empty():
-		choix.texte = NOMS.get(choix.espece, "Cueillir des baies" if choix.espece in A_BAIES else "Arracher des fibres")
+		choix.texte = NOMS.get(choix.espece, "Arracher des fibres et des baies" if choix.espece in A_BAIES else "Arracher des fibres")
 		cible = choix
 		return
 

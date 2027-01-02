@@ -7,8 +7,8 @@ signal mort(cause: String)
 signal s_endort
 signal effets_changes                   # un bienfait commence ou s'arrête
 
-const DUREE_FAIM := 28.0 * 60.0         # secondes pour passer de 100 à 0, en marchant
-const DUREE_SOIF := 20.0 * 60.0
+const DUREE_FAIM := 19.0 * 60.0         # secondes pour passer de 100 à 0, en marchant
+const DUREE_SOIF := 16.0 * 60.0
 const COURIR_COUTE := 1.7               # en courant, on a faim et soif plus vite
 const ENDURANCE_COURSE := 4.6           # par seconde
 const ENDURANCE_SAUT := 5.0
@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 		if effets[e] <= 0.0:
 			effets.erase(e)
 			effets_changes.emit()
-	var court := joueur.en_course and joueur.vitesse_au_sol() > Personnage.MARCHE
+	var court := joueur.en_course and joueur.monture == null and joueur.vitesse_au_sol() > Personnage.MARCHE
 	var effort := COURIR_COUTE if court or joueur.nage else 1.0
 	faim = maxf(faim - 100.0 / DUREE_FAIM * effort * appetit * delta, 0.0)
 	soif = maxf(soif - 100.0 / DUREE_SOIF * effort * gorge * delta, 0.0)
@@ -170,6 +170,8 @@ func renait() -> void:
 func _atterri(vitesse: float) -> void:
 	if joueur.profondeur > 0.8 or vitesse < CHUTE_SANS_MAL or effets.has("plume"):
 		return
+	if joueur.monture != null:
+		vitesse = lerpf(CHUTE_SANS_MAL, vitesse, 0.5)
 	perd((vitesse - CHUTE_SANS_MAL) / (CHUTE_MORTELLE - CHUTE_SANS_MAL) * 100.0 * resistance * chutes, "chute")
 
 

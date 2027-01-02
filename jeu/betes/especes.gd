@@ -19,7 +19,7 @@ const FICHES := {
 		"mange": {"foin": [45.0, 0.20], "ble": [16.0, 0.13], "mais": [20.0, 0.17], "carotte": [18.0, 0.17], "pomme": [16.0, 0.17], "patate": [16.0, 0.12], "melon": [26.0, 0.20], "fibre": [3.0, 0.02], "lait": [40.0, 0.25]},
 		"prefere": "du blé, du maïs, des carottes ou des pommes",
 		"lait": 11.0 * 60.0,                            # le temps de refaire son lait
-		"butin": [["viande", 8, 12], ["cuir", 4, 7]],
+		"butin": [["viande", 8, 12], ["viande_noble", 1, 2], ["cuir", 4, 7]],
 		"petits_noms": {"f": ["Marguerite", "Noisette", "Caramel", "Pâquerette", "Clochette", "Rosalie", "Violette", "Praline", "Bella", "Roussette", "Blanchette", "Duchesse", "Capucine", "Vanille", "Cannelle", "Tulipe", "Mirabelle", "Framboise"],
 			"m": ["Hector", "Gaspard", "Ferdinand", "Titan", "Brutus", "Oscar", "Rocky", "Samson", "Ulysse", "Maurice"]},
 	},
@@ -43,6 +43,35 @@ const FICHES := {
 		"petits_noms": {"f": ["Cocotte", "Plume", "Biscotte", "Roussette", "Galinette", "Pépette", "Nougat", "Brioche", "Câline", "Pistache", "Omelette", "Poulette", "Noisette", "Fanfreluche", "Gertrude", "Joséphine", "Cacahuète", "Mimosa"],
 			"m": ["Gaston", "César", "Napoléon", "Maurice", "Chantecler", "Réveil", "Gustave", "Elvis", "Kiki", "Chef"]},
 	},
+	"raptor": {
+		"noms": {"f": "Raptor", "m": "Raptor", "petit": "Raptor"},
+		"modeles": {"f": "raptor", "m": "raptor", "petit": "raptor"},
+		"sons": {"f": "raptor_cri", "m": "raptor_cri", "petit": "raptor_cri"},
+		"vie": {"f": 125.0, "m": 150.0, "petit": 60.0},
+		"vitesses": {"marche": 1.55, "trot": 4.3, "course": 9.6}, "allures": {"marche": "marche", "trot": "trot", "course": "course"},
+		"tourne": 2.8, "rayon": 0.42, "devant": 1.30, "vue": 150.0,
+		"peur": [0.0, 0.0, 0.0],
+		"place": 14.0,
+		"grandit": 20.0 * 60.0, "porte": 20.0 * 60.0, "repos": 9.0 * 60.0,
+		"faim": 40.0 * 60.0, "soif": 40.0 * 60.0,
+		"broute": false,
+		"mange": {"croquette": [60.0, 0.27], "viande_noble": [60.0, 0.15], "volaille": [34.0, 0.075], "viande": [30.0, 0.065], "steak": [34.0, 0.055], "viande_sechee": [20.0, 0.035]},
+		"prefere": "la viande, et surtout la viande noble",
+		"torpeur": 150.0, "mord": 13.0,
+		"butin": [["viande", 4, 7], ["viande_noble", 1, 1], ["cuir", 3, 5], ["plume", 5, 9], ["griffe", 1, 2]],
+		"petits_noms": {"f": ["Griffe", "Ombre", "Foudre", "Tempête", "Furie", "Saphir", "Comète", "Braise", "Vipère", "Flèche", "Nuit", "Écaille", "Jade", "Rafale"],
+			"m": ["Rex", "Croc", "Shadow", "Diablo", "Thor", "Sabre", "Kaiser", "Éclair", "Apollo", "Ragnar", "Blaze", "Onyx", "Spike", "Zeus"]},
+	},
+}
+
+# Les couleurs des raptors : dos, ventre, raies, plumes, crête ; combien on en voit
+const ROBES := {
+	"Vert des bois": [Color("5a6142"), Color("b8a987"), Color("262b1e"), Color("2c2b23"), Color("9a4023"), 4.0],
+	"Fauve": [Color("8a6845"), Color("cdb592"), Color("3c2b1f"), Color("33271d"), Color("b9642d"), 4.0],
+	"Gris": [Color("5d5f5e"), Color("aaa498"), Color("2b2d31"), Color("27292d"), Color("4a7896"), 3.0],
+	"Roux": [Color("7d4833"), Color("c0a083"), Color("35221b"), Color("2e201a"), Color("d6a33c"), 2.5],
+	"Noir": [Color("343335"), Color("76716a"), Color("161618"), Color("1a1a1c"), Color("b03a24"), 1.2],
+	"Turquoise": [Color("3f605e"), Color("b3ae92"), Color("1e3033"), Color("20292a"), Color("45a89d"), 0.8],
 }
 
 # Les races de vaches : couleur, blanc, part de couleur, blanc des pattes et de la tête, mufle (0 rose, 1 sombre), combien on en voit
@@ -101,6 +130,9 @@ static func genes(espece: String, h: RandomNumberGenerator, race := "") -> Dicti
 		g.part = r[2] + h.randf_range(-0.13, 0.15)
 		g.blanc = r[3] * h.randf_range(0.88, 1.12)
 		g.mufle = clampf(r[4] + h.randf_range(-0.2, 0.2), 0.0, 1.0)
+	elif espece == "raptor":
+		g.race = race if race != "" else au_hasard(ROBES, 5, h)
+		g.nuance = h.randf_range(0.86, 1.14)
 	else:
 		g.race = race if race != "" else au_hasard(PLUMAGES, 9, h)
 		g.nuance = h.randf_range(0.84, 1.16)

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Range les gestes calculés par atelier/outils/gestes.py dans decor/betes/*_gestes.res.   gdl /jeu -s res://outils/gestes.gd
 func _init() -> void:
-	for bete in ["vache", "taureau", "veau", "poule", "coq", "poussin"]:
+	for bete in ["vache", "taureau", "veau", "poule", "coq", "poussin", "raptor"]:
 		var f := "res://.essais/gestes_%s.json" % bete
 		if not FileAccess.file_exists(f):
 			continue

@@ -314,5 +314,34 @@ def ferme_():
     serie('oeuf', -36, [couches((colle(lis('wood_05.ogg', v=1.5))[:int(.1 * F)], 0, 0), (etagere(colle(lis(R % i))[:int(.3 * F)], 5000, -8), .02, -2)) for i in (10, 12)], stereo=False, fin=.1)
 
 
+# ------------------------------------------------------------------------------------------------ la version 19 : le raptor et les armes
+@famille
+def raptor_():
+    """De vraies bêtes, ralenties : une poule et un corbeau dans une gorge deux fois plus grande, une chauve-souris pour l'aigu, un ours pour le souffle."""
+    poule = lambda f, a, b, v: passe(lis('@' + f, a, b, v), 110); chauve = lambda i, a, b, v: passe(lis(f'bat_0{i}.flac', a, b, v), 350); ours = lambda i, v: passe(lis(f'bear_0{i}.flac', v=v), 60)
+    serie('raptor_cri', -25, [couches((poule('3-187549-B-6', 1.38, 2.18, .62), 0, 0), (chauve(2, .15, .60, .40), .02, -7), (ours(1, 1.3), 0, -9)), couches((poule('4-232495-A-6', .78, 1.52, .58), 0, 0), (chauve(3, .1, .5, .42), .03, -8), (ours(2, 1.35), 0, -9)),
+          couches((poule('3-187549-A-6', .22, .66, .55), 0, 0), (ours(1, 1.5), .02, -7)), couches((poule('4-197103-A-6', .88, 1.60, .60), 0, 0), (chauve(1, .2, .6, .36), .04, -9))], stereo=False, fin=.12)
+    serie('raptor_rugit', -20, [couches((poule('3-187549-A-6', 2.36, 3.46, .50), 0, 0), (chauve(2, .05, .95, .38), .06, -4), (ours(1, .78), 0, -3), (passe(lis('crow_0.ogg', v=.48), 200), .10, -6)),
+          couches((poule('3-187549-B-6', 4.02, 4.96, .47), 0, 0), (chauve(3, .05, .85, .36), .08, -4), (ours(2, .80), 0, -3)), couches((poule('4-197103-A-6', .88, 1.60, .42), 0, 0), (chauve(2, .4, 1.3, .40), .03, -5), (ours(2, .70), 0, -2))], stereo=False, fin=.35)
+    serie('raptor_souffle', -33, [passe(ours(1, .62), 90, 3500), passe(ours(2, .66), 90, 3500), passe(ours(1, .74), 90, 3000)], stereo=False, fin=.25)
+    serie('raptor_mord', -24, [couches((fondu(passe(colle(lis(q, v=1.25)), 120)[:int(.30 * F)], .002, .12), .05, 0), (ours(i, 1.45)[:int(.55 * F)], 0, -3), (lis(R % k, v=1.3)[:int(.35 * F)], .04, -9)) for q, i, k in (('impactwood05', 1, 9), ('impactwood04', 2, 15), ('impactwood20', 1, 17))], stereo=False, fin=.12)
+    serie('raptor_meurt', -22, [couches((poule('3-187549-A-6', 2.36, 3.46, .40), 0, 0), (ours(1, .60), 0, -3), (passe(lis('crow_0.ogg', v=.40), 150), .25, -5)), couches((poule('3-187549-B-6', 1.38, 2.18, .38), 0, 0), (ours(2, .58), .05, -2))], stereo=False, fin=.5)
+
+
+@famille
+def armes_():
+    souffle = lambda i, v=1.: passe(colle(lis(f'swish-{i}.wav', v=v)), 120); bois = lambda a, b, v=1.: passe(colle(lis('wood on wood 2', a, b, v)), 70); cuir = lambda a, b: etagere(passe(lis('rustling.ogg', a, b), 250), 2500, 3)
+    serie('arc_tend', -38, [fondu(couches((passe(lis('rustling.ogg', 6.35, 7.15, .62), 200, 3500), 0, 0), (bois(.09, .3, .7), .30, -16)), .15, .2), fondu(passe(lis('rustling.ogg', 11.35, 12.15, .58), 200, 3200), .15, .2)], stereo=False, fin=.2)
+    serie('arc_lache', -26, [couches((souffle(a, 1.15), .012, 0), (bois(.09 + .53 * i, .26 + .53 * i, .62), 0, -4), (colle(lis(f'arrow-feathers-0{i + 1}.wav')), .02, -9)) for i, a in enumerate((2, 5, 9))], stereo=False, fin=.1)
+    serie('fleche_bois', -24, [couches((bois(.09 + .53 * i, .48 + .53 * i, 1.25), 0, 0), (colle(lis(f'arrow-feathers-0{1 + i % 3}.wav')), .03, -12)) for i in (0, 2, 4)], stereo=False, fin=.12)
+    serie('fleche_sol', -29, [couches((passe(colle(lis(f'Fantozzi-SandL{i}.flac')), 120), 0, 0), (bois(.09 + .53 * i, .3 + .53 * i, .8), 0, -5)) for i in (1, 2, 3)], stereo=False, fin=.12)
+    serie('arbalete', -22, [couches((bois(.09 + .53 * i, .48 + .53 * i, .72), 0, 0), (souffle(a, .95), .015, -1), (lis('sword_clash.%d.ogg' % (i + 1), 0, .06, 1.6), 0, -12)) for i, a in enumerate((11, 13))], stereo=False, fin=.12)
+    serie('recharge', -32, [couches((fondu(passe(lis('rustling.ogg', 6.35, 7.2, .6), 180, 3500), .1, .1), 0, 0), (bois(.62, .9, .9), .95, 1), (lis('sword_clash.3.ogg', 0, .05, 1.8), .96, -9)), couches((fondu(passe(lis('rustling.ogg', 11.35, 12.1, .6), 180, 3500), .1, .1), 0, 0), (bois(1.15, 1.4, .9), .90, 1), (lis('sword_clash.5.ogg', 0, .05, 1.8), .91, -9))], stereo=False, fin=.1)
+    serie('epee_fend', -29, [couches((etagere(passe(colle(lis('air_move.wav', .12, .95, v)), 220), 1800, 5), 0, 0), (souffle(i, .6), .03, -6)) for i, v in ((1, 2.3), (4, 2.6), (7, 2.1), (10, 2.45))], stereo=False, fin=.1)
+    serie('chair', -23, [couches((passe(colle(lis(q)), 60), 0, 0), (passe(colle(lis('workshop - wood on wood thuds', .33 + .545 * i, .66 + .545 * i)), 60, 900), 0, -5)) for i, q in enumerate(('wet_towel_on_floor-02', 'wet_towel_on_floor-05', 'wet_towel_on_floor-08', 'wet_towel_on_floor-11'))], stereo=False, fin=.12)
+    serie('piege_claque', -19, [couches((passe(lis('sword_clash.%d.ogg' % i, v=.8), 150), 0, 0), (bois(.62, .95, .8), 0, -4), (lis('sword_clash.%d.ogg' % (i + 1), v=.62), .03, -8)) for i in (2, 6)], stereo=False, fin=.4)
+    ecrit('portail_1', couches((fondu(passe(lis('air_move.wav', .05, 1.1, .55), 60), .2, .6), 0, 0), (fondu(passe(lis('CC0-SFX_0/bell_01', v=.25), 60, 1200), .3, .6), .1, -7)), -25, fin=.6)
+
+
 if __name__ == '__main__':
     for n in (sys.argv[1:] or FAMILLES): FAMILLES[n]()

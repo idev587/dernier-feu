@@ -2,7 +2,7 @@
 puis rangé en animations par jeu/outils/gestes.gd.   python3 atelier/outils/gestes.py [vache …] [--vue vache marche]"""
 import sys, json, struct
 from sculpte import *
-import bovins, volailles
+import bovins, volailles, raptor
 sys.path.insert(0, '/home/claude/depot/jeu/outils')
 from maille import quat
 pi2 = 2 * np.pi
@@ -48,11 +48,12 @@ def atteint(P0, a0, V, but, angle, prefere, raideur, t0=None, K=60.):
 
 class Bete:
     def __init__(s, g):
-        s.g = g; s.vache = g in ('vache', 'taureau', 'veau'); s.o = Os((bovins if s.vache else volailles).squelette(g)); s.n = len(s.o.nom); i = s.o.i; p = s.o.p
+        s.g = g; s.vache = g in ('vache', 'taureau', 'veau'); s.o = Os((bovins if s.vache else raptor if g == 'raptor' else volailles).squelette(g)); s.n = len(s.o.nom); i = s.o.i; p = s.o.p
         if s.vache:
             s.e = p[i['canon_ar_g']][1] / .535; s.pattes = {}
             for c in 'gd': s.pattes['av_' + c] = ['epaule_' + c, 'bras_' + c, 'avant_' + c, 'canon_' + c, 'pied_' + c]; s.pattes['ar_' + c] = ['cuisse_' + c, 'jambe_' + c, 'canon_ar_' + c, 'pied_ar_' + c]
             s.raide = {'av': [3.2, 2.2, 1., .8], 'ar': [1.6, 1., .9]}
+        elif g == 'raptor': s.e = 1.; s.pattes = {'p_' + c: ['cuisse_' + c, 'jambe_' + c, 'tarse_' + c, 'pied_' + c] for c in 'gd'}; s.raide = {'p': [1.4, .9, .8]}
         else:
             s.e = p[i['tarse_g']][1] / .1085; s.pattes = {'p_' + c: ['cuisse_' + c, 'jambe_' + c, 'tarse_' + c, 'pied_' + c] for c in 'gd'}; s.raide = {'p': [1.6, 1., .9]}
 
@@ -241,8 +242,81 @@ def gestes_poule(b):
     return G
 
 
+# ---------------------------------------------------------------- le raptor
+def gestes_raptor(b):
+    o = b.o; i = o.i; r = o.p; G = {}; tp = np.array([-r[i['tete']][2], r[i['tete']][1]])
+    def queue_(t, am=1., v=1, ph=0., haut=0.): return {f'queue{k}': (haut * .5 + am * .7 * sin(t * v * 2 + .1 * k), am * (1.2 + 1.5 * k) * sin(t * v + ph - .11 * k), 0) for k in (1, 2, 3, 4)}
+    def bras(plie=0., ouvre=0., leve=0., mains=0.):
+        A = {}
+        for c, x in (('g', -1), ('d', 1)): A[f'bras_{c}'] = (leve - 10 * plie, x * ouvre * .6, x * ouvre); A[f'avant_{c}'] = (18 * plie + leve * .5, x * ouvre * .3, 0); A[f'main_{c}'] = (mains - 14 * plie, 0, 0)
+        return A
+    def tout(A, T=(0, 0, 0), pieds=None, tete=(0, 0), an=0., pref=(0, 0), gueule=0.):
+        p = {'p_' + c: (0, 0, 0, {}) for c in 'gd'}; p.update(pieds or {}); return b.pose(plus(A, {'machoire': -gueule}), T, p, (['cou1', 'cou2', 'tete'], (tp[0] + tete[0], tp[1] + tete[1]), an, list(pref), [1., 1.2]))
+    def pas_(t, T, v, part, leve, bas, bob, pench, avance=0., baisse=0., bras_=0., am=1., gueule=0., pl_=1.):
+        pas = v * T * part; P = {}
+        for c, k in (('g', 0), ('d', .5)):
+            a, l, an, pl = patte(t - k, part, pas, leve, 1., (12, -52)); P['p_' + c] = (a + .02, l + .10 * max(0., -np.sin(np.radians(an))), an, {'cuisse': 18 * pl * pl_, 'jambe': -22 * pl * pl_, 'tarse': 14 * pl * pl_})
+        h = bob * cos(t * 2 - .10)
+        A = plus(queue_(t, am, 1, .25), bras(bras_ + .25 * sin(t * 2), 0, 3 * sin(t * 2)), {'tronc': (pench + 1.2 * sin(t * 2), 2.6 * am * sin(t), 2.0 * am * sin(t + .25)), 'poitrine': (-pench * .15, -3.4 * am * sin(t), -1.4 * am * sin(t + .25)), 'griffe_g': 10, 'griffe_d': 10})
+        return tout(A, (.012 * sin(t + .25), h - bas, 0), P, (avance, baisse - bas + h * .35), 1.5 * sin(t * 2), gueule=gueule)
+    G['marche'] = (1.02, lambda t: pas_(t, 1.02, 1.55, .62, .16, .045, .018, 0), 1, 1.55)
+    G['guette'] = (1.20, lambda t: pas_(t, 1.20, 1.15, .66, .14, .24, .010, -5, .12, -.22, .6, .7), 1, 1.15)
+    G['trot'] = (.62, lambda t: pas_(t, .62, 4.2, .44, .26, .07, .030, -3, .06, -.05, .5), 1, 4.2)
+    G['course'] = (.42, lambda t: pas_(t, .42, 10.5, .30, .36, .12, .045, -7, .16, -.16, .9, .8, 6 + 3 * sin(t * 2), 1.2), 1, 10.5)
+    # debout : elle respire, tourne la tête par petits coups, les griffes tapotent
+    def repos(t):
+        L = cles(t, (0, 0), (.12, 0), (.15, 26), (.34, 26), (.37, -8), (.55, -8), (.59, -34), (.78, -34), (.82, 0), (1, 0)); H = cles(t, (0, 0), (.34, 0), (.38, .03), (.58, .03), (.62, -.04), (.80, -.04), (.86, 0), (1, 0)); ro = cles(t, (0, 0), (.15, 0), (.19, 9), (.32, 9), (.36, 0), (1, 0))
+        ta = [10 + 16 * max(0, np.sin(np.pi * np.clip((t - q) / .025, 0, 1))) for q in (.42, .46, .50)]
+        A, D = tout(plus(queue_(t, 1.3), bras(.15 + .15 * sin(t * 3), 0, 2 * sin(t * 3)), {'tronc': (1.1 * sin(t * 3), 1.5 * sin(t), 0), 'griffe_d': max(ta), 'griffe_g': 8}), (.014 * sin(t), -.020 + .006 * sin(t * 3), 0), None, (-.02, H), 0, gueule=2 * bosse(.4, .5, .6, .7, t))
+        A[i['tete']] += [0, L * .55, ro]; A[i['cou2']] += [0, L * .35, 0]; A[i['cou1']] += [0, L * .15, 0]; return A, D
+    G['repos'] = (6.5, repos, 1, 0)
+    # rugir : elle se penche, le cou part en avant, la gueule s'ouvre en grand, les bras s'écartent
+    def rugit(t):
+        k = bosse(.02, .22, .72, .98, t); g_ = bosse(.16, .28, .64, .80, t); tr = np.sin(t * 90) * g_
+        return tout(plus(queue_(t, 1.5, 2, 0, 10 * k), bras(0, 26 * k, 14 * k, -14 * k), {'tronc': (-7 * k, 0, .5 * tr), 'griffe_g': 22 * k, 'griffe_d': 22 * k}), (0, -.09 * k, -.02 * k), {'p_g': (.10 * k, 0, 0, {}), 'p_d': (-.10 * k, 0, 0, {})}, (.14 * k, -.10 * k + .012 * tr), 10 * k + .8 * tr, gueule=38 * g_ + 1.5 * tr)
+    G['rugit'] = (2.1, rugit, 0, 0)
+    G['appelle'] = (1.1, lambda t: (lambda k: tout(plus(queue_(t, .6), bras(.2), {'tronc': 4 * k}), (0, -.02, 0), None, (.02 * k, .07 * k), 22 * k, gueule=20 * k))(max(bosse(.05, .18, .24, .42, t), bosse(.48, .60, .66, .90, t))), 0, 0)
+    # mordre : la tête recule, puis part d'un coup ; la gueule claque à 0,45
+    def mord(t):
+        av = cles(t, (0, 0), (.22, -.16), (.45, .30), (.60, .26), (1, 0)); ha = cles(t, (0, 0), (.22, .10), (.45, -.34), (.62, -.26), (1, 0)); g_ = cles(t, (0, 0), (.24, 30), (.38, 36), (.46, 2), (1, 0)); pe = cles(t, (0, 0), (.22, 5), (.45, -17), (1, 0)); se = np.sin(t * 60) * bosse(.46, .50, .60, .72, t)
+        return tout(plus(queue_(t, .4, 1, 0, -pe * .8), bras(-.3 * bosse(.2, .4, .5, .8, t), 16 * bosse(.1, .35, .55, .9, t), 20 * bosse(.1, .4, .5, .9, t)), {'tronc': pe, 'tete': (0, 6 * se, 8 * se)}), (0, cles(t, (0, 0), (.22, -.05), (.45, -.14), (1, 0)), cles(t, (0, 0), (.22, -.10), (.45, .16), (1, 0))), {'p_g': (.12 * bosse(.1, .4, .6, 1, t), 0, 0, {}), 'p_d': (-.10 * bosse(.1, .4, .6, 1, t), 0, 0, {})}, (av, ha), cles(t, (0, 0), (.22, 10), (.45, -16), (1, 0)), gueule=g_)
+    G['mord'] = (.78, mord, 0, 0)
+    # sauter dessus : elle se ramasse, bondit les griffes en avant, et se reçoit
+    def saute(t):
+        ra = bosse(0, .16, .20, .30, t); vo = bosse(.20, .32, .62, .78, t); re = bosse(.72, .82, .84, 1., t); fr = bosse(.34, .50, .60, .74, t)
+        P = {'p_' + c: (.10 * vo + (.52 - .10 * x) * fr, (.34 + .22 * fr) * vo + .22 * fr, (-40 + 62 * fr / max(vo, .01) * vo) * vo, {'cuisse': 46 * vo, 'jambe': -40 * vo * (1 - .5 * fr), 'tarse': 20 * vo}) for c, x in (('g', 0), ('d', 1))}
+        return tout(plus(queue_(t, .4, 1, 0, -12 * vo), bras(-.4 * vo, 30 * vo, 34 * vo, -18 * vo), {'tronc': (-12 * ra + 20 * vo - 10 * re, 0, 0), 'griffe_g': 10 + 34 * fr, 'griffe_d': 10 + 34 * fr}), (0, -.26 * ra + .10 * vo - .20 * re, -.06 * ra), P, (.06 * vo, -.26 * ra + .24 * vo - .22 * re), 8 * vo, gueule=26 * vo)
+    G['saute'] = (.95, saute, 0, 0)
+    G['touche'] = (.42, lambda t: (lambda k: tout(plus(queue_(t, .6), bras(.4 * k), {'tronc': (5 * k, 0, 5 * k)}), (0, -.07 * k, -.06 * k), None, (-.12 * k, -.02 * k), 14 * k, gueule=20 * k))(bosse(0, .22, .30, 1., t)), 0, 0)
+    # manger par terre : le corps bascule, elle tire et avale
+    def mange(t):
+        q = (t * 3) % 1; ti = bosse(.15, .35, .45, .75, q); return tout(plus(queue_(t, .8, 1, 0, 14), bras(.3, 0, 10), {'tronc': (-36, 2 * sin(t), 0), 'tete': (0, 8 * ti * np.sin(t * 60), 0)}), (0, -.30, -.10), {'p_g': (.12, 0, 0, {}), 'p_d': (-.10, 0, 0, {})}, (.12 - .10 * ti, -1.47 + .12 * ti), -34 + 14 * ti, (-62, 4), 12 * bosse(.05, .15, .2, .3, q) + 7 * bosse(.55, .65, .75, .9, q))
+    G['mange'] = (3.3, mange, 1, 0)
+    G['caresse'] = (2.6, lambda t: (lambda k: tout(plus(queue_(t, .8, 2), bras(.3), {'tete': (0, 0, (12 + 4 * sin(t * 3)) * k)}), (0, -.05 * k, 0), None, (.02 * k, -.16 * k), -8 * k, gueule=3 * k))(bosse(0, .2, .8, 1, t)), 0, 0)
+    # se coucher comme un oiseau, dormir la tête repliée
+    bz = -.86; PL = {'cuisse': 62, 'jambe': -78, 'tarse': 62}
+    def assis(k): return (0, bz * k, .05 * k), {'p_' + c: (.12 * k, 0, 0, {n: v * k for n, v in PL.items()}) for c in 'gd'}
+    G['se_couche'] = (1.5, lambda t: (lambda k: tout(plus(queue_(t, .4), bras(.5 * k), {'tronc': 3 * k}), *assis(k), (0, bz * k)))(doux(0, 1, t)), 0, 0)
+    G['couche'] = (6.0, lambda t: tout(plus(queue_(t, .5), bras(.5), {'tronc': (3 + .8 * sin(t * 3), 0, 0), 'tete': (0, 14 * sin(t), 0)}), *assis(1), (0, bz + .01 * sin(t * 3))), 1, 0)
+    def dort(t):
+        A, D = tout(plus(queue_(0, .0), bras(.6), {'tronc': (2 + .9 * sin(t * 2), 0, 0)}), *assis(1), (-.26, bz - .30), -30, (-46, -16)); A[i['cou1']] += [0, 22, 0]; A[i['cou2']] += [0, 26, 0]
+        for k in (1, 2, 3, 4): A[i[f'queue{k}']] += [-3, 12, 0]
+        return A, D
+    G['dort'] = (5.0, dort, 1, 0); G['se_leve'] = (1.2, lambda t: (lambda k: tout(plus(queue_(t, .4), bras(.5 * k), {'tronc': 3 * k}), *assis(k), (0, bz * k)))(1 - doux(0, 1, t)), 0, 0)
+    # tomber : elle titube, bascule sur le côté, et ne bouge plus (ou respire lentement, assommée)
+    def tombe(t, souffle=0.):
+        k = doux(.22, .74, t); ti = bosse(0, .12, .2, .4, t); ro = 84 * k + 3 * np.sin(np.pi * np.clip((t - .74) / .26, 0, 1)) * (1 - t) * 3; pv = np.array([0, 1.38, 0.]); y = pv[1] + (.36 - pv[1]) * doux(.25, .76, t); dr = rot(0, 0, ro) @ -pv; d = np.array([0, y, 0]) + dr + np.array([.9 * k, 0, 0]) * 0
+        A = plus(bras(.5 * k, -4 * k), {'tronc': (-4 * ti, 0, 7 * ti), 'poitrine': (1.5 * souffle, 0, 0), 'cou1': (-20 * k - 8 * ti, 0, 0), 'cou2': (-6 * k, 0, 0), 'tete': (12 * k, 0, -6 * k), 'machoire': -9 * k})
+        for c, x in (('g', -1), ('d', 1)):
+            w = 1. if c == 'g' else .78; A.update({f'cuisse_{c}': (20 * k * w, 0, x * 5 * k), f'jambe_{c}': -34 * k * w, f'tarse_{c}': 44 * k * w, f'pied_{c}': -52 * k * w, f'griffe_{c}': 12 * k})
+        for j in (1, 2, 3, 4): A[f'queue{j}'] = (-2.5 * k, 3.5 * k * (1 if j > 1 else -1), 0)
+        return b.pose(A, (0, -.05 * ti, 0), None, corps=((0, 0, ro), (d[0], d[1], 0)))
+    G['meurt'] = (1.5, tombe, 0, 0); G['tombe'] = (1.5, tombe, 0, 0); G['assomme'] = (4.0, lambda t: tombe(1., sin(t)), 1, 0); G['se_releve'] = (1.5, lambda t: tombe(1. - t), 0, 0)
+    return G
+
+
 def calcule(g, ips=20):
-    b = Bete(g); G = (gestes_vache if b.vache else gestes_poule)(b); S = {}
+    b = Bete(g); G = (gestes_vache if b.vache else gestes_raptor if g == 'raptor' else gestes_poule)(b); S = {}
     for n, (T, f, boucle, v) in G.items():
         m = max(int(np.ceil(T * (ips if T > .6 else 44))), 8); im = [f(k / m) for k in range(m + 1)]
         if boucle: im[-1] = im[0]
@@ -271,7 +345,7 @@ def lit_glb(f):
 def voir(g, n, lacet=90, combien=8, sortie='/tmp/geste.jpg', large=None):
     b, S = calcule(g); M = lit_glb(f'/home/claude/depot/jeu/decor/betes/{g}.glb'); L = []
     for geste in n.split(','):
-        c = S[geste]; L2 = []; m = len(c['im']) - 1; h = b.o.p[:, 1].max(); la = large or h * (1.95 if b.vache else 1.75)
+        c = S[geste]; L2 = []; m = len(c['im']) - 1; h = b.o.p[:, 1].max(); la = large or h * (1.95 if b.vache else 2.6 if g == 'raptor' else 1.75)
         for k in np.linspace(0, m * (1 - 1 / combien) if c['boucle'] else m, combien).astype(int):
             A, D = c['im'][k]; R, P = b.o.fk(A, D); Ps, Ns, Fs = [], [], []; o = 0
             for nom, p, no, f, J, W in M:
@@ -284,4 +358,4 @@ def voir(g, n, lacet=90, combien=8, sortie='/tmp/geste.jpg', large=None):
 if __name__ == '__main__':
     if '--vue' in sys.argv:
         k = sys.argv.index('--vue'); voir(sys.argv[k + 1], sys.argv[k + 2], *(float(x) for x in sys.argv[k + 3:k + 4])); sys.exit()
-    for g in [a for a in sys.argv[1:] if a[0] != '-'] or ['vache', 'taureau', 'veau', 'poule', 'coq', 'poussin']: ecrit(g)
+    for g in [a for a in sys.argv[1:] if a[0] != '-'] or ['vache', 'taureau', 'veau', 'poule', 'coq', 'poussin', 'raptor']: ecrit(g)

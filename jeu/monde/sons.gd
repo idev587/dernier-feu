@@ -5,6 +5,7 @@ class_name Sons
 ## La bonne force est déjà dans les fichiers : « force » (en décibels) n'est qu'une retouche.
 
 const FAMILLES := {
+	"raptor_cri": 4, "raptor_rugit": 3, "raptor_souffle": 3, "raptor_mord": 3, "raptor_meurt": 2, "arc_tend": 2, "arc_lache": 3, "fleche_bois": 3, "fleche_sol": 3, "arbalete": 2, "recharge": 2, "epee_fend": 4, "chair": 4, "piege_claque": 2, "portail": 1,
 	"aile": 3, "allume": 2, "arrache": 4, "artifice": 4, "boire": 3, "bulles": 3, "caquete": 5, "carte_ferme": 1, "carte_ouvre": 1, "casse": 3, "chute": 2, "clic": 3, "cloche": 1, "cocorico": 5, "coffre_ferme": 2,
 	"coffre_ouvre": 2, "coquille": 2, "corbeau": 2, "cot": 7, "coup": 6, "craque": 3, "cueille": 8, "demonte": 3, "eau": 3, "eboule": 3, "ecrit": 2,
 	"entaille": 4, "explosion": 2, "fabrique_bois": 3, "fabrique_cuisine": 3, "fabrique_metal": 3, "fabrique_pierre": 3, "fabrique_rouet": 2,

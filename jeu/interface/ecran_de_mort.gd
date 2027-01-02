@@ -2,12 +2,13 @@ class_name EcranDeMort
 extends CanvasLayer
 ## « Tu es mort » : pourquoi, où est resté le sac, et un bouton pour revenir.
 
-const CAUSES := {"noyade": "Tu t'es noyé.", "explosion": "Trop près du baril.", "taureau": "Le taureau t'a encorné.", "faim": "Tu es mort de faim.", "soif": "Tu es mort de soif.", "chute": "Tu es tombé de trop haut.", "lave": "La lave t'a eu."}
+const CAUSES := {"noyade": "Tu t'es noyé.", "explosion": "Trop près du baril.", "taureau": "Le taureau t'a encorné.", "raptor": "Les raptors t'ont eu.", "faim": "Tu es mort de faim.", "soif": "Tu es mort de soif.", "chute": "Tu es tombé de trop haut.", "lave": "La lave t'a eu."}
 
 var partie: Partie
 
 var _fond: ColorRect
 var _cause: Label
+var _ligne: Label
 
 
 func _ready() -> void:
@@ -28,6 +29,7 @@ func _ready() -> void:
 	v.add_child(_cause)
 	var ligne := Style.texte("Ton sac est resté là où tu es tombé.", 24, Style.GRIS)
 	v.add_child(ligne)
+	_ligne = ligne
 	var b := Style.bouton("Revenir", revient, 28)
 	b.custom_minimum_size = Vector2(320, 68)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -36,7 +38,8 @@ func _ready() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
-func montre(cause: String) -> void:
+func montre(cause: String, totem := false) -> void:
+	_ligne.text = "Ton totem te ramène, avec ton sac." if totem else "Ton sac est resté là où tu es tombé."
 	_cause.text = CAUSES.get(cause, "Tu es mort.")
 	_fond.visible = true
 	_fond.mouse_filter = Control.MOUSE_FILTER_STOP

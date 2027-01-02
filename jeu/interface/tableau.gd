@@ -299,6 +299,41 @@ func petite_barre(couleur: Color, large: float, haut: float) -> ProgressBar:
 	return b
 
 
+## Près du viseur, avec un arc ou une arbalète : la flèche encochée, et combien il en reste.
+var _fleches: HBoxContainer
+var _fleches_montre := ""
+
+func montre_les_fleches(libre: bool) -> void:
+	var tir := (partie.joueur.get_node("Vue") as Vue).frappe.tir
+	var oui := libre and Armes.tire(partie.inventaire.outil()) and partie.joueur.monture == null and not partie.batir.ouvert
+	if _fleches == null:
+		_fleches = HBoxContainer.new()
+		_fleches.add_theme_constant_override("separation", 7)
+		_fleches.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		_fleches.offset_left = 54
+		_fleches.offset_top = 46
+		_fleches.modulate.a = 0.92
+		add_child(_fleches)
+	_fleches.visible = oui
+	if not oui:
+		return
+	var quoi := tir.encochee()
+	var etat := "%s%d%d" % [quoi, tir.combien(quoi) if quoi != "" else 0, tir.munitions().size()]
+	if etat == _fleches_montre:
+		return
+	_fleches_montre = etat
+	for n in _fleches.get_children():
+		n.free()
+	if quoi == "":
+		_fleches.add_child(Style.ombre(Style.texte("Plus de flèches", 20, Color(1.0, 0.62, 0.54))))
+	else:
+		_fleches.add_child(Style.image(Objets.image(quoi), 34))
+		_fleches.add_child(Style.ombre(Style.texte("%d" % tir.combien(quoi), 25)))
+		if tir.munitions().size() > 1:
+			_fleches.add_child(Style.ombre(Style.texte("R", 17, Style.AMBRE)))
+	Touches.laisse_passer(_fleches)
+
+
 func dessine_l_objectif() -> void:
 	_objectif = PanelContainer.new()
 	var s := Style.boite(Color(0.03, 0.035, 0.04, 0.46), 12)
@@ -606,6 +641,7 @@ func _process(delta: float) -> void:
 
 	montre_les_jauges(delta)
 	montre_l_epingle(libre)
+	montre_les_fleches(libre)
 	_depuis_xp += delta
 	_plus_xp.visible = _xp.visible and _depuis_xp < 2.0 and _xp_gagnee >= 0.5
 	_plus_xp.text = "+%d xp" % roundi(_xp_gagnee)

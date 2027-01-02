@@ -27,6 +27,8 @@ var mere := 0                           # le numéro de la mère
 var attache := 0.0                      # 0 à 1 : combien on s'en est occupé quand il était petit
 var calin := 0.0                        # avant qu'un câlin refasse du bien
 var bete_calme := 0.0                   # elle vient de manger dans notre main : elle a moins peur, encore ce nombre de secondes
+var selle := ""                         # « selle » ou « selle_acier » : on peut monter dessus
+var torpeur := 0.0                      # à fiche.torpeur, il s'endort
 var endormie := 0.0                     # secondes de sommeil (narcotique)
 var vele := 0.0                         # elle vient de faire un petit : plus de lait, encore ce nombre de secondes
 var troupeau := -1                      # sauvage : son groupe
@@ -65,6 +67,8 @@ func s_appelle() -> String:
 func taille() -> float:
 	if espece == "poule":
 		return genes.taille * (lerpf(1.0, 2.1, age / 0.35) if age < 0.35 else lerpf(0.56, 1.0, (age - 0.35) / 0.65))
+	if espece == "raptor" and petit():
+		return genes.taille * lerpf(0.30, 0.92, age)
 	return genes.taille * (lerpf(0.60, 0.90, age) if petit() else 1.0)
 
 
@@ -100,6 +104,8 @@ func donnees() -> Dictionary:
 	var d := {"n": numero, "e": espece, "x": sexe, "g": genes, "p": place, "l": lacet, "v": vie, "a": age}
 	if a_nous:
 		d.merge({"nom": nom, "faim": faim, "soif": soif, "joie": joie, "ordre": ordre, "repro": peut_reproduire, "lait": lait, "oeuf": oeuf, "porte": porte, "pere": pere, "repos": repos, "mere": mere, "attache": attache, "vele": vele})
+		if selle != "":
+			d.selle = selle
 		if en_caisse:
 			d.caisse = true
 	else:
@@ -130,4 +136,5 @@ static func de(d: Dictionary) -> Animal:
 		for k: Array in [["nom", "nom"], ["faim", "faim"], ["soif", "soif"], ["joie", "joie"], ["ordre", "ordre"], ["repro", "peut_reproduire"], ["lait", "lait"], ["oeuf", "oeuf"], ["porte", "porte"], ["pere", "pere"], ["repos", "repos"], ["mere", "mere"], ["attache", "attache"], ["vele", "vele"]]:
 			a.set(k[1], d.get(k[0], a.get(k[1])))
 		a.en_caisse = d.get("caisse", false)
+		a.selle = d.get("selle", "")
 	return a

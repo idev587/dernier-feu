@@ -162,6 +162,9 @@ func pose_le_pied(force: float) -> void:
 	pas_entendus.append(sol)
 	if pas_entendus.size() > 12:
 		pas_entendus.pop_front()
+	if joueur.monture != null:                 # les pattes du raptor : plus lourdes
+		Sons.joue_ici(self, "pas_" + sol, force + 3.0, 0.72)
+		return
 	Sons.joue_ici(self, "pas_" + sol, force, lerpf(1.0, 0.95, vue.course))
 
 

@@ -47,10 +47,13 @@ var _dt := 0.0
 var _colere := 0.0                      # un taureau qu'on a frappé
 var _mue := 0.0
 var _nage := false
+var brule := 0.0                        # secondes de flammes (flèche enflammée, Lame du Dernier Feu)
+var entrave := 0.0                      # pris dans une bolas ou un piège
+var _flamme: Foyer = null
 
 
 static func cree(animal: Animal, betes_: Betes) -> Bete:
-	var b := Bete.new()
+	var b: Bete = load("res://betes/predateur.gd").new() if animal.espece == "raptor" else Bete.new()
 	b.a = animal
 	b.betes = betes_
 	b.f = animal.fiche()
@@ -61,14 +64,14 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sync_to_physics = false
 	collision_mask = 0
-	collision_layer = 1 if a.espece == "vache" else Betes.CALQUE_PETITES
+	collision_layer = 1 if a.espece != "poule" else Betes.CALQUE_PETITES
 	cap = a.lacet
 	_cible_cap = cap
 	_prochain = randf() * REFLEXION
 	_cri = randf_range(6.0, 40.0)
 	habille()
 	var oeil := VisibleOnScreenNotifier3D.new()
-	oeil.aabb = AABB(Vector3(-1.2, -0.1, -2.2), Vector3(2.4, 2.2, 3.6)) if a.espece == "vache" else AABB(Vector3(-0.3, -0.05, -0.4), Vector3(0.6, 0.7, 0.8))
+	oeil.aabb = AABB(Vector3(-1.2, -0.1, -2.2), Vector3(2.4, 2.2, 3.6)) if a.espece != "poule" else AABB(Vector3(-0.3, -0.05, -0.4), Vector3(0.6, 0.7, 0.8))
 	oeil.screen_entered.connect(func() -> void: _visible = true)
 	oeil.screen_exited.connect(func() -> void: _visible = false)
 	add_child(oeil)
@@ -213,6 +216,11 @@ func _process(delta: float) -> void:
 		return
 	_debout_dans -= delta
 	reste -= delta
+	entrave = maxf(entrave - delta, 0.0)
+	if brule > 0.0 or _flamme != null:
+		flambe(delta)
+		if a.morte:
+			return
 	_cri -= delta
 	_mache -= delta
 	_alerte -= delta
@@ -240,6 +248,9 @@ func _process(delta: float) -> void:
 
 
 func bouge(delta: float) -> void:
+	if entrave > 0.0:
+		but = Vector3.INF
+		vitesse = 0.0
 	var voulue := 0.0
 	var t := a.taille()
 	if but != Vector3.INF and _debout_dans <= 0.0 and not couchee:
@@ -275,7 +286,7 @@ func bouge(delta: float) -> void:
 	var h := sol_ici()
 	global_position.y = lerpf(global_position.y, h + _perche, 1.0 - exp(-16.0 * delta)) if absf(global_position.y - h - _perche) < 1.5 else h + _perche
 	var n := Carte.normale(global_position.x, global_position.z) if _plancher < -999.0 and not Carte.hauteurs.is_empty() and not _nage else Vector3.UP
-	_penche = _penche.lerp(Vector3.UP.lerp(n, 0.85 if a.espece == "vache" else 0.5), 1.0 - exp(-7.0 * delta)).normalized()
+	_penche = _penche.lerp(Vector3.UP.lerp(n, 0.85 if a.espece != "poule" else 0.5), 1.0 - exp(-7.0 * delta)).normalized()
 	var droite := Vector3(cos(cap), 0, -sin(cap))
 	droite = (droite - _penche * droite.dot(_penche)).normalized()
 	basis = Basis(droite, _penche, droite.cross(_penche))
@@ -303,7 +314,7 @@ func points_du_corps(ici: Vector3, angle: float) -> PackedVector3Array:
 	var r: float = f.rayon * 0.80 * t
 	var avant_ := Vector3(-sin(angle), 0, -cos(angle))
 	var cote := Vector3(avant_.z, 0, -avant_.x) * r
-	if a.espece != "vache":
+	if a.espece == "poule":
 		return [ici + avant_ * r, ici - avant_ * r, ici + cote, ici - cote]
 	return [ici + avant_ * 1.25 * t, ici + avant_ * 0.75 * t + cote, ici + avant_ * 0.75 * t - cote, ici + cote, ici - cote, ici - avant_ * 0.80 * t + cote, ici - avant_ * 0.80 * t - cote]
 
@@ -352,10 +363,34 @@ func degage_toi(delta: float) -> void:
 		_sonde = 0.0
 
 
+## Elle brûle.
+func flambe(delta: float) -> void:
+	if _flamme == null:
+		_flamme = Foyer.new()
+		_flamme.gros = 0.55 if a.espece != "poule" else 0.22
+		_flamme.a_l_abri = true
+		_flamme.bois = INF
+		_flamme.position = Vector3(0, 1.15 if a.espece != "poule" else 0.15, 0) * a.taille()
+		add_child(_flamme)
+	brule -= delta
+	a.vie -= Armes.BRULE * delta
+	if a.vie <= 0.0 and not a.morte:
+		betes.meurt(a)
+	if brule <= 0.0 or a.morte:
+		_flamme.queue_free()
+		_flamme = null
+		brule = 0.0
+
+
+## Le geste pour manger ce qu'on lui donne.
+func mord_dedans() -> String:
+	return "auge" if a.espece == "vache" else "picore"
+
+
 ## Ce qu'elle fait quand elle ne marche pas.
 func sur_place() -> String:
 	match etat:
-		"mange": return "auge" if a.espece == "vache" else "picore"
+		"mange": return "auge" if a.espece != "poule" else "picore"
 		"boit": return "boit"
 		"broute": return _herbe
 	return "repos"
@@ -369,7 +404,7 @@ func sol_ici() -> float:
 		return 0.0
 	var h := Carte.hauteur(global_position.x, global_position.z)
 	var eau := Carte.eau(global_position.x, global_position.z)
-	var creux := 1.02 * a.taille() if a.espece == "vache" else 0.16 * a.taille()
+	var creux := 1.02 * a.taille() if a.espece != "poule" else 0.16 * a.taille()
 	_nage = eau - h > creux
 	if _nage:
 		return eau - creux
@@ -494,7 +529,7 @@ func promene(loin: float) -> void:
 		if centre != Vector3.INF:
 			var d := centre - global_position
 			d.y = 0
-			if d.length() > (17.0 if a.espece == "vache" else 8.0):
+			if d.length() > (17.0 if a.espece != "poule" else 8.0):
 				autour += d.normalized() * loin
 		elif a.petit() and a.mere > 0:
 			var mere := betes.par_numero(a.mere)
@@ -513,7 +548,7 @@ func va(ou: Vector3, comment := "marche", proche := 0.0, suite := Callable()) ->
 	etat = "va"
 	but = ou
 	allure = comment
-	_proche = proche if proche > 0.0 else 0.45 if a.espece == "vache" else 0.14
+	_proche = proche if proche > 0.0 else 0.45 if a.espece != "poule" else 0.14
 	_arrive = suite
 	_ecart = 0.0
 	_bloque = 0.0
@@ -567,7 +602,7 @@ func fuis(de: Vector3) -> void:
 	d = d.normalized() if d.length() > 0.1 else Vector3.FORWARD
 	var n := 0
 	for angle: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6]:
-		var p := global_position + d.rotated(Vector3.UP, angle + randf_range(-0.2, 0.2)) * randf_range(11.0, 18.0) * (1.0 if a.espece == "vache" else 0.55)
+		var p := global_position + d.rotated(Vector3.UP, angle + randf_range(-0.2, 0.2)) * randf_range(11.0, 18.0) * (1.0 if a.espece != "poule" else 0.55)
 		n += 1
 		if betes.praticable(p, self) or n == 7:
 			va(p, "course", 1.0)
@@ -614,7 +649,7 @@ func loin_du_joueur() -> float:
 func suis() -> void:
 	var j := betes.partie.joueur
 	var d := loin_du_joueur()
-	var arret: float = f.devant + (1.9 if a.espece == "vache" else 1.0) + 0.35 * betes.rang(a)
+	var arret: float = f.devant + (1.9 if a.espece != "poule" else 1.0) + 0.35 * betes.rang(a)
 	if etat in ["mange", "boit"]:
 		_perche_voulu = 0.0
 	etat = "suit"
@@ -626,7 +661,7 @@ func suis() -> void:
 		if vitesse < 0.05 and betes.immobile > 5.0 and _geste == "repos" and reste <= 0.0:      # on s'est arrêté : elle grignote en attendant
 			reste = randf_range(5.0, 9.0)
 			if randf() < 0.55:
-				joue("broute" if a.espece == "vache" else "picore", 0.5)
+				joue("broute" if a.espece != "poule" else "picore", 0.5)
 		elif reste <= 0.0 and _geste in ["broute", "picore"]:
 			joue("repos", 0.5)
 			reste = randf_range(2.0, 5.0)
@@ -720,7 +755,7 @@ func continue_(quoi: String) -> void:
 			reste = 2.6
 			var encore := betes.croque(a, _piece) if quoi == "mange" else betes.avale(a, _piece)
 			if quoi == "mange" and encore:
-				Sons.joue(self, "arrache" if a.espece == "vache" else "cot", global_position, -3.0, 1.0, 5.0)
+				Sons.joue(self, "arrache" if a.espece != "poule" else "cot", global_position, -3.0, 1.0, 5.0)
 			if not encore:
 				etat = "repos"
 				_perche_voulu = 0.0
@@ -781,7 +816,7 @@ func regarde_devant() -> void:
 		_ecart = 0.0
 		return
 	var t := a.taille()
-	var haut := 0.62 * t if a.espece == "vache" else 0.13 * t
+	var haut := 0.62 * t if a.espece != "poule" else 0.13 * t
 	var loin: float = f.devant * t + 0.35 + vitesse * 0.55
 	var reste_a_faire := Vector2(but.x - global_position.x, but.z - global_position.z).length()
 	var franc := atan2(-(but.x - global_position.x), -(but.z - global_position.z))
@@ -845,14 +880,14 @@ func _regarde_la_ou_il_faut(_delta: float) -> void:
 		return
 	_vise = 0.25
 	var d := loin_du_joueur()
-	if d > (11.0 if a.espece == "vache" else 4.5) or _geste in ["broute", "auge", "boit", "boit_bas", "picore", "gratte", "dort", "chante", "beugle", "meurt", "galop", "course", "ailes", "coup"]:
+	if d > (11.0 if a.espece != "poule" else 4.5) or _geste in ["broute", "auge", "boit", "boit_bas", "picore", "gratte", "dort", "chante", "beugle", "meurt", "galop", "course", "ailes", "coup"]:
 		_regard.force = 0.0
 		return
 	var yeux := (betes.partie.joueur.get_node("Vue") as Vue).camera.global_position
-	var l := global_transform.affine_inverse() * yeux - Vector3(0, 1.35 if a.espece == "vache" else 0.36, -1.1 if a.espece == "vache" else -0.1) * a.taille()
+	var l := global_transform.affine_inverse() * yeux - Vector3(0, 1.35 if a.espece != "poule" else 0.36, -1.1 if a.espece != "poule" else -0.1) * a.taille()
 	var cote := atan2(-l.x, -l.z)
 	_regard.force = 1.0 if absf(cote) < 2.0 else 0.0
-	_regard.vers = Vector2(clampf(cote, -1.15, 1.15), clampf(atan2(l.y, Vector2(l.x, l.z).length()), -0.5, 0.45) * (0.7 if a.espece == "vache" else 1.0))
+	_regard.vers = Vector2(clampf(cote, -1.15, 1.15), clampf(atan2(l.y, Vector2(l.x, l.z).length()), -0.5, 0.45) * (0.7 if a.espece != "poule" else 1.0))
 
 
 # ---------------------------------------------------------------- mourir

@@ -94,6 +94,7 @@ func page_des_reglages() -> VBoxContainer:
 		if f:
 			f.niveau = maxi(Options.qualite, 0)
 			f.applique())
+	choix(p, "Raptors", ["Ils attaquent", "Ils me laissent tranquille"], 0 if Options.dangers else 1, func(i: int) -> void: Options.dangers = i == 0)
 	choix(p, "Secousses de la caméra", ["Oui", "Non"], 0 if Options.secousses else 1, func(i: int) -> void: Options.secousses = i == 0)
 	choix(p, "Images par seconde", ["Cachées", "Affichées"], 1 if Options.compteur else 0, func(i: int) -> void: Options.compteur = i == 1)
 	p.add_child(bouton("Retour", func() -> void: change_de_page(false)))
